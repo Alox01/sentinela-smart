@@ -220,6 +220,23 @@ const unsigned long TEMPO_MAXIMO_TRAVA_VENTOINHA_MS = 5UL * 60 * 1000;
 // Cinco segundos, e nao trinta: o que incomodava era atrasar o que o produtor
 // acabara de mandar. Cinco nao se percebe no uso e nao deixa a batida nascer.
 const unsigned long ESPERA_ENTRE_PARTIDAS_MS = 5000;
+
+// Depois que o sensor de chama volta ao normal, a ventoinha espera 5 min para
+// poder ligar de novo (06/12/2026, pedido do produtor). Chama e o sinal de que o
+// fogo saiu da fornalha, empurrado pelo ar que ela sopra - e o sensor parar de
+// ver nao quer dizer que a brasa espalhada apagou. Religar na hora devolveria o
+// sopro justamente para o que acabou de escapar.
+//
+// Vale qualquer que tenha sido o motivo - fogo de verdade ou falha do sensor:
+// o aparelho nao sabe distinguir, e errar para o lado parado e o barato.
+//
+// Conta a partir da ULTIMA vez que o sensor liberou: chama que pisca reinicia a
+// espera a cada volta. So o sensor de chama; a temperatura de incendio ja tem
+// a histerese do termostato, que so religa com a estufa bem abaixo do ajuste.
+// Nao sobrevive a reinicio, como a trava do botao.
+const unsigned long ESPERA_APOS_CHAMA_MS = 5UL * 60 * 1000;
+// Instante em que o sensor de chama liberou. Zero = sem espera em curso.
+unsigned long chamaLiberadaEmMs = 0;
 // Instante em que a trava foi posta. Zero quer dizer destravada, mesmo idioma
 // de ultimaTrocaVentoinhaMs.
 unsigned long ventoinhaBloqueadaDesdeMs = 0;
@@ -2524,6 +2541,7 @@ void handleSimple() {
   doc["ventoinhaLigada"] = ventoinhaLigada;
   doc["ventoinhaBloqueada"] = ventoinhaBloqueada;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
+  doc["segundosAteLiberarAposChama"] = segundosAteLiberarAposChama();
   doc["leituraOk"] = leituraOk;
   doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["umidadeOk"] = umidadeOk;
@@ -2915,6 +2933,14 @@ void verificarSensorLuz() {
   if (detectou != alertaLuz) {
     Serial.print("Sensor de chama: ");
     Serial.println(detectou ? "DETECTADA" : "liberado");
+    if (detectou) {
+      // A espera so comeca quando o sensor liberar de novo.
+      chamaLiberadaEmMs = 0;
+    } else {
+      chamaLiberadaEmMs = millis();
+      if (chamaLiberadaEmMs == 0) chamaLiberadaEmMs = 1;  // 0 e "sem espera"
+      registrar(F("Chama liberada: ventoinha espera 5 min para religar"));
+    }
   }
 
   alertaLuz = detectou;
@@ -3033,6 +3059,15 @@ unsigned long segundosAteDestravarVentoinha() {
   return (TEMPO_MAXIMO_TRAVA_VENTOINHA_MS - decorrido) / 1000;
 }
 
+// Quanto falta para acabar a espera depois da chama, em segundos. Zero quando
+// nao ha espera em curso.
+unsigned long segundosAteLiberarAposChama() {
+  if (chamaLiberadaEmMs == 0) return 0;
+  unsigned long decorrido = millis() - chamaLiberadaEmMs;
+  if (decorrido >= ESPERA_APOS_CHAMA_MS) return 0;
+  return (ESPERA_APOS_CHAMA_MS - decorrido) / 1000;
+}
+
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
 // `ledControleLigado`, calculado em atualizarEstadoTemperatura() com os 2 F de
 // histerese e ja zerado quando o DS18B20 falha. Aqui so entram as regras que o
@@ -3057,6 +3092,13 @@ void aplicarVentoinha() {
   // empurrado pela propria ventoinha. Parar tira a forca que espalha a chama. O
   // limite de temperatura de incendio entra pelo mesmo motivo.
   bool fogo = (alertaLuz || riscoIncendioAgora());
+  // Espera depois da chama. Vence o prazo, some a marca - mesmo idioma da trava.
+  if (chamaLiberadaEmMs != 0 &&
+      millis() - chamaLiberadaEmMs >= ESPERA_APOS_CHAMA_MS) {
+    chamaLiberadaEmMs = 0;
+    registrar(F("Fim da espera apos a chama: o ajuste volta a mandar"));
+  }
+  bool esperandoAposChama = chamaLiberadaEmMs != 0;
   // Quente demais para soprar ar no fogo. Checado aqui, na saida, e nao junto
   // com o resto da decisao: e a ultima palavra antes do pino, e nao depende de
   // nenhuma outra variavel estar correta.
@@ -3064,7 +3106,7 @@ void aplicarVentoinha() {
   // Quem manda e o ajuste. O botao so pode PARAR; para fazer girar, destrava e
   // deixa o termostato decidir.
   bool desejado = ledControleLigado && !ventoinhaBloqueada && !fogo
-                  && !quenteDemais;
+                  && !quenteDemais && !esperandoAposChama;
   if (desejado == ventoinhaLigada) return;
 
   // LIGAR espera o prazo entre partidas; DESLIGAR nunca espera. A assimetria e
@@ -3092,6 +3134,7 @@ void aplicarVentoinha() {
              : fogo               ? "DESLIGADA (fogo)"
              : quenteDemais       ? "DESLIGADA (acima de 165 F: trava de "
                                     "seguranca)"
+             : esperandoAposChama ? "DESLIGADA (espera de 5 min apos a chama)"
              : !leituraOk         ? "DESLIGADA (sem leitura)"
              : ventoinhaBloqueada ? "DESLIGADA (travada no botao)"
                                   : "DESLIGADA"));
