@@ -1,12 +1,32 @@
 # Sentinela Smart — retomada do TCC
 
-> **Atualizado em 11/09/2026.** Este arquivo foi feito para ser colado ou anexado
+> **Atualizado em 11/09/2026; situação da banca em 06/12/2026 (seção 0).** Este arquivo foi feito para ser colado ou anexado
 > num chat novo, **sem acesso ao repositório**. Ele se sustenta sozinho. Quando
 > houver um computador por perto, os detalhes estão nos arquivos citados em
 > `docs/`.
 >
 > Substitui o `HANDOFF.md` como ponto de partida — aquele parou em 04/08 e não
 > sabe da montagem do aparelho nem das mudanças de firmware de setembro.
+
+---
+
+## 0. Situação em 06/12/2026: banca feita
+
+A **defesa do TCC aconteceu**, dentro da janela de apresentações de 23/11 a
+04/12/2026.
+
+- **Data, nota e parecer:** ainda não registrados aqui.
+- **Correções pedidas pela banca:** ainda não registradas aqui.
+- **O que falta do calendário:** entregar a **versão final em 11/12/2026**.
+
+Com a defesa feita, **acaba o congelamento de código** combinado em setembro
+para a escrita. O que os documentos chamam de "depois da banca" ou
+"pós-banca" — o acionamento da ventoinha em `MONTAGEM_DEFINITIVA.md`, o hub
+LoRa em `HUB_LORA.md` — deixa de ser adiamento e volta a ser trabalho
+disponível. Os avisos de "risco de banca" e "antes da banca" espalhados
+pelos documentos passam a ser histórico, não restrição.
+
+O roteiro de estudo (`ROTEIRO_BANCA.md`) fica como registro do preparo.
 
 ---
 

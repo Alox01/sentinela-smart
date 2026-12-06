@@ -1,5 +1,8 @@
 # Roteiro de estudo para a banca
 
+> **A banca já aconteceu** (informado em 06/12/2026). Este roteiro fica como
+> histórico do preparo; o estado atual está em `RETOMADA_TCC.md`, seção 0.
+
 Para chegar na apresentação (23/11 a 04/12/2026) dominando o que está no artigo.
 A ideia não é decorar: é conseguir explicar **com as suas palavras** cada coisa
 que o texto afirma. Se uma frase do artigo você não souber explicar, ela é a
