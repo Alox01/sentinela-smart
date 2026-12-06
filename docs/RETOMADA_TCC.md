@@ -26,8 +26,6 @@ LoRa em `HUB_LORA.md` — deixa de ser adiamento e volta a ser trabalho
 disponível. Os avisos de "risco de banca" e "antes da banca" espalhados
 pelos documentos passam a ser histórico, não restrição.
 
-O roteiro de estudo (`ROTEIRO_BANCA.md`) fica como registro do preparo.
-
 ---
 
 ## 1. O que é o projeto
