@@ -29,6 +29,19 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — "E1" e "E2" no visor, e o GPIO 14 livre
+
+**Sensor com defeito mostra código, não zero.** Com o DS18B20 sem resposta o
+visor mostrava `0`, que parece leitura. Agora mostra **`E1`**; com o DHT22 sem
+resposta, na tela da umidade, **`E2`**. Nos segundos depois de ligar, antes da
+primeira leitura, o visor fica apagado — falta de número não é defeito. O
+`----` não serviria: já quer dizer modo de configuração.
+
+**O firmware parou de escrever no GPIO 14.** Era o LED de controle, que saiu da
+montagem em 09/09/2026 quando o relé assumiu a função dele. O pino seguia sendo
+acionado sem nada ligado. Continua desaconselhado para outro uso: solta um pulso
+no boot e é ADC2.
+
 ### 06/12/2026 — cão de guarda no laço de controle
 
 Se o laço de controle (núcleo 1) ficar **8 s parado**, o chip reinicia sozinho.
