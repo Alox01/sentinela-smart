@@ -32,9 +32,15 @@ jobs:
         working-directory: estufa_app
     steps:
       - uses: actions/checkout@v4
+      # Versao fixa, a mesma da maquina de desenvolvimento. Com `stable` solto,
+      # o Flutter 3.47 marcou `material.dart` como obsoleto e o `analyze` passou
+      # a reprovar o app inteiro no CI enquanto na maquina estava limpo - o
+      # vermelho era sobre a versao, nao sobre o codigo. Atualizar e decisao:
+      # sobe aqui e na maquina juntos.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.44.4
           cache: true
       - run: flutter pub get
       - run: flutter analyze lib test
