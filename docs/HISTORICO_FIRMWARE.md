@@ -29,6 +29,24 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — regras testadas no PC, e o arquivo em abas
+
+**As regras de decisão saíram para `logica_controle.h`**, sem nada de Arduino:
+a faixa do alarme (8 acima, 5 abaixo, com a folga da acomodação), o limite de
+incêndio, a histerese do termostato, quem pode segurar a ventoinha, os prazos à
+prova da volta do `millis()` e o pedido de trava que chega velho. O sketch
+chama essas funções no lugar da conta que fazia; o comportamento é o mesmo.
+**`firmware/testes/teste_logica_controle.cpp`** confere cada regra com os
+números do domínio e roda no CI (job "Firmware (regras)"), em g++, sem placa.
+A volta do relógio aos ~49 dias, que na bancada levaria 49 dias para ver, é
+testada em segundos — por isso os tempos lá são `uint32_t`, como na placa.
+
+**O `.ino` de 3.500 linhas virou nove abas por assunto** (a lista está no
+cabeçalho do principal). As mesmas linhas, na mesma ordem, só em arquivos
+diferentes; globais e protótipos ficaram no principal, porque o Arduino junta
+as abas depois dele. Compilado: 1.162.754 bytes, contra 1.162.758 antes da
+divisão.
+
 ### 06/12/2026 — "E1" e "E2" no visor, e o GPIO 14 livre
 
 **Sensor com defeito mostra código, não zero.** Com o DS18B20 sem resposta o
