@@ -29,6 +29,25 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — ventoinha espera 5 min depois que a chama libera
+
+Pedido do produtor. A ventoinha já parava na hora em que o sensor de chama
+disparava; agora, quando ele **volta ao normal**, ela fica **5 min sem poder
+ligar** (`ESPERA_APOS_CHAMA_MS`), mesmo com a estufa fria.
+
+O motivo: chama no sensor quer dizer que o fogo saiu da fornalha, empurrado pelo
+ar da própria ventoinha. O sensor parar de ver não garante que a brasa espalhada
+apagou, e religar na hora devolveria o sopro para o que acabou de escapar.
+
+- Vale **qualquer que seja o motivo** do disparo — fogo de verdade ou falha do
+  sensor. O aparelho não distingue os dois, e errar para o lado parado é barato.
+- Conta a partir da **última** liberação: chama que pisca reinicia a espera.
+- É só o sensor de chama. A temperatura de incêndio já religa devagar, pela
+  histerese do termostato.
+- Não sobrevive a reinício, como a trava do botão.
+- O `/dados` mostra quanto falta em `segundosAteLiberarAposChama`; o app ainda
+  não lê esse campo.
+
 ### 06/12/2026 — sensor de temperatura mudo passa a tocar a sirene
 
 Quando o DS18B20 parava de responder, o aparelho fazia a coisa certa com a
