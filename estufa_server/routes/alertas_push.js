@@ -22,6 +22,9 @@ const REPETICAO_MS = {
   // Risco de fogo sem causa declarada: mesma urgencia, chave propria.
   fogoAgregado: 60 * 1000,
   alarmeProcesso: 30 * 60 * 1000,
+  // Sensor de temperatura mudo: a estufa esfria sem ventoinha, mas no ritmo
+  // de um desvio, nao de um incendio.
+  sensorTemperaturaMudo: 30 * 60 * 1000,
 };
 
 function criarAlertasPush({ db, push, estado }) {
@@ -226,12 +229,17 @@ function criarAlertasPush({ db, push, estado }) {
       ? status.alertaTemperatura === true
       : status.alarmeAtivo === true;
 
+    // O aparelho so liga isto depois de 30 s de falha seguida. Firmware
+    // anterior nao manda o campo, e ausente conta como falso.
+    const sensorMudo = status.sensorTemperaturaMudo === true;
+
     const anterior = ultimoEstadoNotificado.get(idHardware) || {};
     ultimoEstadoNotificado.set(idHardware, {
       fogo,
       alarme,
       fogoSensor,
       tempMuitoAlta,
+      sensorMudo,
     });
 
     // Duas causas, dois eventos: chama no sensor e temperatura de incendio sao
@@ -303,6 +311,30 @@ function criarAlertasPush({ db, push, estado }) {
         evento: 'alarmeProcesso',
         titulo: 'Temperatura fora da faixa',
         corpo: status.aviso || 'A temperatura saiu da faixa do ajuste.',
+        critico: false,
+      });
+    }
+    // Sem leitura, o aparelho para a ventoinha e zera o alarme de temperatura -
+    // entao `alarme` fica falso e o aviso acima nao sai. Este cobre o buraco.
+    //
+    // Sai pelo evento `alarmeProcesso` (preferencia e canal de "temperatura
+    // fora da faixa"), com chave de repeticao propria: e falha do controle de
+    // temperatura, e um evento novo pediria preferencia e canal novos no app
+    // para o produtor descobrir que precisa ligar.
+    if (
+      avisar(
+        'sensorTemperaturaMudo',
+        sensorMudo,
+        sensorMudo && !anterior.sensorMudo,
+      )
+    ) {
+      await notificarEvento({
+        idHardware,
+        evento: 'alarmeProcesso',
+        titulo: 'Sensor de temperatura sem resposta',
+        corpo:
+          'A estufa está sem leitura de temperatura e a ventoinha parou. ' +
+          'Verifique o sensor.',
         critico: false,
       });
     }
