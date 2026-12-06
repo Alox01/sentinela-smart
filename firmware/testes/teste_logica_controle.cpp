@@ -1,0 +1,171 @@
+// Testes das regras de firmware/sentinela_esp32/logica_controle.h, no PC.
+//
+// Sem biblioteca de teste: um arquivo, um main, g++ e pronto. Roda no CI
+// (job "Firmware (regras)") e em qualquer maquina com g++:
+//
+//   g++ -std=c++17 -Wall -Wextra -Werror -I firmware/sentinela_esp32
+//       firmware/testes/teste_logica_controle.cpp -o teste && ./teste
+//
+// (e uma linha so; quebrei sem barra porque barra no fim de comentario vira
+// aviso, e aqui aviso e erro)
+//
+// Os numeros vem das regras do dominio (docs/CONVENCOES.md), nao do codigo:
+// se um teste daqui quebrar, a pergunta e se a regra mudou de proposito.
+
+#include <cstdio>
+#include <cstring>
+
+#include "logica_controle.h"
+
+using namespace logica;
+
+static int falhas = 0;
+static int checagens = 0;
+
+#define CONFERE(cond)                                              \
+  do {                                                             \
+    checagens++;                                                   \
+    if (!(cond)) {                                                 \
+      falhas++;                                                    \
+      std::printf("FALHOU %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+    }                                                              \
+  } while (0)
+
+#define CONFERE_IGUAL(obtido, esperado)                                 \
+  do {                                                                  \
+    checagens++;                                                        \
+    long long o_ = (long long)(obtido), e_ = (long long)(esperado);     \
+    if (o_ != e_) {                                                     \
+      falhas++;                                                         \
+      std::printf("FALHOU %s:%d  %s = %lld, esperado %lld\n", __FILE__, \
+                  __LINE__, #obtido, o_, e_);                           \
+    }                                                                   \
+  } while (0)
+
+// Margens de fabrica do sketch: 8 F acima, 5 F abaixo.
+static const int ACIMA = 8;
+static const int ABAIXO = 5;
+
+static void alarmeDeTemperatura() {
+  // Acima: so MAIS de 8 dispara.
+  CONFERE(!temperaturaForaDaFaixa(108, 100, ACIMA, ABAIXO));
+  CONFERE(temperaturaForaDaFaixa(109, 100, ACIMA, ABAIXO));
+  // Abaixo: 5 exatos ja dispara ("Sim, ja com 5").
+  CONFERE(!temperaturaForaDaFaixa(96, 100, ACIMA, ABAIXO));
+  CONFERE(temperaturaForaDaFaixa(95, 100, ACIMA, ABAIXO));
+  CONFERE(temperaturaForaDaFaixa(80, 100, ACIMA, ABAIXO));
+  // No ajuste, quieto.
+  CONFERE(!temperaturaForaDaFaixa(100, 100, ACIMA, ABAIXO));
+}
+
+static void folgaDaAcomodacao() {
+  // Sem folga, a margem de baixo e a de fabrica.
+  CONFERE_IGUAL(margemAbaixoVigente(ABAIXO, ACIMA, ACIMA), 5);
+  // Folga de 4 na de cima vale tambem na de baixo.
+  CONFERE_IGUAL(margemAbaixoVigente(ABAIXO, ACIMA + 4, ACIMA), 9);
+  // Com essa folga, 95 ja nao alarma; 91 sim.
+  int abaixo = margemAbaixoVigente(ABAIXO, ACIMA + 4, ACIMA);
+  CONFERE(!temperaturaForaDaFaixa(95, 100, ACIMA + 4, abaixo));
+  CONFERE(temperaturaForaDaFaixa(91, 100, ACIMA + 4, abaixo));
+}
+
+static void limiteDeIncendio() {
+  // Ate 170 de ajuste, fogo e acima de 175 fixo.
+  CONFERE_IGUAL(limiteFogoF(76), 175);
+  CONFERE_IGUAL(limiteFogoF(165), 175);
+  CONFERE_IGUAL(limiteFogoF(170), 175);
+  // Acima disso acompanha o ajuste, 5 F de folga (igual a logica.js).
+  CONFERE_IGUAL(limiteFogoF(171), 176);
+  CONFERE_IGUAL(limiteFogoF(172), 177);
+}
+
+static void histereseDoTermostato() {
+  const int LIGA = 2, DESLIGA = 1;
+  // Desligado: so liga ao perder 2 F.
+  CONFERE(!termostato(false, 99, 100, LIGA, DESLIGA));
+  CONFERE(termostato(false, 98, 100, LIGA, DESLIGA));
+  // Ligado: segue ligado ate passar 1 F do ajuste.
+  CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
+  CONFERE(termostato(true, 100, 100, LIGA, DESLIGA));
+  CONFERE(!termostato(true, 101, 100, LIGA, DESLIGA));
+  // Na faixa morta, mantem o que estava - nos dois sentidos.
+  CONFERE(!termostato(false, 100, 100, LIGA, DESLIGA));
+  CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
+}
+
+static void decisaoDaVentoinha() {
+  // Termostato pede e nada segura: gira.
+  CONFERE(ventoinhaDesejada(true, false, false, false, false));
+  // Termostato nao pede: nada faz girar.
+  CONFERE(!ventoinhaDesejada(false, false, false, false, false));
+  // Cada uma das retencoes, sozinha, segura.
+  CONFERE(!ventoinhaDesejada(true, true, false, false, false));   // trava
+  CONFERE(!ventoinhaDesejada(true, false, true, false, false));   // fogo
+  CONFERE(!ventoinhaDesejada(true, false, false, true, false));   // 165 F
+  CONFERE(!ventoinhaDesejada(true, false, false, false, true));   // pos-chama
+}
+
+static void prazosEVoltaDoRelogio() {
+  const uint32_t CINCO_MIN = 5UL * 60UL * 1000UL;
+  // Prazo comum.
+  CONFERE(!prazoVencido(1000 + CINCO_MIN - 1, 1000, CINCO_MIN));
+  CONFERE(prazoVencido(1000 + CINCO_MIN, 1000, CINCO_MIN));
+  CONFERE_IGUAL(segundosRestantes(1000, 1000, CINCO_MIN), 300);
+  CONFERE_IGUAL(segundosRestantes(1000 + 1500, 1000, CINCO_MIN), 298);
+  CONFERE_IGUAL(segundosRestantes(1000 + CINCO_MIN, 1000, CINCO_MIN), 0);
+
+  // Trava posta 1 min antes do millis() dar a volta (~49 dias ligado).
+  uint32_t inicio = 0xFFFFFFFFu - 60000u;
+  uint32_t doisMinDepois = inicio + 120000u;  // ja deu a volta
+  CONFERE(doisMinDepois < inicio);
+  CONFERE(!prazoVencido(doisMinDepois, inicio, CINCO_MIN));
+  CONFERE_IGUAL(segundosRestantes(doisMinDepois, inicio, CINCO_MIN), 180);
+  CONFERE(prazoVencido(inicio + CINCO_MIN, inicio, CINCO_MIN));
+
+  // "Ate quando": silencio que vence logo depois da volta.
+  uint32_t limite = 0xFFFFFFFFu - 1000u + 5000u;  // ja e pequeno
+  CONFERE(!instanteChegou(0xFFFFFFFFu - 1000u, limite));
+  CONFERE(instanteChegou(limite, limite));
+  CONFERE(instanteChegou(limite + 1, limite));
+}
+
+static void pedidoDeTravaAtrasado() {
+  const long long CINCO_MIN = 5LL * 60 * 1000;
+  const long long AGORA = 1765000000000LL;  // dezembro de 2025, relogio valido
+  // Chegou na hora: vale.
+  CONFERE(!pedidoDeTravaVelho(AGORA, AGORA - 1000, CINCO_MIN));
+  CONFERE(!pedidoDeTravaVelho(AGORA, AGORA - CINCO_MIN, CINCO_MIN));
+  // Ficou preso mais que a trava duraria: ignora.
+  CONFERE(pedidoDeTravaVelho(AGORA, AGORA - CINCO_MIN - 1, CINCO_MIN));
+  // Sem relogio (agora = tempo desde o boot): nunca da para dizer que e velho.
+  CONFERE(!pedidoDeTravaVelho(90000, AGORA - 3600000, CINCO_MIN));
+}
+
+static void fasesDaCura() {
+  CONFERE(std::strcmp(fasePorAlvo(100), "1. Amarelacao") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(101), "2. Murchamento") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(120), "3. Fixacao da Cor") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(135), "4. Secagem da Folha") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(150), "5. Secagem do Talo") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(165),
+                      "6. ALERTA: ajuste acima do recomendado") == 0);
+  CONFERE(std::strcmp(fasePorAlvo(166), "CRITICO: ajuste muito elevado") == 0);
+}
+
+int main() {
+  alarmeDeTemperatura();
+  folgaDaAcomodacao();
+  limiteDeIncendio();
+  histereseDoTermostato();
+  decisaoDaVentoinha();
+  prazosEVoltaDoRelogio();
+  pedidoDeTravaAtrasado();
+  fasesDaCura();
+
+  if (falhas) {
+    std::printf("%d de %d checagens falharam\n", falhas, checagens);
+    return 1;
+  }
+  std::printf("ok: %d checagens\n", checagens);
+  return 0;
+}

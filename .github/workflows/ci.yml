@@ -54,6 +54,21 @@ jobs:
       # antes do build. Vale o dia em que a camada Android quebrar sozinha - ate
       # la, e cerimonia com um segredo a mais para vazar.
 
+  # As regras de decisao do firmware (alarme, termostato, ventoinha, prazos)
+  # vivem em logica_controle.h, sem nada de Arduino, e rodam aqui no g++ do
+  # proprio Ubuntu. O job de baixo prova que o firmware compila; este prova que
+  # as regras dizem o que o dominio pede.
+  firmware-regras:
+    name: Firmware (regras)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          g++ -std=c++17 -Wall -Wextra -Werror
+          -I firmware/sentinela_esp32
+          firmware/testes/teste_logica_controle.cpp -o teste_logica
+      - run: ./teste_logica
+
   firmware:
     name: Firmware (ESP32)
     runs-on: ubuntu-latest
