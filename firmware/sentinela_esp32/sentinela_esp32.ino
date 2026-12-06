@@ -122,6 +122,10 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 
 #define LED_ALERTA 26
 #define LED_UMIDADE 27
+// O LED de controle saiu da placa (ver docs/PCB.md); o pino continua sendo
+// escrito e nao acende nada. Nao reaproveitar o 14 sem ler
+// MONTAGEM_DEFINITIVA.md: ele solta um pulso no boot e e ADC2, que nao funciona
+// com o Wi-Fi ligado.
 #define LED_CONTROLE_TEMP 14
 #define BUZZER 25
 
@@ -134,16 +138,6 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 // nunca parte sozinha.
 #define RELE_VENTOINHA 16
 
-// O prazo minimo de 30 s entre partidas SAIU em 21/10/2026, a pedido do
-// produtor. A justificativa dele: a histerese ja faz a ventoinha demorar para
-// ligar, porque a temperatura da estufa leva minutos para atravessar a faixa de
-// 3 F entre entrar e sair - entao o prazo nao somava protecao, so atrasava o
-// que o produtor acabara de mandar pelo botao.
-//
-// O que ele protegia era o caso de a temperatura ficar parada na fronteira.
-// Fica registrado para quem vier: se o contator comecar a bater seguido, e aqui
-// que se volta - e a volta e mais barata que a espera, porque um prazo curto
-// (uns 5 s) ja cortaria a batida sem o atraso que incomodava.
 // Quanto a temperatura precisa afastar do ajuste para a ventoinha entrar e para
 // ela sair. Ver atualizarEstadoTemperatura() para o porque de serem diferentes.
 const int VENTOINHA_LIGA_ABAIXO_F = 2;
@@ -781,9 +775,10 @@ void loop() {
 // bloqueante -, e enquanto isso o aparelho ficava cego e surdo. Visto no visor:
 // os dois pontos paravam de piscar e nenhum botao respondia.
 //
-// O que a tarefa toca do lado de fora: alvos e timestamps (inteiros, escrita
-// atomica no ESP32) e as marcas de chave, que ela NAO grava na memoria
-// permanente - pede, e o laco grava. Isso existe porque o objeto Preferences e
+// O que a tarefa toca do lado de fora: alvos e carimbos de tempo, sempre sob
+// `trancaEstado` - os carimbos sao `long long`, duas escritas de 32 bits, e sem
+// a tranca um deles podia ficar pela metade -, e as marcas de chave, que ela
+// NAO grava na memoria permanente - pede, e o laco grava. Isso existe porque o objeto Preferences e
 // um so: dois nucleos abrindo-o ao mesmo tempo e corrupcao garantida.
 void tarefaNuvem(void* _) {
   for (;;) {
@@ -2044,11 +2039,15 @@ void empurrarLeituraNuvem() {
   // sirene da estufa e um pedido sobre o barulho ali, nao sobre ser avisado.
   doc["alertaTemperatura"] = alertaTemperatura;
   doc["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
-  // Campo novo: a nuvem e o app ainda nao o leem. O aviso "Sem leitura de
-  // temperatura" ja vai em `aviso`; isto diz se a falha ja virou alarme.
+  // A falha que ja virou alarme (30 s seguidos). A nuvem manda push por ele e o
+  // app mostra que a temperatura na tela e a ultima lida.
   doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["perigoChama"] = alertaLuz;
   doc["riscoIncendio"] = riscoIncendioAgora();
+  // Nomes herdados do contrato da nuvem, que nao se mudam sem mexer no servidor
+  // e no app junto. `aquecedorLigado` e o PEDIDO do termostato
+  // (ledControleLigado); `ventiladorLigado` e o rele de fato, que difere com a
+  // trava, o fogo ou as esperas. Nao ha aquecedor nem umidificador.
   doc["aquecedorLigado"] = ledControleLigado;
   doc["ventiladorLigado"] = ventoinhaLigada;
   doc["umidificadorLigado"] = false;
@@ -2481,7 +2480,7 @@ void handleStatus() {
   status["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
   status["perigoChama"] = alertaLuz;
   status["riscoIncendio"] = riscoIncendioAgora();
-  status["aquecedorLigado"] = ledControleLigado;
+  status["aquecedorLigado"] = ledControleLigado;  // nomes: ver empurrarLeituraNuvem()
   status["ventiladorLigado"] = ventoinhaLigada;
   status["umidificadorLigado"] = false;
   status["faseAtual"] = fasePorAlvo(temperaturaAlvoF);
@@ -2537,7 +2536,7 @@ void handleSimple() {
   // rele da ventoinha.
   doc["ledControleLigado"] = ledControleLigado;
   // O estado REAL do rele, que e o que se quer ver em campo. Difere da linha
-  // acima quando a trava manual esta posta, ou quando ha fogo.
+  // acima com a trava manual, com fogo, acima de 165 F ou durante as esperas.
   doc["ventoinhaLigada"] = ventoinhaLigada;
   doc["ventoinhaBloqueada"] = ventoinhaBloqueada;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
@@ -3040,8 +3039,9 @@ void atualizarEstadoTemperatura() {
   // Histerese da ventoinha, assimetrica de proposito: ela so entra quando a
   // estufa ja perdeu 2 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
   // (depende do fogo pegar), esquentar demais e rapido - entao o lado de cima
-  // corta mais cedo. A faixa morta de 3 F ainda evita o liga-desliga seguido,
-  // sem precisar de um prazo minimo entre partidas.
+  // corta mais cedo. A faixa morta de 3 F e quem evita o liga-desliga seguido;
+  // a espera de 5 s entre partidas (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida
+  // de dois toques rapidos no botao.
   if (temperaturaF <= temperaturaAlvoF - VENTOINHA_LIGA_ABAIXO_F) {
     ledControleLigado = true;
   }
@@ -3070,8 +3070,10 @@ unsigned long segundosAteLiberarAposChama() {
 
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
 // `ledControleLigado`, calculado em atualizarEstadoTemperatura() com os 2 F de
-// histerese e ja zerado quando o DS18B20 falha. Aqui so entram as regras que o
-// LED nao precisava ter - o prazo minimo entre trocas e a pressa para desligar.
+// histerese e ja zerado quando o DS18B20 falha. Aqui entram as regras que vem
+// depois do termostato: a trava do botao, os cortes de seguranca (fogo, 165 F),
+// as esperas para ligar (5 s entre partidas, 5 min depois da chama) e a pressa
+// para desligar.
 void aplicarVentoinha() {
   // Vence o prazo, cai a trava. Fica aqui, antes de tudo, para que a decisao
   // da ventoinha ja comece a enxergar o estado novo - e nao um laco atrasada.
