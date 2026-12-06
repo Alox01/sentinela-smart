@@ -27,6 +27,7 @@
        chave em lugar nenhum.
 */
 
+#include <esp_task_wdt.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -621,6 +622,7 @@ void marcarChaveRegistrada();
 void aoPerderWifi(arduino_event_id_t evento, arduino_event_info_t info);
 const char* textoMotivoFalhaWifi(uint8_t motivo);
 void aplicarVentoinha();
+void ligarCaoDeGuarda();
 void colherTemperaturaSePronta();
 void forcarReescritaVisor();
 void tarefaNuvem(void* _);
@@ -742,6 +744,8 @@ void setup() {
   server.begin();
   iniciarMdns();
 
+  ligarCaoDeGuarda();
+
   // 12 KB de pilha: o handshake TLS e guloso, e uma pilha curta aqui vira
   // reinicio por estouro no meio de uma conexao.
   xTaskCreatePinnedToCore(tarefaNuvem, "nuvem", 12288, NULL, 1,
@@ -750,6 +754,49 @@ void setup() {
   Serial.println("Sistema iniciado");
   Serial.print("Servidor HTTP em: http://");
   Serial.println(WiFi.localIP());
+}
+
+// ============================================================
+//  CAO DE GUARDA
+// ============================================================
+// Se o laco de controle parar por 8 s, o chip reinicia sozinho.
+//
+// Ate 06/12/2026 nao havia nada vigiando o laco: o cao de guarda do ESP32 vem
+// ligado, mas so olha uma tarefa interna do nucleo 0. Em 25/10 o transitorio do
+// contator travou o aparelho e ele so voltou tirando da tomada - sem ler
+// sensor, sem sirene, com o rele parado no ultimo estado.
+//
+// Isto nao contradiz a regra de nunca reiniciar por causa do radio (ver
+// "Recuperacao do radio"): la o laco segue cuidando da estufa e reiniciar
+// pioraria. Aqui o laco ja parou - nao ha termostato nem alarme para perder, e o
+// boot comeca abrindo o rele.
+//
+// So o laco do nucleo 1. A tarefa da nuvem fica de fora de proposito: uma
+// chamada HTTPS legitima chega a ~10 s (conexao, aperto de mao, resposta), e
+// ela travada nao deixa a estufa desprotegida.
+//
+// Cobre travamento de SOFTWARE. Se o chip inteiro congelar por interferencia,
+// o cao de guarda de interrupcao do proprio ESP32 e quem age - e nada garante
+// que o caso de 25/10 era do tipo que um deles pega.
+//
+// O reinicio aparece depois como "TRAVOU: cao de guarda" em motivoReinicio, no
+// /dados e no Serial.
+const uint32_t PRAZO_CAO_DE_GUARDA_MS = 8000;
+
+void ligarCaoDeGuarda() {
+  // O nucleo ja iniciou o cao de guarda (5 s, vigiando o ocioso do nucleo 0).
+  // Reconfigura so o prazo, mantendo o resto: ocioso do nucleo 0 vigiado e
+  // reinicio (panic) ao estourar.
+  esp_task_wdt_config_t config = {
+      .timeout_ms = PRAZO_CAO_DE_GUARDA_MS,
+      .idle_core_mask = (1 << 0),
+      .trigger_panic = true,
+  };
+  esp_task_wdt_reconfigure(&config);
+  // O nucleo do Arduino alimenta o cao de guarda a cada volta do loop() quando
+  // ele esta ligado.
+  enableLoopWDT();
+  registrar(F("Cao de guarda ligado: laco parado por 8 s reinicia o aparelho"));
 }
 
 // ============================================================
@@ -1502,6 +1549,10 @@ void handleAtualizarUpload() {
     // Mantem o modo de configuracao vivo: um envio lento passaria dos 5 min de
     // inatividade e o aparelho reiniciaria no meio da gravacao.
     ultimaAtividadeConfig = millis();
+    // O arquivo inteiro chega dentro de UMA volta do laco: sem alimentar aqui,
+    // um envio de mais de 8 s faria o cao de guarda reiniciar no meio da
+    // gravacao (o firmware antigo continua, mas a atualizacao nao sai).
+    esp_task_wdt_reset();
     if (Update.write(envio.buf, envio.currentSize) != envio.currentSize) {
       Update.printError(Serial);
     }

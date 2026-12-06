@@ -29,6 +29,31 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — cão de guarda no laço de controle
+
+Se o laço de controle (núcleo 1) ficar **8 s parado**, o chip reinicia sozinho.
+Até aqui nada vigiava o laço: o cão de guarda do ESP32 vem ligado, mas olha só
+uma tarefa interna do núcleo 0. Em 25/10 o transitório do contator travou o
+aparelho, e ele só voltou tirando da tomada — sem ler sensor, sem sirene, com o
+relé parado no último estado.
+
+- **Não contradiz a regra de nunca reiniciar por causa do rádio.** Lá o laço
+  segue cuidando da estufa, e reiniciar pioraria. Aqui o laço já parou: não há
+  termostato nem alarme a perder, e o boot começa abrindo o relé.
+- **A tarefa da nuvem fica de fora**, de propósito: uma chamada HTTPS legítima
+  chega a ~10 s, e ela travada não deixa a estufa desprotegida.
+- **A gravação sem cabo alimenta o cão de guarda a cada pedaço.** O arquivo
+  inteiro chega dentro de uma única volta do laço; sem isso, um envio lento
+  reiniciaria no meio (o firmware antigo continuaria, mas a atualização não
+  sairia).
+- O reinício aparece como **"TRAVOU: cão de guarda"** em `motivoReinicio`, no
+  `/dados` e no Serial.
+- **Limite honesto:** cobre travamento de software. Se o chip inteiro congelar
+  por interferência, quem age é o cão de guarda de interrupção do próprio ESP32,
+  e nada garante que o caso de 25/10 era do tipo que um deles pega.
+- Reiniciar apaga o que não é gravado: silêncio da sirene, trava da ventoinha e
+  a espera depois da chama.
+
 ### 06/12/2026 — o alarme de temperatura baixa dispara com 5 °F
 
 Decisão do produtor. A margem do alarme de temperatura deixou de ser 8 dos dois
