@@ -105,7 +105,9 @@ App: `flutter test` dentro de `estufa_app`.
   mesmo ajuste não manda nada, porque nada mudou. **Teto de 30 s**
   (`ESPERA_MAX_ALERTA_NO_AJUSTE_MS`): sem ele, um botão preso manteria o ajuste
   aberto para sempre, e o aviso de fogo nunca sairia.
-- **Umidade nunca dispara alarme.** Só temperatura e fogo. Isso vale também na
+- **Umidade nunca dispara alarme.** Só temperatura e fogo — e, desde
+  06/12/2026, o **sensor de temperatura mudo** por 30 s, que conta como alarme
+  de temperatura (intermitente, silenciável, segue o interruptor da sirene). Isso vale também na
   **aparência**: no relatório da estufada a umidade sai como `registro`, em
   cinza, e não com a marca vermelha de quem acionou alarme. Ela chegou a sair
   vermelha, no meio das linhas de "Alarme acionado", e a estufada parecia ter

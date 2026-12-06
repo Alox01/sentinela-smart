@@ -29,6 +29,36 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — sensor de temperatura mudo passa a tocar a sirene
+
+Quando o DS18B20 parava de responder, o aparelho fazia a coisa certa com a
+ventoinha — parava — e zerava o alarme de temperatura. Só que não avisava
+ninguém na estufa: o visor mostrava `0`, o aviso "Sem leitura de temperatura"
+ia só para o app, e a sirene ficava quieta. A fornalha ficava sem ventilação,
+a estufa esfriava em silêncio, e o alarme de fogo por temperatura ficava cego
+junto — restava só o sensor de chama.
+
+Agora, **30 s de falha seguida** viram alarme (`alertaSensorMudo`):
+
+- sirene **intermitente**, como o alarme comum — é "vá ver", não "corra";
+- LED de alerta aceso;
+- obedece às mesmas regras do alarme de temperatura: **silêncio de 10 min** no
+  botão preto e o **interruptor da sirene de temperatura**. É falha do controle
+  de temperatura, não fogo;
+- a nuvem recebe na hora, sem esperar o envio de minuto, e o envio leva o campo
+  novo `sensorTemperaturaMudo`;
+- vale também para o sensor que **nunca respondeu** desde que o aparelho ligou;
+- quando o sensor volta, o alarme cai sozinho na primeira leitura boa.
+
+**Por que 30 s e não na primeira falha:** o fio do sensor passa perto do
+contator que chaveia 220 V, e uma conversão perdida por ruído não é sensor
+morto. Doze leituras seguidas falhando, sim.
+
+**O que ainda não acompanha:** a nuvem e o app não leem `sensorTemperaturaMudo`
+— o celular continua vendo só o aviso em texto, sem notificação própria. E o
+envio continua mandando em `temperaturaAtual` a **última leitura boa**, então de
+fora a estufa parece parada naquele número.
+
 ### 28/10/2026 — o modo de configuração sai do botão preto
 
 Pedido do produtor: *"o botão do buzzer não responde direito"*. A combinação dos
