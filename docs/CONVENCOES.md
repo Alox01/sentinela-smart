@@ -113,15 +113,17 @@ App: `flutter test` dentro de `estufa_app`.
   vermelha, no meio das linhas de "Alarme acionado", e a estufada parecia ter
   tido dezessete emergências que nunca existiram. Numa estufa de secagem a
   umidade ficar muito abaixo do ajuste é **o objetivo do processo**.
-- **Desvio de temperatura é mais de 8 °F acima do ajuste ou mais de 5 °F
+- **Desvio de temperatura é mais de 8 °F acima do ajuste ou 5 °F ou mais
   abaixo — em todo lugar** (8 dos dois lados desde 14/09/2026; o de baixo virou
   5 em 06/12/2026, decisão do produtor). A **umidade segue 8 % dos dois lados**.
   Vale para a sirene e o aviso no celular (só temperatura), o LED, o gráfico, os
-  eventos do relatório e a gravação antecipada no banco. A diferença **exata
-  ainda é normal**: 8 acima e 5 abaixo não tocam; 9 acima e 6 abaixo já são
-  desvio. Os lugares: `margemF` e `MARGEM_ABAIXO_F` (firmware), `margemAjuste` e
-  `margemTemperaturaAbaixo` (app, usados pelo `detector_oscilacao.dart` e pelos
-  dois gráficos), `TOLERANCIA_TEMP` / `TOLERANCIA_TEMP_ABAIXO` / `TOLERANCIA_UMID`
+  eventos do relatório e a gravação antecipada no banco. **As fronteiras são
+  diferentes de propósito:** acima, 8 exato ainda é normal e 9 é desvio; abaixo,
+  **5 exato já é desvio** (decisão do produtor) e 4 é normal. Com ajuste de 90:
+  fora a partir de 99 ou de 85. Os lugares: `margemF` e `MARGEM_ABAIXO_F`
+  (firmware), `temperaturaForaDaFaixa` / `umidadeForaDaFaixa` em
+  `margem_ajuste.dart` (app — a única conta, usada pelo
+  `detector_oscilacao.dart` e pelos dois gráficos), `TOLERANCIA_TEMP` / `TOLERANCIA_TEMP_ABAIXO` / `TOLERANCIA_UMID`
   (`logica.js`) e `LIMITE_*` (`storage_policy.js`). Mudar um sem os outros é o
   defeito que já aconteceu três vezes: uma tela chamando de desvio o que o
   aparelho trata como normal. Duas coisas somam ou sobem acima da margem de

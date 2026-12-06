@@ -13,6 +13,19 @@
 /// A umidade usa a mesma fronteira, mas nunca toca alarme.
 const double margemAjuste = 8;
 
-/// Temperatura ABAIXO do ajuste: 5, desde 06/12/2026 (decisao do produtor).
-/// Espelha o `MARGEM_ABAIXO_F` do firmware. Acima continuam os 8.
+/// Temperatura ABAIXO do ajuste: 5 OU MAIS, desde 06/12/2026 (decisao do
+/// produtor). Espelha o `MARGEM_ABAIXO_F` do firmware. Acima, MAIS DE 8.
 const double margemTemperaturaAbaixo = 5;
+
+/// A temperatura esta fora da faixa? A unica conta do app para isso.
+///
+/// As duas fronteiras sao diferentes de proposito, como no aparelho: acima, 8
+/// exato ainda e normal; abaixo, 5 exato ja e desvio. Com ajuste de 90, fora
+/// a partir de 99 ou de 85. A [folga] da acomodacao soma dos dois lados.
+bool temperaturaForaDaFaixa(double diferenca, {double folga = 0}) =>
+    diferenca > margemAjuste + folga ||
+    diferenca <= -(margemTemperaturaAbaixo + folga);
+
+/// A umidade esta fora da faixa? Mais de 8 dos dois lados, sem alarme.
+bool umidadeForaDaFaixa(double diferenca, {double folga = 0}) =>
+    diferenca.abs() > margemAjuste + folga;

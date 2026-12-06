@@ -3,7 +3,7 @@ const INTERVALO_PADRAO_MS = 10 * 60 * 1000;
 // aparelho, do LED e dos eventos do app. Estava em 5 (e com >=), e o banco
 // guardava como desvio uma diferenca que o resto do sistema chamava de normal.
 const LIMITE_TEMPERATURA_F = 8;
-// Abaixo do ajuste, 5 desde 06/12/2026 - a mesma fronteira nova da sirene.
+// Abaixo do ajuste, 5 OU MAIS desde 06/12/2026 - a mesma fronteira da sirene.
 const LIMITE_TEMPERATURA_ABAIXO_F = 5;
 const LIMITE_UMIDADE_PERCENTUAL = 8;
 
@@ -61,7 +61,7 @@ function desvioRelevante(status = {}, config = {}) {
 
   return (
     temperatura - temperaturaAjuste > LIMITE_TEMPERATURA_F
-    || temperaturaAjuste - temperatura > LIMITE_TEMPERATURA_ABAIXO_F
+    || temperaturaAjuste - temperatura >= LIMITE_TEMPERATURA_ABAIXO_F
     || Math.abs(umidade - umidadeAjuste) > LIMITE_UMIDADE_PERCENTUAL
   );
 }

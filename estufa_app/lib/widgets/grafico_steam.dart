@@ -21,9 +21,9 @@ class GraficoSteam extends StatelessWidget {
   /// Nulo = so pela duracao, para quando a janela inteira cabe numa tela so.
   final Duration? intervaloRotuloMaximo;
 
-  /// Margem abaixo do ajuste para a bolinha de desvio. Na temperatura e menor
-  /// que a de cima (5 contra 8); na umidade e a mesma.
-  final double margemAbaixo;
+  /// Qual fronteira desenha a bolinha de desvio: a da temperatura e
+  /// assimetrica (`margem_ajuste.dart`), a da umidade nao.
+  final bool graficoTemperatura;
 
   const GraficoSteam({
     super.key,
@@ -37,7 +37,7 @@ class GraficoSteam extends StatelessWidget {
     this.intervaloY = 35,
     this.rotulosY = const [60, 95, 130, 165, 200],
     this.intervaloRotuloMaximo,
-    this.margemAbaixo = margemAjuste,
+    this.graficoTemperatura = true,
   });
 
   @override
@@ -456,7 +456,9 @@ class GraficoSteam extends StatelessWidget {
   bool _foraDaMargem(int indice) {
     if (indice >= ajustes.length) return false;
     final diferenca = pontos[indice].y - ajustes[indice];
-    return diferenca > margemAjuste || diferenca < -margemAbaixo;
+    return graficoTemperatura
+        ? temperaturaForaDaFaixa(diferenca)
+        : umidadeForaDaFaixa(diferenca);
   }
 
   double _limitarY(double valor) {

@@ -99,13 +99,13 @@ test('salva quando entra em desvio relevante', () => {
   assert.equal(decisao.motivo, 'desvio_relevante');
 });
 
-// A mesma fronteira da sirene do aparelho: temperatura 8 acima e 5 abaixo
+// A mesma fronteira da sirene do aparelho: temperatura 8 acima e 4 abaixo
 // ainda e normal (06/12/2026); a umidade segue 8 dos dois lados.
-test('na fronteira exata nao e desvio relevante', () => {
+test('dentro da faixa nao e desvio relevante', () => {
   const ultimaLeitura = criarRegistroLeitura(statusBase, configBase, 0);
   for (const status of [
     { ...statusBase, temperaturaAtual: 108 },
-    { ...statusBase, temperaturaAtual: 95 },
+    { ...statusBase, temperaturaAtual: 96 },
     { ...statusBase, umidadeAtual: 62 },
     { ...statusBase, umidadeAtual: 78 },
   ]) {
@@ -119,11 +119,11 @@ test('na fronteira exata nao e desvio relevante', () => {
   }
 });
 
-test('temperatura 6 abaixo do ajuste ja e desvio relevante', () => {
+test('temperatura 5 abaixo do ajuste ja e desvio relevante', () => {
   const ultimaLeitura = criarRegistroLeitura(statusBase, configBase, 0);
   const decisao = deveSalvarLeitura({
     ultimaLeitura,
-    status: { ...statusBase, temperaturaAtual: 94 },
+    status: { ...statusBase, temperaturaAtual: 95 },
     config: configBase,
     agoraMs: 60 * 1000,
   });

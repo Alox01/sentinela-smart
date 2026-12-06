@@ -49,15 +49,15 @@ test('9 F de desvio ja e alarme, como no aparelho', () => {
   assert.equal(resultado.corStatus, 'purple');
 });
 
-// Abaixo do ajuste a margem e 5 desde 06/12/2026, como no aparelho.
-test('5 F abaixo ainda e normal, 6 F abaixo ja e alarme', () => {
+// Abaixo do ajuste, 5 ou mais desde 06/12/2026, como no aparelho.
+test('4 F abaixo ainda e normal, 5 F abaixo ja e alarme', () => {
+  const quatro = analisarEstado(86, 90, 60, 60, 0, false);
   const cinco = analisarEstado(85, 90, 60, 60, 0, false);
-  const seis = analisarEstado(84, 90, 60, 60, 0, false);
 
-  assert.equal(cinco.alarmeAtivo, false);
-  assert.equal(cinco.corStatus, 'green');
-  assert.equal(seis.alarmeAtivo, true);
-  assert.equal(seis.corStatus, 'purple');
+  assert.equal(quatro.alarmeAtivo, false);
+  assert.equal(quatro.corStatus, 'green');
+  assert.equal(cinco.alarmeAtivo, true);
+  assert.equal(cinco.corStatus, 'purple');
 });
 
 test('acima do ajuste continuam os 8 F', () => {

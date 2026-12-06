@@ -98,9 +98,7 @@ class GraficoEstufadaCard extends StatelessWidget {
               maxY: maxYGrafico,
               intervaloY: intervaloYGrafico,
               rotulosY: rotulosYGrafico,
-              margemAbaixo: graficoTemperatura
-                  ? margemTemperaturaAbaixo
-                  : margemAjuste,
+              graficoTemperatura: graficoTemperatura,
               // Celular: 2h por tela, entao horario no maximo de hora em hora.
               // Tela larga mostra a janela inteira de uma vez, e hora em hora
               // la seriam 24 horarios espremidos.
@@ -146,9 +144,8 @@ class GraficoEstufadaCard extends StatelessWidget {
     const tolerancia = margemAjuste;
 
     if (graficoTemperatura) {
-      if (diferenca > tolerancia) return Colors.redAccent;
-      if (diferenca < -margemTemperaturaAbaixo) return Colors.amberAccent;
-      return Colors.orange;
+      if (!temperaturaForaDaFaixa(diferenca)) return Colors.orange;
+      return diferenca > 0 ? Colors.redAccent : Colors.amberAccent;
     }
 
     if (diferenca > tolerancia) return Colors.blueAccent;
