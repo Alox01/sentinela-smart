@@ -124,6 +124,17 @@ App: `flutter test` dentro de `estufa_app`.
   o ajuste) e o nível **crítico** do relatório (mais de 20).
 - **O aparelho é a fonte da verdade.** O app espelha o que ele reporta, não emite
   um segundo parecer.
+- **O botão preto cala a sirene e trava a ventoinha no mesmo toque — de
+  propósito** (06/12/2026, explicado pelo produtor). Parece acoplamento
+  indevido: num alarme de temperatura baixa, silenciar também para a ventoinha,
+  que é justamente o que esquentaria a estufa. Mas o que o produtor faz em
+  seguida é **pôr lenha**, e para abrir a fornalha a ventoinha precisa estar
+  parada. Um toque só é o gesto certo. Nos outros alarmes não atrapalha: com
+  temperatura alta o termostato já deixou a ventoinha parada (1 °F acima do
+  ajuste), e com fogo ela para de qualquer jeito. O esquecimento depois da
+  lenha é coberto pela trava que **solta sozinha em 5 min**
+  (`TEMPO_MAXIMO_TRAVA_VENTOINHA_MS`). Caso conhecido e aceito: se a ventoinha
+  já estava travada quando o alarme toca, o toque de silenciar a destrava.
 - **O interruptor da sirene é sobre o ALARME**, não sobre todo som: apitos de
   confirmação tocam mesmo com ela desligada, e a notificação do celular é canal
   separado, com preferências próprias.
