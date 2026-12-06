@@ -68,6 +68,17 @@ para o PC; o compilador do ESP32 confere ao menos a sintaxe:
 `xtensa-esp32-elf-g++ -std=gnu++17 -fsyntax-only -Wall -Wextra -Werror -I firmware/sentinela_esp32 firmware/testes/teste_logica_controle.cpp`
 (fica em `%LOCALAPPDATA%/Arduino15/packages/esp32/tools/esp-x32/*/bin`).
 
+**Flutter fixo em 3.44.4 — na máquina e no CI** (06/12/2026). O CI usava o
+`stable` solto; quando saiu o 3.47, que marca `package:flutter/material.dart`
+como obsoleto (troca por `material_ui`), o `flutter analyze` passou a reprovar
+o app inteiro lá, enquanto aqui seguia limpo. O job do app ficou vermelho
+vários commits seguidos só por isso. Agora a versão está em
+`flutter-version` no `.github/workflows/ci.yml`. **Atualizar o Flutter é
+decisão, não acidente:** sobe na máquina e no CI juntos, e, se for 3.47 ou
+depois, no mesmo passo os imports de `material.dart` viram `material_ui` —
+senão o vermelho volta. CI vermelho no app passa a querer dizer código
+quebrado.
+
 **O firmware é um sketch em abas.** Globais e protótipos ficam no
 `sentinela_esp32.ino`: o Arduino junta as abas depois dele, em ordem
 alfabética, e uma global declarada numa aba não seria vista pelas anteriores.
