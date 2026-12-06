@@ -120,6 +120,14 @@ apagou, e religar na hora devolveria o sopro para o que acabou de escapar.
   estiver posta. Com a chama ainda acusando, o toque faz o de sempre.
 - Durante a espera, **os dois pontos do visor piscam**, como na trava do botão.
   O piscar passou a querer dizer "a ventoinha está segurada, e o preto solta".
+- **Sobrevive a reinício** (mesmo dia). Chama perto do contator é justamente
+  quando uma queda de tensão, ou o cão de guarda, reinicia o aparelho — e antes a
+  espera sumia no boot. Fica gravado na memória permanente que há chama
+  pendente, **desde a detecção** (se ela apagar durante o boot, o sensor sobe
+  limpo e nada avisaria). Ao ligar com a marca, a espera recomeça **cheia**,
+  5 min a partir do boot, porque o aparelho não sabe quanto tempo ficou
+  desligado. A marca apaga quando a espera acaba, sozinha ou no botão preto.
+  Chama que pisca não gasta a memória: só grava quando a marca muda.
 
 ### 06/12/2026 — sensor de temperatura mudo passa a tocar a sirene
 
