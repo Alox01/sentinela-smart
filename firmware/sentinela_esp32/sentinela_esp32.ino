@@ -44,6 +44,7 @@
 #include <TM1637Display.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include "logica_controle.h"
 
 // ===================== CONFIG (preencher) =====================
 const char* WIFI_SSID       = "SUA_REDE_WIFI";
@@ -1919,12 +1920,12 @@ void ajustarAlvo(int passo) {
 // A margem de baixo leva a mesma folga da acomodacao: depois de subir o
 // ajuste, a estufa fica abaixo dele pelo caminho, e e ali que a folga serve.
 int margemVigenteAbaixo() {
-  return MARGEM_ABAIXO_F + (margemVigente() - margemF);
+  return logica::margemAbaixoVigente(MARGEM_ABAIXO_F, margemVigente(), margemF);
 }
 
 int margemVigente() {
   if (acomodacaoAteMillis == 0) return margemF;
-  if ((long)(millis() - acomodacaoAteMillis) >= 0) {
+  if (logica::instanteChegou(millis(), acomodacaoAteMillis)) {
     acomodacaoAteMillis = 0;  // venceu
     folgaAcomodacao = 0;
     return margemF;
@@ -2434,13 +2435,7 @@ int wifiSinalPercent() {
 // Nome da fase da cura correspondente ao ajuste atual. E vocabulario do
 // produtor, nao do sistema: e assim que ele fala da estufada.
 const char* fasePorAlvo(int alvo) {
-  if (alvo <= 100) return "1. Amarelacao";
-  if (alvo <= 110) return "2. Murchamento";
-  if (alvo <= 120) return "3. Fixacao da Cor";
-  if (alvo <= 135) return "4. Secagem da Folha";
-  if (alvo <= 150) return "5. Secagem do Talo";
-  if (alvo <= 165) return "6. ALERTA: ajuste acima do recomendado";
-  return "CRITICO: ajuste muito elevado";
+  return logica::fasePorAlvo(alvo);
 }
 
 // Limite de incendio por temperatura. Espelha limiteFogo de logica.js: o
@@ -2457,7 +2452,7 @@ const char* fasePorAlvo(int alvo) {
 // mas ele FICA: o teto e decisao de produto e pode mudar; a regra e do dominio.
 // Apagar aqui e nao apagar nos outros dois seria recriar a divergencia de julho.
 int limiteFogoF() {
-  return temperaturaAlvoF > 170 ? temperaturaAlvoF + 5 : 175;
+  return logica::limiteFogoF(temperaturaAlvoF);
 }
 
 // Chave aleatoria de 32 hex (128 bits). Aleatoria e por aparelho e melhor que
@@ -2481,7 +2476,7 @@ bool riscoIncendioAgora() {
 // millis() (~49 dias): negativo significa que o limite ainda esta no futuro.
 bool estaSilenciado() {
   if (silencioAteMillis == 0) return false;
-  if ((long)(millis() - silencioAteMillis) >= 0) {
+  if (logica::instanteChegou(millis(), silencioAteMillis)) {
     silencioAteMillis = 0;  // prazo vencido: volta a apitar
     return false;
   }
@@ -2797,10 +2792,9 @@ void aplicarAjustes(JsonObjectConst entrada, JsonArray aplicadas,
       // ja teria soltado sozinha, e parar a ventoinha agora pegaria todo mundo
       // de surpresa. O carimbo anda mesmo assim, para a nuvem dar o pedido por
       // entregue. So com relogio de verdade - sem ele nao ha como comparar.
-      long long agora = nowMs();
-      bool relogioValido = agora > 1700000000000LL;
-      if (travar && relogioValido &&
-          agora - ts > (long long)TEMPO_MAXIMO_TRAVA_VENTOINHA_MS) {
+      if (travar && logica::pedidoDeTravaVelho(
+                        nowMs(), ts,
+                        (long long)TEMPO_MAXIMO_TRAVA_VENTOINHA_MS)) {
         registrar(F("Pedido de travar a ventoinha chegou velho demais: ignorado"));
         ventoinhaBloqueadaTimestamp = ts;
         ignoradas.add("ventoinhaBloqueada");
@@ -3218,12 +3212,8 @@ void atualizarEstadoTemperatura() {
     return;
   }
 
-  if (temperaturaF > temperaturaAlvoF + margemVigente() ||
-      temperaturaF <= temperaturaAlvoF - margemVigenteAbaixo()) {
-    alertaTemperatura = true;
-  } else {
-    alertaTemperatura = false;
-  }
+  alertaTemperatura = logica::temperaturaForaDaFaixa(
+      temperaturaF, temperaturaAlvoF, margemVigente(), margemVigenteAbaixo());
 
   // Histerese da ventoinha, assimetrica de proposito: ela so entra quando a
   // estufa ja perdeu 2 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
@@ -3231,30 +3221,26 @@ void atualizarEstadoTemperatura() {
   // corta mais cedo. A faixa morta de 3 F e quem evita o liga-desliga seguido;
   // a espera de 5 s entre partidas (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida
   // de dois toques rapidos no botao.
-  if (temperaturaF <= temperaturaAlvoF - VENTOINHA_LIGA_ABAIXO_F) {
-    ledControleLigado = true;
-  }
-  if (temperaturaF >= temperaturaAlvoF + VENTOINHA_DESLIGA_ACIMA_F) {
-    ledControleLigado = false;
-  }
+  ledControleLigado = logica::termostato(ledControleLigado, temperaturaF,
+                                         temperaturaAlvoF,
+                                         VENTOINHA_LIGA_ABAIXO_F,
+                                         VENTOINHA_DESLIGA_ACIMA_F);
 }
 
 // Quanto falta para a trava do botao se soltar sozinha, em segundos. Zero
 // quando ela nao esta posta ou quando o prazo ja venceu.
 unsigned long segundosAteDestravarVentoinha() {
   if (!ventoinhaBloqueada || ventoinhaBloqueadaDesdeMs == 0) return 0;
-  unsigned long decorrido = millis() - ventoinhaBloqueadaDesdeMs;
-  if (decorrido >= TEMPO_MAXIMO_TRAVA_VENTOINHA_MS) return 0;
-  return (TEMPO_MAXIMO_TRAVA_VENTOINHA_MS - decorrido) / 1000;
+  return logica::segundosRestantes(millis(), ventoinhaBloqueadaDesdeMs,
+                                   TEMPO_MAXIMO_TRAVA_VENTOINHA_MS);
 }
 
 // Quanto falta para acabar a espera depois da chama, em segundos. Zero quando
 // nao ha espera em curso.
 unsigned long segundosAteLiberarAposChama() {
   if (chamaLiberadaEmMs == 0) return 0;
-  unsigned long decorrido = millis() - chamaLiberadaEmMs;
-  if (decorrido >= ESPERA_APOS_CHAMA_MS) return 0;
-  return (ESPERA_APOS_CHAMA_MS - decorrido) / 1000;
+  return logica::segundosRestantes(millis(), chamaLiberadaEmMs,
+                                   ESPERA_APOS_CHAMA_MS);
 }
 
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
@@ -3267,8 +3253,8 @@ void aplicarVentoinha() {
   // Vence o prazo, cai a trava. Fica aqui, antes de tudo, para que a decisao
   // da ventoinha ja comece a enxergar o estado novo - e nao um laco atrasada.
   if (ventoinhaBloqueada && ventoinhaBloqueadaDesdeMs != 0 &&
-      millis() - ventoinhaBloqueadaDesdeMs >=
-          TEMPO_MAXIMO_TRAVA_VENTOINHA_MS) {
+      logica::prazoVencido(millis(), ventoinhaBloqueadaDesdeMs,
+                           TEMPO_MAXIMO_TRAVA_VENTOINHA_MS)) {
     ventoinhaBloqueada = false;
     ventoinhaBloqueadaDesdeMs = 0;
     registrar(F("Ventoinha destravada sozinha: venceu o prazo de 5 min"));
@@ -3285,7 +3271,7 @@ void aplicarVentoinha() {
   bool fogo = (alertaLuz || riscoIncendioAgora());
   // Espera depois da chama. Vence o prazo, some a marca - mesmo idioma da trava.
   if (chamaLiberadaEmMs != 0 &&
-      millis() - chamaLiberadaEmMs >= ESPERA_APOS_CHAMA_MS) {
+      logica::prazoVencido(millis(), chamaLiberadaEmMs, ESPERA_APOS_CHAMA_MS)) {
     chamaLiberadaEmMs = 0;
     gravarEsperaChama(false);
     registrar(F("Fim da espera apos a chama: o ajuste volta a mandar"));
@@ -3298,8 +3284,9 @@ void aplicarVentoinha() {
   bool quenteDemais = leituraOk && temperaturaF > TEMPERATURA_LIMITE_VENTOINHA_F;
   // Quem manda e o ajuste. O botao so pode PARAR; para fazer girar, destrava e
   // deixa o termostato decidir.
-  bool desejado = ledControleLigado && !ventoinhaBloqueada && !fogo
-                  && !quenteDemais && !esperandoAposChama;
+  bool desejado = logica::ventoinhaDesejada(ledControleLigado,
+                                            ventoinhaBloqueada, fogo,
+                                            quenteDemais, esperandoAposChama);
   if (desejado == ventoinhaLigada) return;
 
   // LIGAR espera o prazo entre partidas; DESLIGAR nunca espera. A assimetria e
@@ -3307,7 +3294,8 @@ void aplicarVentoinha() {
   // sensor mudo - e nenhum desses pode ficar na fila. Comparacao a prova de
   // rollover do millis(), como no resto do arquivo.
   if (desejado && ultimaTrocaVentoinhaMs != 0 &&
-      (long)(millis() - (ultimaTrocaVentoinhaMs + ESPERA_ENTRE_PARTIDAS_MS)) < 0) {
+      !logica::instanteChegou(millis(),
+                              ultimaTrocaVentoinhaMs + ESPERA_ENTRE_PARTIDAS_MS)) {
     // Sem marcar nada: a proxima volta do laco tenta de novo, e a ventoinha
     // parte sozinha assim que o prazo vencer.
     return;
