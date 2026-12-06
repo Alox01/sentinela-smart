@@ -238,6 +238,32 @@ const unsigned long ESPERA_ENTRE_PARTIDAS_MS = 5000;
 const unsigned long ESPERA_APOS_CHAMA_MS = 5UL * 60 * 1000;
 // Instante em que o sensor de chama liberou. Zero = sem espera em curso.
 unsigned long chamaLiberadaEmMs = 0;
+
+// A espera sobrevive a reinicio (06/12/2026). Chama perto do contator e
+// justamente o momento em que uma queda de tensao - ou o cao de guarda -
+// reinicia o aparelho, e sem isto a espera sumia: a ventoinha voltava a soprar
+// logo depois do boot, no fogo que acabara de escapar.
+//
+// Fica gravado "ha chama pendente" desde a DETECCAO, e nao so quando ela
+// libera: se o aparelho reinicia com a chama acesa e ela apaga durante o boot,
+// o sensor ja sobe limpo e nenhuma transicao avisaria. Apaga quando a espera
+// acaba, sozinha ou no botao preto.
+//
+// Ao ligar com a marca, a espera recomeca CHEIA, 5 min a partir do boot: o
+// aparelho nao sabe quanto tempo ficou desligado nem quanto ja tinha passado,
+// e errar para o lado parado e o barato. Chama que pisca nao gasta a flash:
+// so grava quando a marca muda.
+bool esperaChamaGravada = false;
+
+extern Preferences prefs;  // declarado mais abaixo, junto da config
+
+void gravarEsperaChama(bool pendente) {
+  if (pendente == esperaChamaGravada) return;
+  esperaChamaGravada = pendente;
+  prefs.begin("sentinela", false);
+  prefs.putBool("esperaChama", pendente);
+  prefs.end();
+}
 // Instante em que a trava foi posta. Zero quer dizer destravada, mesmo idioma
 // de ultimaTrocaVentoinhaMs.
 unsigned long ventoinhaBloqueadaDesdeMs = 0;
@@ -671,6 +697,15 @@ void setup() {
   Serial.println(motivoDoReinicio());
 
   carregarConfigPersistida();
+
+  // Chama pendente de antes do reinicio: a espera recomeca cheia. Se a chama
+  // ainda estiver acesa, a primeira leitura do sensor zera isto e a espera
+  // comeca de novo quando ela liberar.
+  if (esperaChamaGravada) {
+    chamaLiberadaEmMs = millis();
+    if (chamaLiberadaEmMs == 0) chamaLiberadaEmMs = 1;
+    registrar(F("Chama pendente antes do reinicio: ventoinha espera 5 min"));
+  }
 
   dht.begin();
 
@@ -1910,6 +1945,7 @@ void carregarConfigPersistida() {
   tempTimestamp = prefs.getLong64("tempTs", 0);
   umidTimestamp = prefs.getLong64("umidTs", 0);
   buzzerTemperaturaAtivo = prefs.getBool("buzzerAtivo", true);
+  esperaChamaGravada = prefs.getBool("esperaChama", false);
   buzzerTimestamp = prefs.getLong64("buzzerTs", 0);
   // Quantas vezes o radio ja precisou ser remontado. Volta do NVS porque a
   // pergunta que ele responde e "isto vem acontecendo?", nao "aconteceu desde
@@ -2980,6 +3016,7 @@ void verificarBotoes() {
       // trava: o produtor esta pedindo a ventoinha de volta. Solta a trava
       // junto, se estiver posta - senao o toque nao devolveria nada.
       chamaLiberadaEmMs = 0;
+      gravarEsperaChama(false);
       travarEstado();
       ventoinhaBloqueada = false;
       ventoinhaBloqueadaDesdeMs = 0;
@@ -3087,6 +3124,7 @@ void verificarSensorLuz() {
     if (detectou) {
       // A espera so comeca quando o sensor liberar de novo.
       chamaLiberadaEmMs = 0;
+      gravarEsperaChama(true);
     } else {
       chamaLiberadaEmMs = millis();
       if (chamaLiberadaEmMs == 0) chamaLiberadaEmMs = 1;  // 0 e "sem espera"
@@ -3249,6 +3287,7 @@ void aplicarVentoinha() {
   if (chamaLiberadaEmMs != 0 &&
       millis() - chamaLiberadaEmMs >= ESPERA_APOS_CHAMA_MS) {
     chamaLiberadaEmMs = 0;
+    gravarEsperaChama(false);
     registrar(F("Fim da espera apos a chama: o ajuste volta a mandar"));
     forcarReescritaVisor();  // os dois pontos param de piscar agora
   }
