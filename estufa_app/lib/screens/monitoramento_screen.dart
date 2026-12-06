@@ -114,6 +114,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // O aparelho declarou o sensor de temperatura mudo (30 s sem resposta). A
   // temperatura na tela e entao a ultima lida, nao a de agora.
   bool _sensorTemperaturaMudo = false;
+  // Ventoinha como o aparelho reporta. Nulo quando o firmware nao informa a
+  // trava: o card esconde a coluna em vez de oferecer um botao sem efeito.
+  EstadoVentoinha? _ventoinha;
   int? _ultimaLeituraMs;
   // Comando aceito pela nuvem mas ainda nao obedecido pelo aparelho. O valor na
   // tela ja e o novo, entao sem este aviso o produtor acha que a estufa mudou.
@@ -392,6 +395,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       _alarmeDoProcesso = novoAlarmeDoProcesso;
       _corStatusAparelho = (status['corStatus'] ?? 'green').toString();
       _sensorTemperaturaMudo = status['sensorTemperaturaMudo'] == true;
+      _ventoinha = _lerVentoinha(status, config);
       // Guarda a ultima versao vista em vez de zerar quando a leitura nao a
       // traz: firmware nao muda sozinho, e "-" no lugar do numero conhecido
       // seria uma piora.
@@ -522,6 +526,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
                     estadoTemperaturaAparelho: _estadoTemperaturaAparelho(),
                     folgaUmidade: folgaUmid,
                     onSilenciarAlarme: _silenciarAlarme,
+                    ventoinha: _ventoinha,
+                    onTocarVentoinha: _ventoinha == null
+                        ? null
+                        : () => unawaited(_tocarVentoinha()),
                   ),
                   const SizedBox(height: 25),
                   PainelControle(
@@ -588,6 +596,66 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // Vale tambem para fogo desde o firmware 1.14.0: quem aperta ja esta ciente e
   // foi agir, e a sirene ao lado atrapalha. O prazo de 10 min vence sozinho,
   // entao nao da para silenciar e esquecer.
+  /// A trava vem da config, que pela nuvem ja traz o comando pendente por cima
+  /// (o botao nao volta atras enquanto o aparelho nao busca); o resto vem do
+  /// status. Sem `ventoinhaBloqueada` no status, o firmware e anterior a trava
+  /// pelo app.
+  EstadoVentoinha? _lerVentoinha(Map status, Map config) {
+    final travadaStatus = status['ventoinhaBloqueada'];
+    if (travadaStatus is! bool) return null;
+    final travadaConfig = config['ventoinhaBloqueada'];
+    return EstadoVentoinha(
+      ligada: status['ventiladorLigado'] == true,
+      travada: travadaConfig is bool ? travadaConfig : travadaStatus,
+      segundosAteDestravar:
+          (status['segundosAteDestravar'] as num?)?.toInt() ?? 0,
+      segundosEsperaChama:
+          (status['segundosAteLiberarAposChama'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> _tocarVentoinha() async {
+    final atual = _ventoinha;
+    if (atual == null) return;
+
+    if (atual.esperandoChama) {
+      await avisarEsperaAposChama(
+        context,
+        segundosRestantes: atual.segundosEsperaChama,
+      );
+      return;
+    }
+
+    final travar = !atual.travada;
+    if (!travar) {
+      final confirmou = await confirmarDestravarVentoinha(
+        context,
+        segundosAteDestravar: atual.segundosAteDestravar,
+      );
+      if (!confirmou || !mounted) return;
+    }
+
+    setState(() {
+      _ventoinha = EstadoVentoinha(
+        // Travar para na hora; destravar deixa o termostato decidir, entao o
+        // icone fica apagado ate a proxima leitura dizer o que o rele fez.
+        ligada: travar ? false : atual.ligada,
+        travada: travar,
+        segundosAteDestravar: travar ? 5 * 60 : 0,
+      );
+    });
+
+    final enviado = await _enviarComandoComFeedback({
+      'ventoinhaBloqueada': travar,
+      'ventoinhaBloqueadaTimestamp': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (!mounted || enviado) return;
+
+    // Nao chegou ao aparelho agora (fica na fila): o icone volta ao que o
+    // aparelho de fato esta fazendo.
+    setState(() => _ventoinha = atual);
+  }
+
   Future<void> _silenciarAlarme() async {
     setState(() {
       _silencioPendente = true;
@@ -693,11 +761,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       ),
       child: const Row(
         children: [
-          Icon(
-            Icons.thermostat_rounded,
-            color: Colors.redAccent,
-            size: 20,
-          ),
+          Icon(Icons.thermostat_rounded, color: Colors.redAccent, size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Text(

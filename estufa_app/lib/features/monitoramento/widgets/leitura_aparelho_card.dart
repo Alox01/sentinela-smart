@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../widgets/card_sensor.dart';
 import '../../../widgets/painel_controle.dart';
 import '../margem_ajuste.dart';
+import 'icone_ventoinha.dart';
 
 class LeituraAparelhoCard extends StatelessWidget {
   final double temperatura;
@@ -20,6 +21,12 @@ class LeituraAparelhoCard extends StatelessWidget {
   final double folgaUmidade;
   final VoidCallback onSilenciarAlarme;
 
+  /// Estado da ventoinha como o APARELHO reporta. Nulo quando o firmware nao
+  /// informa a trava (simulador, firmware antigo): a coluna nem aparece, em
+  /// vez de oferecer um botao que o aparelho ignoraria.
+  final EstadoVentoinha? ventoinha;
+  final VoidCallback? onTocarVentoinha;
+
   const LeituraAparelhoCard({
     super.key,
     required this.temperatura,
@@ -30,6 +37,8 @@ class LeituraAparelhoCard extends StatelessWidget {
     this.estadoTemperaturaAparelho = 'ok',
     this.folgaUmidade = 0,
     required this.onSilenciarAlarme,
+    this.ventoinha,
+    this.onTocarVentoinha,
   });
 
   // Acende com 8 de diferenca do ajuste, mais a folga da acomodacao (que e
@@ -102,6 +111,15 @@ class LeituraAparelhoCard extends StatelessWidget {
                       onSilenciar: onSilenciarAlarme,
                     ),
                   ),
+                  if (ventoinha != null) ...[
+                    const VerticalDivider(color: Colors.white10, thickness: 1),
+                    Expanded(
+                      child: _VentoinhaStatus(
+                        estado: ventoinha!,
+                        onTocar: onTocarVentoinha,
+                      ),
+                    ),
+                  ],
                   const VerticalDivider(color: Colors.white10, thickness: 1),
                   Expanded(
                     child: _IndicadoresGrandeza(
@@ -211,6 +229,133 @@ class _AlarmeStatus extends StatelessWidget {
               color: sireneLigada ? Colors.redAccent : Colors.white38,
             ),
             onPressed: onSilenciar,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// O que o card precisa saber da ventoinha. Tudo vem do aparelho.
+class EstadoVentoinha {
+  /// O rele, de fato - nao o pedido do termostato.
+  final bool ligada;
+
+  /// Travada no botao preto ou pelo app.
+  final bool travada;
+  final int segundosAteDestravar;
+
+  /// Espera de 5 min depois que o sensor de chama liberou. So o botao preto do
+  /// aparelho encerra antes da hora.
+  final int segundosEsperaChama;
+
+  const EstadoVentoinha({
+    required this.ligada,
+    required this.travada,
+    this.segundosAteDestravar = 0,
+    this.segundosEsperaChama = 0,
+  });
+
+  bool get esperandoChama => !travada && segundosEsperaChama > 0;
+}
+
+class _VentoinhaStatus extends StatelessWidget {
+  final EstadoVentoinha estado;
+  final VoidCallback? onTocar;
+
+  const _VentoinhaStatus({required this.estado, required this.onTocar});
+
+  static String _minutos(int segundos) {
+    final minutos = (segundos / 60).ceil();
+    return minutos <= 1 ? '1 min' : '$minutos min';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Riscada quando esta segurada; acesa quando o rele esta fechado; apagada
+    // no resto. A cor de travada e a do alarme comum: pede atencao, nao e fogo.
+    final segurada = estado.travada || estado.esperandoChama;
+    final Color cor;
+    final String rotulo;
+    if (estado.travada) {
+      cor = Colors.orangeAccent;
+      rotulo = 'Travada · ${_minutos(estado.segundosAteDestravar)}';
+    } else if (estado.esperandoChama) {
+      cor = Colors.orangeAccent;
+      rotulo = 'Espera · ${_minutos(estado.segundosEsperaChama)}';
+    } else if (estado.ligada) {
+      cor = Colors.lightGreenAccent;
+      rotulo = 'Ligada';
+    } else {
+      cor = Colors.white38;
+      rotulo = 'Desligada';
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      children: [
+        const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconeVentoinha(
+                cor: Colors.lightGreenAccent,
+                tamanho: 13,
+                corFundo: Color(0xFF1E2129),
+              ),
+              SizedBox(width: 4),
+              Text(
+                'VENTOINHA',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            color: segurada
+                ? Colors.orange.withValues(alpha: 0.15)
+                : estado.ligada
+                ? Colors.lightGreen.withValues(alpha: 0.12)
+                : const Color(0xFF252830),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: segurada
+                  ? Colors.orangeAccent.withValues(alpha: 0.5)
+                  : estado.ligada
+                  ? Colors.lightGreenAccent.withValues(alpha: 0.4)
+                  : Colors.white12,
+              width: 1.0,
+            ),
+          ),
+          child: IconButton(
+            iconSize: 32,
+            padding: const EdgeInsets.all(10),
+            constraints: const BoxConstraints(),
+            tooltip: estado.travada
+                ? 'Destravar ventoinha'
+                : 'Travar ventoinha',
+            icon: IconeVentoinha(cor: cor, riscada: segurada),
+            onPressed: onTocar,
+          ),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            rotulo,
+            style: TextStyle(
+              color: cor,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

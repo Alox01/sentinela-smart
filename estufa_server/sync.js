@@ -7,6 +7,9 @@ const CAMPOS_PERMITIDOS = new Set([
   'modoSilenciosoTimestamp',
   'buzzerAtivo',
   'buzzerTimestamp',
+  // Trava da ventoinha pelo app. Temporaria no aparelho (solta em 5 min).
+  'ventoinhaBloqueada',
+  'ventoinhaBloqueadaTimestamp',
   'comando',
   // Destino do comando. So roteia: nao e um ajuste em si, por isso nao conta
   // como conteudo ao verificar se o payload tem algo a aplicar.
@@ -79,6 +82,8 @@ function validarPayloadSincronizacao(payload) {
   const temModoTimestamp = Object.hasOwn(payload, 'modoSilenciosoTimestamp');
   const temBuzzer = Object.hasOwn(payload, 'buzzerAtivo');
   const temBuzzerTimestamp = Object.hasOwn(payload, 'buzzerTimestamp');
+  const temTrava = Object.hasOwn(payload, 'ventoinhaBloqueada');
+  const temTravaTimestamp = Object.hasOwn(payload, 'ventoinhaBloqueadaTimestamp');
   const ehComandoLegadoSilenciar = payload.comando === 'silenciar';
 
   if (Object.hasOwn(payload, 'comando') && !ehComandoLegadoSilenciar) {
@@ -147,11 +152,24 @@ function validarPayloadSincronizacao(payload) {
     }
   }
 
+  if (temTrava !== temTravaTimestamp) {
+    erros.push('ventoinhaBloqueada e ventoinhaBloqueadaTimestamp devem ser enviados juntos.');
+  }
+  if (temTrava) {
+    if (typeof payload.ventoinhaBloqueada !== 'boolean') {
+      erros.push('ventoinhaBloqueada deve ser boolean.');
+    }
+    if (!isTimestampValido(payload.ventoinhaBloqueadaTimestamp)) {
+      erros.push('ventoinhaBloqueadaTimestamp deve ser inteiro positivo.');
+    }
+  }
+
   const temAlteracao =
     temTemperatura ||
     temUmidade ||
     temModoSilencioso ||
     temBuzzer ||
+    temTrava ||
     ehComandoLegadoSilenciar;
   if (!temAlteracao && chaves.length > 0) {
     erros.push('Payload nao contem uma alteracao reconhecida.');
@@ -214,6 +232,15 @@ function validarConfigLeitura(config) {
   if (Object.hasOwn(config, 'buzzerTimestamp')
       && !isTimestampRelatado(config.buzzerTimestamp)) {
     erros.push('buzzerTimestamp deve ser inteiro nao negativo.');
+  }
+
+  if (Object.hasOwn(config, 'ventoinhaBloqueada')
+      && typeof config.ventoinhaBloqueada !== 'boolean') {
+    erros.push('ventoinhaBloqueada deve ser boolean.');
+  }
+  if (Object.hasOwn(config, 'ventoinhaBloqueadaTimestamp')
+      && !isTimestampRelatado(config.ventoinhaBloqueadaTimestamp)) {
+    erros.push('ventoinhaBloqueadaTimestamp deve ser inteiro nao negativo.');
   }
 
   return erros;
@@ -310,6 +337,7 @@ function aplicarSincronizacao(configLocal, payload, options = {}) {
   aplicarCampo('umidadeMeta', 'umidTimestamp');
   aplicarCampo('modoSilencioso', 'modoSilenciosoTimestamp');
   aplicarCampo('buzzerAtivo', 'buzzerTimestamp');
+  aplicarCampo('ventoinhaBloqueada', 'ventoinhaBloqueadaTimestamp');
 
   return {
     sucesso: true,

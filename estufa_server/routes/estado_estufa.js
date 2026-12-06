@@ -8,6 +8,7 @@ const CAMPO_TIMESTAMP = {
   umidadeMeta: 'umidTimestamp',
   modoSilencioso: 'modoSilenciosoTimestamp',
   buzzerAtivo: 'buzzerTimestamp',
+  ventoinhaBloqueada: 'ventoinhaBloqueadaTimestamp',
 };
 
 // O estado que as rotas dividem entre si: o que cada aparelho reportou por

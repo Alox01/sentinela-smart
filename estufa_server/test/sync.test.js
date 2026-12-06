@@ -163,3 +163,40 @@ test('comando ainda exige timestamp real (LWW nao aceita zero)', () => {
   const r = validarPayloadSincronizacao({ temperaturaMeta: 117, tempTimestamp: 0 });
   assert.equal(r.valido, false);
 });
+
+test('ventoinhaBloqueada exige timestamp, boolean e segue o LWW', () => {
+  const config = new ConfiguracaoAlvo('ESP32_TESTE');
+
+  const valido = validarPayloadSincronizacao({
+    ventoinhaBloqueada: true,
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  const semTimestamp = validarPayloadSincronizacao({ ventoinhaBloqueada: true });
+  const tipoErrado = validarPayloadSincronizacao({
+    ventoinhaBloqueada: 'sim',
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  assert.equal(valido.valido, true, JSON.stringify(valido.erros));
+  assert.equal(semTimestamp.valido, false);
+  assert.equal(tipoErrado.valido, false);
+
+  const novo = aplicarSincronizacao(config, {
+    ventoinhaBloqueada: true,
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  const antigo = aplicarSincronizacao(config, {
+    ventoinhaBloqueada: false,
+    ventoinhaBloqueadaTimestamp: 4000,
+  });
+  assert.deepEqual(novo.alteracoesAplicadas, ['ventoinhaBloqueada']);
+  assert.deepEqual(antigo.alteracoesIgnoradas, ['ventoinhaBloqueada']);
+  assert.equal(config.ventoinhaBloqueada, true);
+});
+
+test('leitura com a trava da ventoinha na config e aceita', () => {
+  const validacao = validarPayloadLeitura(
+    { idHardware: 'ESP32_TESTE', temperaturaAtual: 90, umidadeAtual: 50 },
+    { ventoinhaBloqueada: false, ventoinhaBloqueadaTimestamp: 0 },
+  );
+  assert.equal(validacao.valido, true, JSON.stringify(validacao.erros));
+});

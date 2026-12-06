@@ -29,6 +29,33 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — a trava da ventoinha também pelo app
+
+A trava do botão preto ganhou um comando remoto, `ventoinhaBloqueada` com
+carimbo `ventoinhaBloqueadaTimestamp`, pelo mesmo caminho dos outros ajustes:
+direto na rede local, ou pela nuvem, que o aparelho busca a cada 20 s. Vence o
+pedido mais recente, venha do app ou do botão: um comando que chega pela nuvem
+depois de um toque mais novo no botão não o desfaz.
+
+- **Mesmo efeito do botão**, inclusive soltar sozinha em 5 min e destravar
+  devolvendo ao termostato (não liga na mão).
+- **O app não encerra a espera depois da chama.** Ela existe para alguém olhar
+  a fornalha antes de o ar voltar, e quem está no celular pode estar longe dela.
+  O app só informa quanto falta e que o botão preto libera.
+- **Pedido de travar velho demais é ignorado.** Se ficou preso na nuvem mais de
+  5 min (aparelho sem internet), a trava já teria soltado sozinha, e parar a
+  ventoinha agora pegaria todo mundo de surpresa. Só vale com o relógio do
+  aparelho acertado.
+- O aparelho passou a mandar, no `/status` e no envio para a nuvem,
+  `ventoinhaBloqueada`, `segundosAteDestravar` e `segundosAteLiberarAposChama`,
+  e a trava com o carimbo na `config`.
+
+**No app**, a coluna **VENTOINHA** fica no card de leitura, entre o alarme e a
+temperatura: a ventoinha acende verde ligada, fica apagada desligada, e ganha
+um **risco** laranja quando está segurada (travada ou na espera da chama), com
+os minutos que faltam. **Destravar pede confirmação**, avisando que a trava
+solta sozinha e que a ventoinha pode ligar na hora. Travar não pede: só para.
+
 ### 06/12/2026 — ventoinha espera 5 min depois que a chama libera
 
 Pedido do produtor. A ventoinha já parava na hora em que o sensor de chama

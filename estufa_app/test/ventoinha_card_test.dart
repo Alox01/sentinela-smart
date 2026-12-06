@@ -1,0 +1,91 @@
+import 'package:estufa_app/features/monitoramento/widgets/leitura_aparelho_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget _card({EstadoVentoinha? ventoinha, VoidCallback? onTocar}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: LeituraAparelhoCard(
+          temperatura: 90,
+          umidade: 60,
+          temperaturaAjuste: 90,
+          umidadeAjuste: 60,
+          sireneLigada: false,
+          onSilenciarAlarme: () {},
+          ventoinha: ventoinha,
+          onTocarVentoinha: onTocar,
+        ),
+      ),
+    ),
+  );
+}
+
+// Tela de celular: e onde o card vive. Na largura padrao do teste (800 px) o
+// quadro de leitura usa a altura de tela larga, e a fonte de teste nao cabe.
+void _telaDeCelular(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  testWidgets('firmware sem trava nao mostra a coluna da ventoinha', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(_card());
+    expect(find.text('VENTOINHA'), findsNothing);
+  });
+
+  testWidgets('mostra ligada, desligada, travada e espera da chama', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(
+      _card(ventoinha: const EstadoVentoinha(ligada: true, travada: false)),
+    );
+    expect(find.text('VENTOINHA'), findsOneWidget);
+    expect(find.text('Ligada'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _card(ventoinha: const EstadoVentoinha(ligada: false, travada: false)),
+    );
+    expect(find.text('Desligada'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: false,
+          travada: true,
+          segundosAteDestravar: 200,
+        ),
+      ),
+    );
+    expect(find.text('Travada · 4 min'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: false,
+          travada: false,
+          segundosEsperaChama: 50,
+        ),
+      ),
+    );
+    expect(find.text('Espera · 1 min'), findsOneWidget);
+  });
+
+  testWidgets('tocar no icone chama a acao', (tester) async {
+    _telaDeCelular(tester);
+    var tocou = 0;
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(ligada: false, travada: false),
+        onTocar: () => tocou++,
+      ),
+    );
+    await tester.tap(find.byTooltip('Travar ventoinha'));
+    expect(tocou, 1);
+  });
+}

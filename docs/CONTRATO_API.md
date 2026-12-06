@@ -58,6 +58,10 @@ Campos recomendados:
 - `temInternet`: boolean
 - `sinalWifi`: inteiro de 0 a 100
 - estados dos atuadores: boolean
+- `ventoinhaBloqueada`: boolean — a ventoinha está travada (botão preto ou app).
+  Com ela, `segundosAteDestravar` (quanto falta para soltar sozinha) e
+  `segundosAteLiberarAposChama` (espera depois do sensor de chama; só o botão do
+  aparelho encerra antes). Ausentes em firmware anterior a 06/12/2026.
 - `sensorTemperaturaMudo`: boolean — o sensor de temperatura está há 30 s sem
   responder. Enquanto for `true`, `temperaturaAtual` é a última leitura boa, não
   a de agora. Ausente em firmware anterior a 06/12/2026; ausente conta como

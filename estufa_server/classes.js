@@ -51,6 +51,10 @@ class ConfiguracaoAlvo {
         // Buzzer do alarme de temperatura ligado (fogo nunca e afetado)
         this.buzzerAtivo = true;
         this.buzzerTimestamp = 0;
+
+        // Trava da ventoinha (so o aparelho real a aplica; solta em 5 min)
+        this.ventoinhaBloqueada = false;
+        this.ventoinhaBloqueadaTimestamp = 0;
     }
 
     // Metodo utilitario para verificar quem ganha (App ou Hardware)
@@ -60,7 +64,8 @@ class ConfiguracaoAlvo {
             'temperaturaMeta': 'tempTimestamp',
             'umidadeMeta': 'umidTimestamp',
             'modoSilencioso': 'modoSilenciosoTimestamp',
-            'buzzerAtivo': 'buzzerTimestamp'
+            'buzzerAtivo': 'buzzerTimestamp',
+            'ventoinhaBloqueada': 'ventoinhaBloqueadaTimestamp'
         };
 
         const chaveTime = mapTime[chave];

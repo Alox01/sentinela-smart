@@ -999,3 +999,33 @@ test('firmware velho, sem alertaTemperatura, ainda avisa por alarmeAtivo', async
   assert.equal(push.enviados.length, 1);
   assert.equal(push.enviados[0].evento, 'alarmeProcesso');
 });
+
+test('trava da ventoinha fica pendente ate o aparelho reportar o carimbo', async () => {
+  const simulador = simuladorEspiao();
+  const app = criarApp({
+    simulador,
+    db: { estaHabilitado: () => false, salvarComandoSync: async () => {} },
+  });
+
+  const envio = await postSincronizar(app, {
+    idHardware: 'ESP32_CAMPO_TRV',
+    ventoinhaBloqueada: true,
+    ventoinhaBloqueadaTimestamp: 7000,
+  });
+  assert.equal(envio.status, 200, JSON.stringify(envio.body));
+
+  const primeira = await requisitar(app, '/comandos?idHardware=ESP32_CAMPO_TRV');
+  assert.equal(primeira.body.comando.ventoinhaBloqueada, true);
+
+  // O aparelho pode ja ter soltado a trava sozinho quando reporta; o que
+  // confirma a entrega e o carimbo, nao o valor.
+  await postLeitura(app, {
+    idHardware: 'ESP32_CAMPO_TRV',
+    temperaturaAtual: 90,
+    umidadeAtual: 50,
+    config: { ventoinhaBloqueada: false, ventoinhaBloqueadaTimestamp: 7000 },
+  });
+
+  const segunda = await requisitar(app, '/comandos?idHardware=ESP32_CAMPO_TRV');
+  assert.equal(segunda.body.comando, null);
+});
