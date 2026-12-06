@@ -54,10 +54,15 @@ Agora, **30 s de falha seguida** viram alarme (`alertaSensorMudo`):
 contator que chaveia 220 V, e uma conversão perdida por ruído não é sensor
 morto. Doze leituras seguidas falhando, sim.
 
-**O que ainda não acompanha:** a nuvem e o app não leem `sensorTemperaturaMudo`
-— o celular continua vendo só o aviso em texto, sem notificação própria. E o
-envio continua mandando em `temperaturaAtual` a **última leitura boa**, então de
-fora a estufa parece parada naquele número.
+**Nuvem e app acompanham** (mesmo dia): a nuvem manda o push *"Sensor de
+temperatura sem resposta"* pelo canal de temperatura fora da faixa, e a tela da
+estufa no app mostra um banner vermelho dizendo que a temperatura na tela é a
+última lida.
+
+**O que ainda não acompanha:** o envio continua mandando em `temperaturaAtual` a
+**última leitura boa** — mudar para nulo arriscaria o servidor recusar a leitura
+inteira, como no defeito do piso de 21/10. O histórico gravado e o cartão da
+tela inicial continuam mostrando esse número sem marca.
 
 ### 28/10/2026 — o modo de configuração sai do botão preto
 

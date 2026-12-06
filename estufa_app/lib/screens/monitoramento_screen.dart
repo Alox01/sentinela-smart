@@ -111,6 +111,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // o app mostra isso em vez de fingir que esta tudo ao vivo.
   static const int _limiarSemComunicacaoMs = 3 * 60 * 1000;
   bool _semComunicacaoAparelho = false;
+  // O aparelho declarou o sensor de temperatura mudo (30 s sem resposta). A
+  // temperatura na tela e entao a ultima lida, nao a de agora.
+  bool _sensorTemperaturaMudo = false;
   int? _ultimaLeituraMs;
   // Comando aceito pela nuvem mas ainda nao obedecido pelo aparelho. O valor na
   // tela ja e o novo, entao sem este aviso o produtor acha que a estufa mudou.
@@ -388,6 +391,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       sireneLigada = _silencioPendente ? false : novaSireneLigada;
       _alarmeDoProcesso = novoAlarmeDoProcesso;
       _corStatusAparelho = (status['corStatus'] ?? 'green').toString();
+      _sensorTemperaturaMudo = status['sensorTemperaturaMudo'] == true;
       // Guarda a ultima versao vista em vez de zerar quando a leitura nao a
       // traz: firmware nao muda sozinho, e "-" no lugar do numero conhecido
       // seria uma piora.
@@ -505,6 +509,8 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
                   if (_leituraGuardadaDe != null)
                     _buildBannerLeituraGuardada(_leituraGuardadaDe!),
                   if (_semComunicacaoAparelho) _buildBannerSemComunicacao(),
+                  if (_sensorTemperaturaMudo && !_semComunicacaoAparelho)
+                    _buildBannerSensorMudo(),
                   if (_aguardandoAparelho || _filaSincronizadaEmMs != null)
                     _buildBannerAguardandoAparelho(),
                   LeituraAparelhoCard(
@@ -670,6 +676,41 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         aoConfigurarAparelho: () => unawaited(_reconfigurarAparelho()),
         aoTirarAcessoDosOutros: () =>
             unawaited(_reconfigurarAparelho(uso: UsoDaConfiguracao.revogacao)),
+      ),
+    );
+  }
+
+  // Vermelho como a falta de comunicacao: nos dois casos a tela nao sabe a
+  // temperatura de agora. Some sozinho quando o sensor volta a responder.
+  Widget _buildBannerSensorMudo() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.redAccent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+      ),
+      child: const Row(
+        children: [
+          Icon(
+            Icons.thermostat_rounded,
+            color: Colors.redAccent,
+            size: 20,
+          ),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Sensor de temperatura sem resposta. A ventoinha está parada e '
+              'a temperatura mostrada é a última lida — verifique o sensor.',
+              style: TextStyle(
+                color: Colors.redAccent,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

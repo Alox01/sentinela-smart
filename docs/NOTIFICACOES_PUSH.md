@@ -22,6 +22,7 @@ camada extra de aviso remoto — conveniência, não substitui o alarme físico.
 | **Alarme de temperatura** (fora da faixa do ajuste) | Regra em `logica.js` já roda no ingest de `/leitura`. |
 | **Incêndio** | `perigoChama` — o sensor de chama disparou. |
 | **Temperatura muito elevada** | `riscoIncendio` — passou de 175 °F. |
+| **Sensor de temperatura sem resposta** | `sensorTemperaturaMudo` — o aparelho ficou 30 s sem leitura. Sai pela preferência e pelo canal de **temperatura fora da faixa** (é falha do controle de temperatura), com repetição própria a cada 30 min. Desde 06/12/2026. |
 | **Sem comunicação** | Ausência de leituras por 5 min (watchdog). Cobre falta de energia **e** queda de internet. |
 | **Ajuste agendado** | Não vem da nuvem: é um alarme local, na hora que o produtor marcou. |
 

@@ -58,6 +58,10 @@ Campos recomendados:
 - `temInternet`: boolean
 - `sinalWifi`: inteiro de 0 a 100
 - estados dos atuadores: boolean
+- `sensorTemperaturaMudo`: boolean — o sensor de temperatura está há 30 s sem
+  responder. Enquanto for `true`, `temperaturaAtual` é a última leitura boa, não
+  a de agora. Ausente em firmware anterior a 06/12/2026; ausente conta como
+  `false`.
 - `faseAtual`: string
 
 ### ConfiguracaoAlvo
