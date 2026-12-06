@@ -8,6 +8,7 @@ function criarPayloadEsp32(dadosCompletos, origem = 'simulador', opcoes = {}) {
     umidadeAlvo: Math.round(config.umidadeMeta),
     // A margem do firmware (`margemF`); o simulador imita o aparelho.
     margemF: 8,
+    margemAbaixoF: 5,
     alertaTemperatura: Boolean(status.alarmeAtivo),
     alertaLuz: Boolean(status.perigoChama || status.riscoIncendio),
     mostrandoUmidade: Boolean(status.umidificadorLigado),

@@ -360,7 +360,15 @@ unsigned long falhaTempDesdeMs = 0;
 bool alertaSensorMudo = false;
 
 int temperaturaAlvoF = 76;
+// Margem do alarme de temperatura, ASSIMETRICA desde 06/12/2026 (decisao do
+// produtor): mais de 8 F acima do ajuste, ou mais de 5 F abaixo. Antes eram 8
+// dos dois lados; so o de baixo mudou.
+//
+// A diferenca EXATA ainda e normal: 8 acima e 5 abaixo nao tocam, 9 e 6 sim.
+// Mudar um destes sem os outros lugares (CONVENCOES.md, "Desvio") e o defeito
+// que ja aconteceu tres vezes.
 int margemF = 8;
+const int MARGEM_ABAIXO_F = 5;
 
 // Acomodacao apos mudar o alvo: a estufa leva tempo para alcancar o ajuste
 // novo, e alarmar nesse caminho seria acusar um problema que o proprio
@@ -589,6 +597,7 @@ void definirTemperaturaAlvo(int novoAlvo);
 void definirUmidadeAlvo(int novoAlvo);
 void ajustarAlvo(int passo);
 int margemVigente();
+int margemVigenteAbaixo();
 void atualizarEstadoTemperatura();
 bool estaSilenciado();
 void silenciarPorPrazo();
@@ -663,7 +672,7 @@ void setup() {
   dht.begin();
 
   // 10 bits: 0,25 C de resolucao, ~187 ms de conversao. O display mostra
-  // Fahrenheit inteiro e a margem de alarme e de 8 F, entao resolucao maior so
+  // Fahrenheit inteiro e a menor margem de alarme e de 5 F, entao resolucao maior so
   // custaria tempo de laco - a 12 bits a conversao trava 750 ms, e esse laco
   // tambem atende HTTP.
   sensorTemp.begin();
@@ -1822,6 +1831,12 @@ void ajustarAlvo(int passo) {
 
 // Margem valendo agora: a normal mais a folga da acomodacao, se a janela
 // ainda estiver aberta.
+// A margem de baixo leva a mesma folga da acomodacao: depois de subir o
+// ajuste, a estufa fica abaixo dele pelo caminho, e e ali que a folga serve.
+int margemVigenteAbaixo() {
+  return MARGEM_ABAIXO_F + (margemVigente() - margemF);
+}
+
 int margemVigente() {
   if (acomodacaoAteMillis == 0) return margemF;
   if ((long)(millis() - acomodacaoAteMillis) >= 0) {
@@ -2551,6 +2566,7 @@ void handleSimple() {
   doc["temperaturaAlvoF"] = temperaturaAlvoF;
   doc["umidadeAlvo"] = umidadeAlvo;
   doc["margemF"] = margemVigente();
+  doc["margemAbaixoF"] = margemVigenteAbaixo();
   doc["alertaTemperatura"] = alertaTemperatura;
   doc["alertaLuz"] = alertaLuz;
   doc["mostrandoUmidade"] = mostrandoUmidade;
@@ -3112,9 +3128,8 @@ void atualizarEstadoTemperatura() {
     return;
   }
 
-  int margem = margemVigente();
-  if (temperaturaF > temperaturaAlvoF + margem ||
-      temperaturaF < temperaturaAlvoF - margem) {
+  if (temperaturaF > temperaturaAlvoF + margemVigente() ||
+      temperaturaF < temperaturaAlvoF - margemVigenteAbaixo()) {
     alertaTemperatura = true;
   } else {
     alertaTemperatura = false;

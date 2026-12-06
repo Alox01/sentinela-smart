@@ -8,7 +8,11 @@
 /// como se fosse problema, sendo que a sirene nunca tocou e nunca tocaria. O
 /// grafico acusava o que o aparelho considerava normal.
 ///
-/// Vale para temperatura e umidade, acima e abaixo do ajuste — no LED, no
-/// grafico e nos eventos do relatorio (`detector_oscilacao.dart`). A umidade
-/// usa a mesma fronteira, mas nunca toca alarme.
+/// Vale para a umidade dos dois lados e para a temperatura ACIMA do ajuste —
+/// no LED, no grafico e nos eventos do relatorio (`detector_oscilacao.dart`).
+/// A umidade usa a mesma fronteira, mas nunca toca alarme.
 const double margemAjuste = 8;
+
+/// Temperatura ABAIXO do ajuste: 5, desde 06/12/2026 (decisao do produtor).
+/// Espelha o `MARGEM_ABAIXO_F` do firmware. Acima continuam os 8.
+const double margemTemperaturaAbaixo = 5;
