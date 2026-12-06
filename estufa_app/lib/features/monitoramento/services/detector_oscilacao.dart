@@ -139,6 +139,8 @@ class DetectorOscilacao {
       // em 5, e o relatorio saia com "por mais de 10°F (8°F de diferença)".
       limiteAtencaoTexto: '8°F',
       limiteCriticoTexto: '20°F',
+      toleranciaAbaixo: margemTemperaturaAbaixo,
+      limiteAtencaoAbaixoTexto: '5°F',
     );
   }
 
@@ -171,6 +173,10 @@ class DetectorOscilacao {
     required String unidade,
     required String limiteAtencaoTexto,
     required String limiteCriticoTexto,
+    // Lado de baixo do ajuste, quando difere do de cima. A temperatura passa
+    // 5 (o aparelho alarma com 6 abaixo); a umidade segue os 8 dos dois lados.
+    double toleranciaAbaixo = _tolerancia,
+    String? limiteAtencaoAbaixoTexto,
     // Umidade nunca sobe de 'registro'. Ela nao aciona alarme em lugar nenhum
     // do sistema - nem no aparelho, nem na nuvem, nem no push -, mas no
     // relatorio saia com a MESMA marca vermelha da temperatura critica, no meio
@@ -182,9 +188,10 @@ class DetectorOscilacao {
   }) {
     final diferenca = leitura - ajuste;
     final diferencaAbs = diferenca.abs();
+    final toleranciaDoLado = diferenca < 0 ? toleranciaAbaixo : _tolerancia;
     final estadoAlvo = diferencaAbs > 20
         ? 'critico'
-        : diferencaAbs > _tolerancia
+        : diferencaAbs > toleranciaDoLado
         ? 'atencao'
         : 'normal';
 
@@ -210,7 +217,7 @@ class DetectorOscilacao {
     // valendo como oscilacao. O nivel critico (>20) nunca e suprimido.
     if (estadoAlvo == 'atencao' &&
         nowMs < estado.acomodacaoAteMs &&
-        diferencaAbs <= _tolerancia + estado.folgaAcomodacao) {
+        diferencaAbs <= toleranciaDoLado + estado.folgaAcomodacao) {
       estado.pendente = 'atencao';
       estado.desdeMs = nowMs;
       return null;
@@ -251,7 +258,8 @@ class DetectorOscilacao {
     final direcao = diferenca > 0 ? 'acima' : 'abaixo';
     final limiteTexto = estadoAlvo == 'critico'
         ? limiteCriticoTexto
-        : limiteAtencaoTexto;
+        : (diferenca < 0 ? limiteAtencaoAbaixoTexto : null) ??
+              limiteAtencaoTexto;
     return EventoOscilacao(
       tipo: 'oscilacao_$prefixoTipo',
       severidade: !podeAlarmar

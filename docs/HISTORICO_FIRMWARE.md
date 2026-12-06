@@ -29,6 +29,20 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 06/12/2026 — o alarme de temperatura baixa dispara com 6 °F
+
+Decisão do produtor. A margem do alarme de temperatura deixou de ser 8 dos dois
+lados: **acima continua mais de 8 °F; abaixo passou a mais de 5 °F**
+(`MARGEM_ABAIXO_F`). A diferença exata segue normal, então com ajuste de 90 °F a
+sirene toca a partir de 99 ou de 84.
+
+- A folga da acomodação depois de mudar o ajuste soma dos dois lados, como antes.
+- A umidade não mudou: 8 % dos dois lados, e continua sem alarmar.
+- O `/dados` ganhou `margemAbaixoF` ao lado de `margemF`.
+- Mudou junto em todo o sistema: o push vem do veredito do aparelho; a nuvem
+  (`logica.js`, que serve o simulador, e a gravação antecipada no banco) e o app
+  (eventos do relatório, cor e bolinhas do gráfico) desenham a mesma fronteira.
+
 ### 06/12/2026 — a trava da ventoinha também pelo app
 
 A trava do botão preto ganhou um comando remoto, `ventoinhaBloqueada` com

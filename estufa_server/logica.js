@@ -6,6 +6,9 @@
 // em LOCAL, para a mesma estufa no mesmo instante. Quem decide se ha alarme e o
 // aparelho; este numero existe so para o veredito remoto concordar com ele.
 const TOLERANCIA_TEMP = 8.0;
+// Abaixo do ajuste a margem e 5 desde 06/12/2026 (decisao do produtor), como o
+// `MARGEM_ABAIXO_F` do firmware. Acima continuam os 8.
+const TOLERANCIA_TEMP_ABAIXO = 5.0;
 // A umidade so escreve o aviso ("Umidade alta/baixa"), nunca toca sirene. Os
 // mesmos 8 da temperatura: com 2, a nuvem avisava de umidade fora do ajuste
 // enquanto o LED do app e o relatorio diziam que estava tudo normal.
@@ -76,17 +79,19 @@ module.exports = {
 
             // Tolerancia vigente: a normal mais a folga da acomodacao, quando a
             // janela aberta pela ultima mudanca de ajuste ainda vale.
-            let toleranciaTemp = TOLERANCIA_TEMP;
+            // A folga soma dos dois lados, como no firmware.
+            let folgaTemp = 0;
             if (acomodacao && Number.isFinite(acomodacao.desdeMs)
                 && (agora - acomodacao.desdeMs) < TEMPO_ACOMODACAO) {
-                const folga = Math.min(
+                folgaTemp = Math.min(
                     Math.max(Number(acomodacao.folga) || 0, 0),
                     FOLGA_ACOMODACAO_MAX,
                 );
-                toleranciaTemp += folga;
             }
+            const toleranciaAcima = TOLERANCIA_TEMP + folgaTemp;
+            const toleranciaAbaixo = TOLERANCIA_TEMP_ABAIXO + folgaTemp;
 
-            if (Math.abs(erroTemp) > toleranciaTemp) {
+            if (erroTemp > toleranciaAcima || erroTemp < -toleranciaAbaixo) {
                 tocarSirene = true;
 
                 if (erroTemp > 0) {
