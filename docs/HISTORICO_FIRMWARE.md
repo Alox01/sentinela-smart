@@ -47,6 +47,12 @@ apagou, e religar na hora devolveria o sopro para o que acabou de escapar.
 - Não sobrevive a reinício, como a trava do botão.
 - O `/dados` mostra quanto falta em `segundosAteLiberarAposChama`; o app ainda
   não lê esse campo.
+- **O botão preto encerra a espera** (mesmo dia, pedido do produtor): quem está
+  na estufa e viu o fogo sob controle não precisa ficar 5 min parado. O toque
+  devolve a decisão ao termostato — não liga na mão — e solta a trava junto, se
+  estiver posta. Com a chama ainda acusando, o toque faz o de sempre.
+- Durante a espera, **os dois pontos do visor piscam**, como na trava do botão.
+  O piscar passou a querer dizer "a ventoinha está segurada, e o preto solta".
 
 ### 06/12/2026 — sensor de temperatura mudo passa a tocar a sirene
 

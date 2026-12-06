@@ -228,6 +228,12 @@ const unsigned long ESPERA_ENTRE_PARTIDAS_MS = 5000;
 // espera a cada volta. So o sensor de chama; a temperatura de incendio ja tem
 // a histerese do termostato, que so religa com a estufa bem abaixo do ajuste.
 // Nao sobrevive a reinicio, como a trava do botao.
+//
+// O botao preto encerra a espera (06/12/2026, pedido do produtor): quem esta
+// na estufa e viu que o fogo esta sob controle nao precisa ficar 5 min parado.
+// Encerrar devolve a decisao ao termostato - nao liga na mao, como em todo o
+// resto do botao. Com a chama ainda acusando, o toque nao encerra nada: a
+// espera nem comecou, e o fogo para a ventoinha de qualquer jeito.
 const unsigned long ESPERA_APOS_CHAMA_MS = 5UL * 60 * 1000;
 // Instante em que o sensor de chama liberou. Zero = sem espera em curso.
 unsigned long chamaLiberadaEmMs = 0;
@@ -2840,15 +2846,26 @@ void verificarBotoes() {
       Serial.println("Buzzer silenciado por 10 min");
     }
 
-    // O mesmo toque trava e destrava a ventoinha. Travada, ela fica parada
-    // aconteca o que acontecer com a temperatura; destravada, o ajuste volta a
-    // mandar - e pode religa-la na hora, se a estufa estiver fria.
-    ventoinhaBloqueada = !ventoinhaBloqueada;
-    // Travando, comeca a contar o prazo; destravando na mao, ele some. Travar
-    // de novo reinicia os 5 min, em vez de somar ao que ja passou.
-    ventoinhaBloqueadaDesdeMs = ventoinhaBloqueada ? millis() : 0;
-    registrar(ventoinhaBloqueada ? F("Ventoinha travada desligada no botao")
-                                 : F("Ventoinha destravada: o ajuste manda"));
+    if (!alertaLuz && segundosAteLiberarAposChama() > 0) {
+      // Na espera depois da chama, o toque a encerra em vez de alternar a
+      // trava: o produtor esta pedindo a ventoinha de volta. Solta a trava
+      // junto, se estiver posta - senao o toque nao devolveria nada.
+      chamaLiberadaEmMs = 0;
+      ventoinhaBloqueada = false;
+      ventoinhaBloqueadaDesdeMs = 0;
+      registrar(F("Espera apos a chama encerrada no botao: o ajuste manda"));
+    } else {
+      // O mesmo toque trava e destrava a ventoinha. Travada, ela fica parada
+      // aconteca o que acontecer com a temperatura; destravada, o ajuste volta
+      // a mandar - e pode religa-la na hora, se a estufa estiver fria.
+      ventoinhaBloqueada = !ventoinhaBloqueada;
+      // Travando, comeca a contar o prazo; destravando na mao, ele some.
+      // Travar de novo reinicia os 5 min, em vez de somar ao que ja passou.
+      ventoinhaBloqueadaDesdeMs = ventoinhaBloqueada ? millis() : 0;
+      registrar(ventoinhaBloqueada ? F("Ventoinha travada desligada no botao")
+                                   : F("Ventoinha destravada: o ajuste manda"));
+    }
+    forcarReescritaVisor();
   }
 
   if (botaoFoiPressionado(BOTAO_VERMELHO, ultimoVermelho, estavelVermelho, debounceVermelho)) {
@@ -3099,6 +3116,7 @@ void aplicarVentoinha() {
       millis() - chamaLiberadaEmMs >= ESPERA_APOS_CHAMA_MS) {
     chamaLiberadaEmMs = 0;
     registrar(F("Fim da espera apos a chama: o ajuste volta a mandar"));
+    forcarReescritaVisor();  // os dois pontos param de piscar agora
   }
   bool esperandoAposChama = chamaLiberadaEmMs != 0;
   // Quente demais para soprar ar no fogo. Checado aqui, na saida, e nao junto
@@ -3240,11 +3258,13 @@ void controlarBuzzerIntermitente() {
   }
 }
 
-// Os dois pontos do meio do visor, piscando, dizem "a ventoinha esta travada
-// desligada pelo botao". Em automatico ficam apagados, mesmo com ela parada pelo
-// ajuste - assim o piscar quer dizer uma coisa so.
+// Os dois pontos do meio do visor, piscando, dizem "a ventoinha esta segurada,
+// e o botao preto solta": travada pelo botao, ou na espera depois da chama. Em
+// automatico ficam apagados, mesmo com ela parada pelo ajuste - assim o piscar
+// quer dizer uma coisa so.
 uint8_t pontosDoVisor() {
-  if (!ventoinhaBloqueada) {
+  bool esperandoChama = !alertaLuz && segundosAteLiberarAposChama() > 0;
+  if (!ventoinhaBloqueada && !esperandoChama) {
     pontosAcesos = false;
     return 0;
   }

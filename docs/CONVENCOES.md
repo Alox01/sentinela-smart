@@ -137,6 +137,9 @@ App: `flutter test` dentro de `estufa_app`.
   lenha é coberto pela trava que **solta sozinha em 5 min**
   (`TEMPO_MAXIMO_TRAVA_VENTOINHA_MS`). Caso conhecido e aceito: se a ventoinha
   já estava travada quando o alarme toca, o toque de silenciar a destrava.
+  **Exceção:** na espera de 5 min depois que o sensor de chama libera, o toque
+  **encerra a espera** em vez de travar — o produtor está pedindo a ventoinha de
+  volta. Os dois pontos piscando no visor marcam os dois casos.
 - **O interruptor da sirene é sobre o ALARME**, não sobre todo som: apitos de
   confirmação tocam mesmo com ela desligada, e a notificação do celular é canal
   separado, com preferências próprias.
