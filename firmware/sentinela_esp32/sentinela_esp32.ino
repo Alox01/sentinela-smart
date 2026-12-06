@@ -323,6 +323,25 @@ bool conversaoPendente = false;
 bool leituraOk = false;
 bool umidadeOk = false;
 
+// Sensor de temperatura mudo. Sem leitura, o aparelho para a ventoinha e zera o
+// alarme de temperatura - e ate aqui era SO isso: o visor mostrava 0, o app
+// dizia "Sem leitura de temperatura", e quem estava na estufa nao ouvia nada.
+// A fornalha ficava sem ventilacao, a estufa esfriava, e o alarme de fogo por
+// temperatura ficava cego junto - sobrava so o sensor de chama.
+//
+// Toca intermitente, como o alarme comum: e "va ver", nao "corra". Segue as
+// mesmas regras dele - silencio de 10 min no botao preto e o interruptor da
+// sirene de temperatura -, porque e falha do controle de temperatura, nao fogo.
+//
+// 30 s de falha seguida antes de tocar: uma conversao perdida por ruido no fio
+// (o contator chaveia 220 V perto dele) nao e sensor morto. Doze leituras
+// seguidas falhando, sim. Vale tambem para o sensor que nunca respondeu desde
+// que o aparelho ligou.
+const unsigned long TEMPO_SENSOR_MUDO_PARA_ALARME_MS = 30000;
+// Instante da primeira falha da sequencia atual. Zero = ultima leitura foi boa.
+unsigned long falhaTempDesdeMs = 0;
+bool alertaSensorMudo = false;
+
 int temperaturaAlvoF = 76;
 int margemF = 8;
 
@@ -1910,7 +1929,9 @@ bool estadoDeAlertaMudou() {
   // mesmo erro ja corrigido no servidor - deixar a sirene do galpao decidir o
   // que o celular fica sabendo. Silenciar o barulho aqui e um pedido sobre o
   // barulho aqui.
-  bool alarme = alertaTemperatura;
+  // O sensor mudo entra junto: e uma condicao que o celular precisa saber na
+  // hora, e nao no proximo envio de minuto.
+  bool alarme = alertaTemperatura || alertaSensorMudo;
 
   bool mudou = (fogo != ultimoFogoEnviado) || (alarme != ultimoAlarmeEnviado);
   if (!mudou) {
@@ -2006,6 +2027,9 @@ void empurrarLeituraNuvem() {
   // sirene da estufa e um pedido sobre o barulho ali, nao sobre ser avisado.
   doc["alertaTemperatura"] = alertaTemperatura;
   doc["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
+  // Campo novo: a nuvem e o app ainda nao o leem. O aviso "Sem leitura de
+  // temperatura" ja vai em `aviso`; isto diz se a falha ja virou alarme.
+  doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["perigoChama"] = alertaLuz;
   doc["riscoIncendio"] = riscoIncendioAgora();
   doc["aquecedorLigado"] = ledControleLigado;
@@ -2365,7 +2389,7 @@ void reativarAlarme() {
 // Sirene fisica ligada agora? Incendio ou temperatura fora da faixa. Os dois
 // aceitam silencio temporario; fogo novo cancela o silencio em atualizarSaidas().
 bool alarmeAtivoAgora() {
-  if (!alertaLuz && !alertaTemperatura) return false;
+  if (!alertaLuz && !alertaTemperatura && !alertaSensorMudo) return false;
   // O silencio de 10 min cobre todos os alarmes, inclusive o fogo que ja estava
   // acontecendo quando o botao foi apertado. Fogo novo cancela o silencio em
   // atualizarSaidas(), entao aqui basta consultar.
@@ -2501,6 +2525,7 @@ void handleSimple() {
   doc["ventoinhaBloqueada"] = ventoinhaBloqueada;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   doc["leituraOk"] = leituraOk;
+  doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["umidadeOk"] = umidadeOk;
   // Os dois vao no /dados para serem lidos pelo navegador do celular, sem
   // computador: e assim que se investiga em campo, onde nao ha Serial. Tempo
@@ -2786,7 +2811,7 @@ void verificarBotoes() {
 
   if (botaoFoiPressionado(BOTAO_BUZZER, ultimoBuzzer, estavelBuzzer, debounceBuzzer)) {
     // Vale para qualquer alarme, inclusive fogo: quem aperta ja esta ciente.
-    if (alertaTemperatura || alertaLuz) {
+    if (alertaTemperatura || alertaLuz || alertaSensorMudo) {
       // Mesmo comportamento do botao do app: silencia por 10 min. Apertar de
       // novo reinicia o prazo em vez de religar a sirene na hora.
       travarEstado();
@@ -2944,9 +2969,23 @@ void colherTemperaturaSePronta() {
     // ventoinha, que fica parada quando algo falha.
     ledControleLigado = false;
     registrar(F("Erro ao ler DS18B20"));
+    if (falhaTempDesdeMs == 0) {
+      falhaTempDesdeMs = millis();
+      if (falhaTempDesdeMs == 0) falhaTempDesdeMs = 1;  // 0 e "sem falha"
+    }
+    if (!alertaSensorMudo &&
+        millis() - falhaTempDesdeMs >= TEMPO_SENSOR_MUDO_PARA_ALARME_MS) {
+      alertaSensorMudo = true;
+      registrar(F("Sensor de temperatura mudo ha 30 s: alarme"));
+    }
     return;
   }
 
+  falhaTempDesdeMs = 0;
+  if (alertaSensorMudo) {
+    alertaSensorMudo = false;
+    registrar(F("Sensor de temperatura voltou a responder"));
+  }
   leituraOk = true;
   temperaturaF = (int)round(leituraTemperaturaF);
   atualizarEstadoTemperatura();
@@ -3061,7 +3100,7 @@ void aplicarVentoinha() {
 // Traduz o estado em LEDs e buzzer. Unico lugar que decide se a sirene toca, e
 // onde fogo se distingue de temperatura: continuo contra intermitente.
 void atualizarSaidas() {
-  bool existeAlerta = alertaLuz || alertaTemperatura;
+  bool existeAlerta = alertaLuz || alertaTemperatura || alertaSensorMudo;
 
   digitalWrite(LED_ALERTA, existeAlerta ? HIGH : LOW);
   digitalWrite(LED_CONTROLE_TEMP, ledControleLigado ? HIGH : LOW);
