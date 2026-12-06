@@ -123,11 +123,10 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 
 #define LED_ALERTA 26
 #define LED_UMIDADE 27
-// O LED de controle saiu da placa (ver docs/PCB.md); o pino continua sendo
-// escrito e nao acende nada. Nao reaproveitar o 14 sem ler
-// MONTAGEM_DEFINITIVA.md: ele solta um pulso no boot e e ADC2, que nao funciona
-// com o Wi-Fi ligado.
-#define LED_CONTROLE_TEMP 14
+// O GPIO 14 ficou livre: era o LED de controle, que saiu em 09/09/2026 quando o
+// rele assumiu a funcao dele (MONTAGEM_DEFINITIVA.md). O firmware parou de
+// escreve-lo em 06/12/2026. Nao reaproveitar sem ler aquele documento: ele solta
+// um pulso no boot e e ADC2, que nao funciona com o Wi-Fi ligado.
 #define BUZZER 25
 
 // Saida da ventoinha da fornalha. O GPIO nao fala com o rele direto: 3,3 V nao
@@ -366,6 +365,9 @@ bool conversaoPendente = false;
 
 bool leituraOk = false;
 bool umidadeOk = false;
+// A ultima leitura do DHT22 falhou. Separado de `umidadeOk` porque antes da
+// primeira leitura os dois sao falsos, e so um deles e defeito.
+bool umidadeFalhou = false;
 
 // Sensor de temperatura mudo. Sem leitura, o aparelho para a ventoinha e zera o
 // alarme de temperatura - e ate aqui era SO isso: o visor mostrava 0, o app
@@ -728,12 +730,10 @@ void setup() {
 
   pinMode(LED_ALERTA, OUTPUT);
   pinMode(LED_UMIDADE, OUTPUT);
-  pinMode(LED_CONTROLE_TEMP, OUTPUT);
   pinMode(BUZZER, OUTPUT);
 
   digitalWrite(LED_ALERTA, LOW);
   digitalWrite(LED_UMIDADE, LOW);
-  digitalWrite(LED_CONTROLE_TEMP, LOW);
   digitalWrite(BUZZER, LOW);
 
   display.setBrightness(7);
@@ -1360,7 +1360,7 @@ void entrarModoConfig() {
   ultimaAtividadeConfig = millis();
 
   // Confirmacao fisica de que entrou no modo: um apito curto e um pisca dos
-  // tres LEDs juntos. O visor de 7 segmentos nao mostra texto legivel, entao o
+  // dois LEDs juntos. O visor de 7 segmentos nao mostra texto legivel, entao o
   // sinal do produtor e este - inconfundivel e sem depender de olhar o display.
   //
   // Toca DE PROPOSITO mesmo com a sirene de temperatura desligada, e isso nao e
@@ -1375,13 +1375,11 @@ void entrarModoConfig() {
 
   digitalWrite(LED_ALERTA, HIGH);
   digitalWrite(LED_UMIDADE, HIGH);
-  digitalWrite(LED_CONTROLE_TEMP, HIGH);
   digitalWrite(BUZZER, HIGH);
   delay(250);
   digitalWrite(BUZZER, LOW);
   digitalWrite(LED_ALERTA, LOW);
   digitalWrite(LED_UMIDADE, LOW);
-  digitalWrite(LED_CONTROLE_TEMP, LOW);
 
   configSuja = false;
   descartarAjusteAcidental();
@@ -3151,9 +3149,11 @@ void lerSensores() {
 
   if (isnan(leituraUmidade)) {
     umidadeOk = false;
+    umidadeFalhou = true;
     Serial.println("Erro ao ler umidade do DHT22");
   } else {
     umidadeOk = true;
+    umidadeFalhou = false;
     umidade = (int)round(leituraUmidade);
     Serial.print("Umidade: ");
     Serial.print(umidade);
@@ -3339,7 +3339,6 @@ void atualizarSaidas() {
   bool existeAlerta = alertaLuz || alertaTemperatura || alertaSensorMudo;
 
   digitalWrite(LED_ALERTA, existeAlerta ? HIGH : LOW);
-  digitalWrite(LED_CONTROLE_TEMP, ledControleLigado ? HIGH : LOW);
   aplicarVentoinha();
 
   // Vale tambem durante o ajuste: piscando um numero no visor, e o LED que diz
@@ -3350,7 +3349,7 @@ void atualizarSaidas() {
     digitalWrite(LED_UMIDADE, LOW);
   }
 
-  // Os tres LEDs acesos enquanto a combinacao esta sendo contada. Ate aqui nao
+  // Os dois LEDs acesos enquanto a combinacao esta sendo contada. Ate aqui nao
   // havia retorno NENHUM antes dos 3 s: nao dava para distinguir "falta pouco"
   // de "zerou e voce esta perdendo tempo", e a coisa parecia loteria. O apito
   // continua sendo so a confirmacao de que entrou - luz enquanto conta, som
@@ -3361,7 +3360,6 @@ void atualizarSaidas() {
   if (comboConfigDesdeMs != 0) {
     digitalWrite(LED_ALERTA, HIGH);
     digitalWrite(LED_UMIDADE, HIGH);
-    digitalWrite(LED_CONTROLE_TEMP, HIGH);
   }
 
   if (!existeAlerta) {
@@ -3458,7 +3456,7 @@ uint8_t pontosDoVisor() {
 // achando que o numero esta na tela e nunca mais reescreve. O visor ficava preto
 // ate alguem mexer em algo que mudasse o numero. Por isso o quadro e reescrito
 // do zero uma vez por segundo, e na hora em que o rele troca de estado.
-enum ModoVisor { VISOR_NADA, VISOR_NUMERO, VISOR_LIMPO, VISOR_TRACOS };
+enum ModoVisor { VISOR_NADA, VISOR_NUMERO, VISOR_LIMPO, VISOR_TRACOS, VISOR_ERRO };
 ModoVisor visorModo = VISOR_NADA;
 int visorValor = 0;
 uint8_t visorPontos = 0;
@@ -3497,6 +3495,19 @@ void escreverTracos() {
   const uint8_t tracos[] = {0x40, 0x40, 0x40, 0x40};  // - - - -
   display.setSegments(tracos);
   visorModo = VISOR_TRACOS;
+}
+
+// Sensor com defeito: "E1" (temperatura, DS18B20) ou "E2" (umidade, DHT22), no
+// lugar do 0 que aparecia antes. Zero parece leitura, e quem esta na estufa nao
+// tinha como saber que o sensor parou. "----" nao serve: ja quer dizer modo de
+// configuracao.
+void escreverErro(uint8_t codigo) {
+  if (visorModo == VISOR_ERRO && visorValor == codigo) return;
+  const uint8_t letraE = SEG_A | SEG_D | SEG_E | SEG_F | SEG_G;
+  const uint8_t segmentos[] = {0, 0, letraE, display.encodeDigit(codigo)};
+  display.setSegments(segmentos);
+  visorModo = VISOR_ERRO;
+  visorValor = codigo;
 }
 
 // Escreve no visor de 4 digitos: temperatura no uso normal, alvo no modo de
@@ -3539,9 +3550,15 @@ void atualizarDisplay() {
   // temperatura continua aparecendo, e vice-versa.
   const uint8_t pontos = pontosDoVisor();
 
+  // Antes da primeira leitura (os segundos depois de ligar) nao ha defeito,
+  // so falta de numero: o visor fica apagado em vez de acusar erro.
   if (mostrandoUmidade) {
-    escreverNumero(umidadeOk ? umidade : 0, pontos, false);
+    if (umidadeOk) escreverNumero(umidade, pontos, false);
+    else if (umidadeFalhou) escreverErro(2);
+    else limparVisor();
     return;
   }
-  escreverNumero(leituraOk ? temperaturaF : 0, pontos, false);
+  if (leituraOk) escreverNumero(temperaturaF, pontos, false);
+  else if (falhaTempDesdeMs != 0) escreverErro(1);
+  else limparVisor();
 }
