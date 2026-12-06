@@ -4,38 +4,35 @@ import 'package:estufa_app/features/monitoramento/services/detector_oscilacao.da
 void main() {
   const min = 60 * 1000; // 1 minuto em ms
 
-  // Temperatura: 8 acima e 5 abaixo, a mesma fronteira da sirene do aparelho,
-  // do LED e do grafico (abaixo mudou de 8 para 5 em 06/12/2026). A primeira
-  // chamada sempre volta nula (so arma o relogio), entao cada caso fica parado
-  // alem dos 10 min para a prova valer.
-  test('na fronteira exata (8 acima, 5 abaixo) nao gera evento', () {
-    for (final leitura in [98.0, 85.0]) {
+  // Temperatura: mais de 8 acima ou 5 ou mais abaixo, a mesma fronteira da
+  // sirene do aparelho, do LED e do grafico (06/12/2026). A primeira chamada
+  // sempre volta nula (so arma o relogio), entao cada caso fica parado alem dos
+  // 10 min para a prova valer.
+  test('8 acima e 4 abaixo ainda nao geram evento', () {
+    for (final leitura in [98.0, 86.0]) {
       final d = DetectorOscilacao();
       d.avaliarTemperatura(leitura: leitura, ajuste: 90, nowMs: 0);
       expect(
         d.avaliarTemperatura(leitura: leitura, ajuste: 90, nowMs: 11 * min),
         isNull,
-        reason: 'fronteira exata ainda e normal ($leitura contra 90)',
+        reason: 'ainda dentro da faixa ($leitura contra 90)',
       );
     }
   });
 
-  test('6 abaixo do ajuste ja e desvio', () {
+  test('5 abaixo do ajuste ja e desvio', () {
     final d = DetectorOscilacao();
-    d.avaliarTemperatura(leitura: 84, ajuste: 90, nowMs: 0);
-    final ev = d.avaliarTemperatura(leitura: 84, ajuste: 90, nowMs: 10 * min);
+    d.avaliarTemperatura(leitura: 85, ajuste: 90, nowMs: 0);
+    final ev = d.avaliarTemperatura(leitura: 85, ajuste: 90, nowMs: 10 * min);
     expect(ev?.tipo, 'oscilacao_temperatura');
     expect(ev!.descricao, contains('abaixo'));
-    expect(ev.descricao, contains('mais de 5°F'));
+    expect(ev.descricao, contains('por 5°F ou mais'));
   });
 
   test('umidade usa a mesma fronteira de 8, sem alarmar', () {
     final d = DetectorOscilacao();
     d.avaliarUmidade(leitura: 52, ajuste: 60, nowMs: 0);
-    expect(
-      d.avaliarUmidade(leitura: 52, ajuste: 60, nowMs: 11 * min),
-      isNull,
-    );
+    expect(d.avaliarUmidade(leitura: 52, ajuste: 60, nowMs: 11 * min), isNull);
     d.avaliarUmidade(leitura: 51, ajuste: 60, nowMs: 12 * min);
     final ev = d.avaliarUmidade(leitura: 51, ajuste: 60, nowMs: 22 * min);
     expect(ev?.severidade, 'registro');
@@ -173,7 +170,11 @@ void main() {
       // vazou para o lado que DEVE alarmar.
       final d = DetectorOscilacao();
       d.avaliarTemperatura(leitura: 100, ajuste: 130, nowMs: 0);
-      final ev = d.avaliarTemperatura(leitura: 100, ajuste: 130, nowMs: 10 * min);
+      final ev = d.avaliarTemperatura(
+        leitura: 100,
+        ajuste: 130,
+        nowMs: 10 * min,
+      );
 
       expect(ev?.severidade, 'critico');
     });

@@ -361,10 +361,11 @@ bool alertaSensorMudo = false;
 
 int temperaturaAlvoF = 76;
 // Margem do alarme de temperatura, ASSIMETRICA desde 06/12/2026 (decisao do
-// produtor): mais de 8 F acima do ajuste, ou mais de 5 F abaixo. Antes eram 8
+// produtor): MAIS DE 8 F acima do ajuste, ou 5 F OU MAIS abaixo. Antes eram 8
 // dos dois lados; so o de baixo mudou.
 //
-// A diferenca EXATA ainda e normal: 8 acima e 5 abaixo nao tocam, 9 e 6 sim.
+// As fronteiras tambem sao diferentes de proposito: acima, 8 exato ainda e
+// normal e 9 toca; abaixo, 5 exato ja toca. Com ajuste de 90: 99 ou 85.
 // Mudar um destes sem os outros lugares (CONVENCOES.md, "Desvio") e o defeito
 // que ja aconteceu tres vezes.
 int margemF = 8;
@@ -3129,7 +3130,7 @@ void atualizarEstadoTemperatura() {
   }
 
   if (temperaturaF > temperaturaAlvoF + margemVigente() ||
-      temperaturaF < temperaturaAlvoF - margemVigenteAbaixo()) {
+      temperaturaF <= temperaturaAlvoF - margemVigenteAbaixo()) {
     alertaTemperatura = true;
   } else {
     alertaTemperatura = false;

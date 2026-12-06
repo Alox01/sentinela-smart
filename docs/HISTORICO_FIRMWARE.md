@@ -29,12 +29,13 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
-### 06/12/2026 — o alarme de temperatura baixa dispara com 6 °F
+### 06/12/2026 — o alarme de temperatura baixa dispara com 5 °F
 
 Decisão do produtor. A margem do alarme de temperatura deixou de ser 8 dos dois
-lados: **acima continua mais de 8 °F; abaixo passou a mais de 5 °F**
-(`MARGEM_ABAIXO_F`). A diferença exata segue normal, então com ajuste de 90 °F a
-sirene toca a partir de 99 ou de 84.
+lados: **acima continua mais de 8 °F; abaixo passou a 5 °F ou mais**
+(`MARGEM_ABAIXO_F`). As fronteiras ficaram diferentes de propósito — acima, 8
+exato ainda é normal; abaixo, **5 exato já toca**, como o produtor pediu. Com
+ajuste de 90 °F, a sirene toca a partir de 99 ou de 85.
 
 - A folga da acomodação depois de mudar o ajuste soma dos dois lados, como antes.
 - A umidade não mudou: 8 % dos dois lados, e continua sem alarmar.
