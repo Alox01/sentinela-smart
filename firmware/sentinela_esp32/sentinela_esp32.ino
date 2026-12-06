@@ -401,6 +401,11 @@ long long modoSilenciosoTimestamp = 0;
 bool buzzerTemperaturaAtivo = true;
 long long buzzerTimestamp = 0;
 
+// Quando a trava da ventoinha mudou por ultimo, pelo botao ou pelo app. E o LWW
+// da trava: um comando do app que chega pela nuvem 20 s depois nao desfaz um
+// toque no botao mais novo que ele. Nao persiste, como a propria trava.
+long long ventoinhaBloqueadaTimestamp = 0;
+
 unsigned long ultimaTentativaWifi = 0;
 const unsigned long intervaloReconexaoWifi = 15000;
 
@@ -2056,6 +2061,10 @@ void empurrarLeituraNuvem() {
   // trava, o fogo ou as esperas. Nao ha aquecedor nem umidificador.
   doc["aquecedorLigado"] = ledControleLigado;
   doc["ventiladorLigado"] = ventoinhaLigada;
+  doc["ventoinhaBloqueada"] = ventoinhaBloqueada;  // ver handleStatus()
+  doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
+  doc["segundosAteLiberarAposChama"] =
+      alertaLuz ? 0 : segundosAteLiberarAposChama();
   doc["umidificadorLigado"] = false;
   doc["faseAtual"] = fasePorAlvo(temperaturaAlvoF);
   doc["aviso"] = avisoAtual();
@@ -2075,6 +2084,8 @@ void empurrarLeituraNuvem() {
   config["modoSilenciosoTimestamp"] = modoSilenciosoTimestamp;
   config["buzzerAtivo"] = buzzerTemperaturaAtivo;
   config["buzzerTimestamp"] = buzzerTimestamp;
+  config["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
 
   String corpo;
   serializeJson(doc, corpo);
@@ -2488,6 +2499,12 @@ void handleStatus() {
   status["riscoIncendio"] = riscoIncendioAgora();
   status["aquecedorLigado"] = ledControleLigado;  // nomes: ver empurrarLeituraNuvem()
   status["ventiladorLigado"] = ventoinhaLigada;
+  // O que o icone da ventoinha no app precisa: travada, e quanto falta para
+  // soltar sozinha; e a espera depois da chama, que so o botao encerra.
+  status["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  status["segundosAteDestravar"] = segundosAteDestravarVentoinha();
+  status["segundosAteLiberarAposChama"] =
+      alertaLuz ? 0 : segundosAteLiberarAposChama();
   status["umidificadorLigado"] = false;
   status["faseAtual"] = fasePorAlvo(temperaturaAlvoF);
   status["aviso"] = avisoAtual();
@@ -2508,6 +2525,8 @@ void handleStatus() {
   config["modoSilenciosoTimestamp"] = modoSilenciosoTimestamp;
   config["buzzerAtivo"] = buzzerTemperaturaAtivo;
   config["buzzerTimestamp"] = buzzerTimestamp;
+  config["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
 
   String saida;
   serializeJson(doc, saida);
@@ -2657,6 +2676,48 @@ void aplicarAjustes(JsonObjectConst entrada, JsonArray aplicadas,
       aplicadas.add("buzzerAtivo");
     } else {
       ignoradas.add("buzzerAtivo");
+    }
+  }
+
+  // Trava da ventoinha pelo app (LWW por ventoinhaBloqueadaTimestamp). Mesmo
+  // efeito do botao preto, com uma diferenca de proposito: daqui nao se
+  // encerra a espera depois da chama. Isso pede alguem olhando a fornalha, e o
+  // app pode estar longe dela. Destravar devolve ao termostato, como no botao.
+  // Quem chama ja segura trancaEstado.
+  if (!entrada["ventoinhaBloqueada"].isNull()) {
+    long long ts = entrada["ventoinhaBloqueadaTimestamp"].isNull()
+                       ? nowMs()
+                       : entrada["ventoinhaBloqueadaTimestamp"].as<long long>();
+    if (ts > ventoinhaBloqueadaTimestamp) {
+      bool travar = entrada["ventoinhaBloqueada"].as<bool>();
+      // Pedido de travar que ficou preso na nuvem mais que a propria trava
+      // duraria (aparelho sem internet, por exemplo) nao trava mais nada: ela
+      // ja teria soltado sozinha, e parar a ventoinha agora pegaria todo mundo
+      // de surpresa. O carimbo anda mesmo assim, para a nuvem dar o pedido por
+      // entregue. So com relogio de verdade - sem ele nao ha como comparar.
+      long long agora = nowMs();
+      bool relogioValido = agora > 1700000000000LL;
+      if (travar && relogioValido &&
+          agora - ts > (long long)TEMPO_MAXIMO_TRAVA_VENTOINHA_MS) {
+        registrar(F("Pedido de travar a ventoinha chegou velho demais: ignorado"));
+        ventoinhaBloqueadaTimestamp = ts;
+        ignoradas.add("ventoinhaBloqueada");
+        return;
+      }
+      if (travar != ventoinhaBloqueada) {
+        ventoinhaBloqueada = travar;
+        ventoinhaBloqueadaDesdeMs = travar ? millis() : 0;
+        registrar(travar ? F("Ventoinha travada pelo app")
+                         : F("Ventoinha destravada pelo app: o ajuste manda"));
+        forcarReescritaVisor();
+      } else if (travar) {
+        // Travar o que ja esta travado recomeca os 5 min, como no botao.
+        ventoinhaBloqueadaDesdeMs = millis();
+      }
+      ventoinhaBloqueadaTimestamp = ts;
+      aplicadas.add("ventoinhaBloqueada");
+    } else {
+      ignoradas.add("ventoinhaBloqueada");
     }
   }
 }
@@ -2851,17 +2912,23 @@ void verificarBotoes() {
       // trava: o produtor esta pedindo a ventoinha de volta. Solta a trava
       // junto, se estiver posta - senao o toque nao devolveria nada.
       chamaLiberadaEmMs = 0;
+      travarEstado();
       ventoinhaBloqueada = false;
       ventoinhaBloqueadaDesdeMs = 0;
+      ventoinhaBloqueadaTimestamp = nowMs();
+      soltarEstado();
       registrar(F("Espera apos a chama encerrada no botao: o ajuste manda"));
     } else {
       // O mesmo toque trava e destrava a ventoinha. Travada, ela fica parada
       // aconteca o que acontecer com a temperatura; destravada, o ajuste volta
       // a mandar - e pode religa-la na hora, se a estufa estiver fria.
+      travarEstado();
       ventoinhaBloqueada = !ventoinhaBloqueada;
       // Travando, comeca a contar o prazo; destravando na mao, ele some.
       // Travar de novo reinicia os 5 min, em vez de somar ao que ja passou.
       ventoinhaBloqueadaDesdeMs = ventoinhaBloqueada ? millis() : 0;
+      ventoinhaBloqueadaTimestamp = nowMs();
+      soltarEstado();
       registrar(ventoinhaBloqueada ? F("Ventoinha travada desligada no botao")
                                    : F("Ventoinha destravada: o ajuste manda"));
     }
