@@ -61,7 +61,17 @@ Saudável: ~86% do flash, ~15% da memória. Salto grande = alguma biblioteca
 entrou sem querer.
 
 **Testes** — servidor: `node --test "estufa_server/test/*.test.js"`.
-App: `flutter test` dentro de `estufa_app`.
+App: `flutter test` dentro de `estufa_app`. Firmware: as regras puras
+(`firmware/sentinela_esp32/logica_controle.h`) têm teste em
+`firmware/testes/`, que roda no CI com g++. Esta máquina não tem compilador C++
+para o PC; o compilador do ESP32 confere ao menos a sintaxe:
+`xtensa-esp32-elf-g++ -std=gnu++17 -fsyntax-only -Wall -Wextra -Werror -I firmware/sentinela_esp32 firmware/testes/teste_logica_controle.cpp`
+(fica em `%LOCALAPPDATA%/Arduino15/packages/esp32/tools/esp-x32/*/bin`).
+
+**O firmware é um sketch em abas.** Globais e protótipos ficam no
+`sentinela_esp32.ino`: o Arduino junta as abas depois dele, em ordem
+alfabética, e uma global declarada numa aba não seria vista pelas anteriores.
+Regra nova que é só conta vai para `logica_controle.h`, com teste.
 
 ## Domínio (erros que parecem bug e não são)
 
@@ -121,7 +131,7 @@ App: `flutter test` dentro de `estufa_app`.
   diferentes de propósito:** acima, 8 exato ainda é normal e 9 é desvio; abaixo,
   **5 exato já é desvio** (decisão do produtor) e 4 é normal. Com ajuste de 90:
   fora a partir de 99 ou de 85. Os lugares: `margemF` e `MARGEM_ABAIXO_F`
-  (firmware), `temperaturaForaDaFaixa` / `umidadeForaDaFaixa` em
+  (firmware; a comparação em `logica_controle.h`, com teste), `temperaturaForaDaFaixa` / `umidadeForaDaFaixa` em
   `margem_ajuste.dart` (app — a única conta, usada pelo
   `detector_oscilacao.dart` e pelos dois gráficos), `TOLERANCIA_TEMP` / `TOLERANCIA_TEMP_ABAIXO` / `TOLERANCIA_UMID`
   (`logica.js`) e `LIMITE_*` (`storage_policy.js`). Mudar um sem os outros é o

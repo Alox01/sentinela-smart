@@ -2,7 +2,17 @@
 
 `sentinela_esp32/sentinela_esp32.ino` — controlador local do aparelho, com a
 lógica original (DHT22, botões, display, LEDs, buzzer) **mais** a camada de rede
-que fala o contrato do app (`docs/CONTRATO_API.md`).
+que fala o contrato do app (`docs/CONTRATO_API.md`). O sketch é dividido em
+abas por assunto (lista no cabeçalho do `.ino` principal); abra a pasta inteira
+na IDE.
+
+`sentinela_esp32/logica_controle.h` — as regras de decisão que são só conta
+(alarme, termostato, ventoinha, prazos). `testes/teste_logica_controle.cpp` as
+testa no PC; roda no CI:
+
+```
+g++ -std=c++17 -Wall -Wextra -Werror -I sentinela_esp32 testes/teste_logica_controle.cpp -o teste && ./teste
+```
 
 > ✅ **Validado em hardware** (v1.9.0). O modo de configuração por ponto de
 > acesso é a única parte ainda não exercitada num aparelho real.
