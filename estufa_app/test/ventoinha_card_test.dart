@@ -76,6 +76,35 @@ void main() {
     expect(find.text('Espera · 1 min'), findsOneWidget);
   });
 
+  testWidgets('a ventoinha fica embaixo do alarme, na mesma coluna', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(
+      _card(ventoinha: const EstadoVentoinha(ligada: true, travada: false)),
+    );
+    final alarme = tester.getCenter(find.text('ALARME'));
+    final ventoinha = tester.getCenter(find.text('VENTOINHA'));
+    expect(ventoinha.dy, greaterThan(alarme.dy));
+    expect(ventoinha.dx, moreOrLessEquals(alarme.dx, epsilon: 1));
+  });
+
+  testWidgets('cabe numa tela estreita sem estourar', (tester) async {
+    tester.view.physicalSize = const Size(340, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: false,
+          travada: true,
+          segundosAteDestravar: 280,
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tocar no icone chama a acao', (tester) async {
     _telaDeCelular(tester);
     var tocou = 0;
