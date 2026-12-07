@@ -105,21 +105,25 @@ class LeituraAparelhoCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // A ventoinha fica embaixo do alarme, na mesma coluna e no
+                  // mesmo estilo (pedido do produtor, 07/12/2026).
                   Expanded(
-                    child: _AlarmeStatus(
-                      sireneLigada: sireneLigada,
-                      onSilenciar: onSilenciarAlarme,
+                    child: Column(
+                      children: [
+                        _AlarmeStatus(
+                          sireneLigada: sireneLigada,
+                          onSilenciar: onSilenciarAlarme,
+                        ),
+                        if (ventoinha != null) ...[
+                          const SizedBox(height: 16),
+                          _VentoinhaStatus(
+                            estado: ventoinha!,
+                            onTocar: onTocarVentoinha,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (ventoinha != null) ...[
-                    const VerticalDivider(color: Colors.white10, thickness: 1),
-                    Expanded(
-                      child: _VentoinhaStatus(
-                        estado: ventoinha!,
-                        onTocar: onTocarVentoinha,
-                      ),
-                    ),
-                  ],
                   const VerticalDivider(color: Colors.white10, thickness: 1),
                   Expanded(
                     child: _IndicadoresGrandeza(
