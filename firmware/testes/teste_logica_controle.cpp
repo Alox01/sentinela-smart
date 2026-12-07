@@ -141,6 +141,26 @@ static void pedidoDeTravaAtrasado() {
   CONFERE(!pedidoDeTravaVelho(90000, AGORA - 3600000, CINCO_MIN));
 }
 
+static void reinicioDoSensorDeTemperatura() {
+  // 185 F do nada: estufa a 120, sensor reiniciou. Descarta.
+  CONFERE(descartarComoReinicioDoSensor(185.0f, true, 120, false));
+  // Logo depois de ligar, sem leitura anterior: tambem desconfia.
+  CONFERE(descartarComoReinicioDoSensor(185.0f, false, 0, false));
+  // Segunda seguida: aceita - pode ser a estufa mesmo.
+  CONFERE(!descartarComoReinicioDoSensor(185.0f, true, 120, true));
+  // Vindo de perto (estufa subindo, 178 -> 185): aceita na hora.
+  CONFERE(!descartarComoReinicioDoSensor(185.0f, true, 178, false));
+  CONFERE(!descartarComoReinicioDoSensor(185.0f, true, 175, false));
+  CONFERE(descartarComoReinicioDoSensor(185.0f, true, 174, false));
+  // Qualquer outro numero passa direto, inclusive 184,9 e 185,2.
+  CONFERE(!descartarComoReinicioDoSensor(120.0f, true, 120, false));
+  CONFERE(!descartarComoReinicioDoSensor(184.9f, true, 120, false));
+  CONFERE(!descartarComoReinicioDoSensor(185.2f, true, 120, false));
+  // O valor sai da conta da biblioteca (raw * 0,0140625 + 32); 85 C da 185 exato.
+  CONFERE(descartarComoReinicioDoSensor(10880 * 0.0140625f + 32.0f, true, 120,
+                                        false));
+}
+
 static void fasesDaCura() {
   CONFERE(std::strcmp(fasePorAlvo(100), "1. Amarelacao") == 0);
   CONFERE(std::strcmp(fasePorAlvo(101), "2. Murchamento") == 0);
@@ -160,6 +180,7 @@ int main() {
   decisaoDaVentoinha();
   prazosEVoltaDoRelogio();
   pedidoDeTravaAtrasado();
+  reinicioDoSensorDeTemperatura();
   fasesDaCura();
 
   if (falhas) {

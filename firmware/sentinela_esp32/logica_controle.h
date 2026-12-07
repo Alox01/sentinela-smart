@@ -88,6 +88,32 @@ inline bool pedidoDeTravaVelho(long long agoraEpochMs, long long carimboMs,
   return relogioValido && agoraEpochMs - carimboMs > duracaoTravaMs;
 }
 
+// O DS18B20 que perde a alimentacao por um instante volta com 85 C (185 F) no
+// registro, o valor de fabrica dele, e a primeira leitura depois disso devolve
+// esse numero como se fosse medida. 185 passa do limite de incendio: sem este
+// filtro, um pico do contator viraria sirene de fogo, push e evento no
+// relatorio, por uma leitura so.
+//
+// Desconfia de 185 exato quando ele aparece DO NADA (sem leitura anterior, ou
+// vindo de longe). Na segunda seguida, aceita: estufa que chegou mesmo a 185
+// tambem passa por aqui, com um atraso de uma leitura (2,5 s). Vindo de perto
+// (estufa ja quente, subindo), aceita na hora.
+const float VALOR_DE_REINICIO_DS18B20_F = 185.0f;
+const int DISTANCIA_SUSPEITA_F = 10;
+
+inline bool descartarComoReinicioDoSensor(float leituraF,
+                                          bool haLeituraAnterior,
+                                          int anteriorF,
+                                          bool anteriorFoiDescartada) {
+  float diferenca = leituraF - VALOR_DE_REINICIO_DS18B20_F;
+  if (diferenca < -0.01f || diferenca > 0.01f) return false;
+  if (anteriorFoiDescartada) return false;
+  if (!haLeituraAnterior) return true;
+  int distancia = anteriorF - (int)VALOR_DE_REINICIO_DS18B20_F;
+  if (distancia < 0) distancia = -distancia;
+  return distancia > DISTANCIA_SUSPEITA_F;
+}
+
 // Nome da fase da cura pelo ajuste.
 inline const char* fasePorAlvo(int alvo) {
   if (alvo <= 100) return "1. Amarelacao";

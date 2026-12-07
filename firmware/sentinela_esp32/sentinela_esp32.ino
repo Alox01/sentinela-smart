@@ -242,7 +242,7 @@ const unsigned long ESPERA_ENTRE_PARTIDAS_MS = 5000;
 // Conta a partir da ULTIMA vez que o sensor liberou: chama que pisca reinicia a
 // espera a cada volta. So o sensor de chama; a temperatura de incendio ja tem
 // a histerese do termostato, que so religa com a estufa bem abaixo do ajuste.
-// Nao sobrevive a reinicio, como a trava do botao.
+// Sobrevive a reinicio - ver esperaChamaGravada logo abaixo.
 //
 // O botao preto encerra a espera (06/12/2026, pedido do produtor): quem esta
 // na estufa e viu que o fogo esta sob controle nao precisa ficar 5 min parado.
@@ -379,6 +379,12 @@ unsigned long conversaoPedidaEmMs = 0;
 bool conversaoPendente = false;
 
 bool leituraOk = false;
+// Ja houve alguma leitura boa de temperatura desde o boot? `temperaturaF` guarda
+// a ultima, e e com ela que o filtro dos 185 F compara.
+bool temperaturaJaLida = false;
+// A leitura anterior foi descartada como reinicio do DS18B20. Ver
+// logica::descartarComoReinicioDoSensor().
+bool ultimaLeituraDescartada = false;
 bool umidadeOk = false;
 // A ultima leitura do DHT22 falhou. Separado de `umidadeOk` porque antes da
 // primeira leitura os dois sao falsos, e so um deles e defeito.

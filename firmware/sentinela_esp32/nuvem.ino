@@ -1,7 +1,3 @@
-// Empurra a leitura atual para a nuvem (POST /leitura), que guarda o estado ao
-// vivo por aparelho para o /status remoto refletir este ESP em vez do simulador.
-// Bloqueia o loop por ~1-2 s durante o handshake HTTPS; como so roda a cada
-// PUSH_INTERVAL_MS, nao atrapalha o controle local.
 // Todo cliente da nuvem nasce aqui, para nenhum escapar sem prazo. Eram tres
 // construcoes identicas, e as tres sem timeout - consertar uma e esquecer as
 // outras seria o caminho natural sem um lugar so.
@@ -38,6 +34,10 @@ const char* motivoDoReinicio() {
   }
 }
 
+// Empurra a leitura atual para a nuvem (POST /leitura), que guarda o estado ao
+// vivo por aparelho para o /status remoto refletir este ESP em vez do simulador.
+// Roda na tarefa da nuvem, no nucleo 0: o handshake HTTPS de 1-2 s nao segura o
+// laco de controle.
 void empurrarLeituraNuvem() {
   if (strlen(CLOUD_URL) == 0) return;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -64,7 +64,7 @@ void empurrarLeituraNuvem() {
   // sirene da estufa e um pedido sobre o barulho ali, nao sobre ser avisado.
   doc["alertaTemperatura"] = alertaTemperatura;
   doc["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
-  // A falha que ja virou alarme (30 s seguidos). A nuvem manda push por ele e o
+  // A falha que ja virou alarme (5 min seguidos). A nuvem manda push por ele e o
   // app mostra que a temperatura na tela e a ultima lida.
   doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["perigoChama"] = alertaLuz;
