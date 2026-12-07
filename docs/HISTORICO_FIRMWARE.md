@@ -29,6 +29,13 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 07/12/2026 — sensor mudo toca depois de 5 min, não de 30 s
+
+Decisão do produtor. A sirene e o push de *"Sensor de temperatura sem
+resposta"* só saem depois de **5 minutos** de falha seguida do DS18B20. O resto
+não espera: na primeira falha a ventoinha para e o visor mostra **E1**, como
+antes. Quando o sensor volta, o alarme cai na primeira leitura boa.
+
 ### 06/12/2026 — regras testadas no PC, e o arquivo em abas
 
 **As regras de decisão saíram para `logica_controle.h`**, sem nada de Arduino:

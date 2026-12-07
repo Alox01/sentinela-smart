@@ -111,7 +111,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // o app mostra isso em vez de fingir que esta tudo ao vivo.
   static const int _limiarSemComunicacaoMs = 3 * 60 * 1000;
   bool _semComunicacaoAparelho = false;
-  // O aparelho declarou o sensor de temperatura mudo (30 s sem resposta). A
+  // O aparelho declarou o sensor de temperatura mudo (5 min sem resposta). A
   // temperatura na tela e entao a ultima lida, nao a de agora.
   bool _sensorTemperaturaMudo = false;
   // Ventoinha como o aparelho reporta. Nulo quando o firmware nao informa a

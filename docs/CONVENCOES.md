@@ -127,7 +127,7 @@ Regra nova que é só conta vai para `logica_controle.h`, com teste.
   (`ESPERA_MAX_ALERTA_NO_AJUSTE_MS`): sem ele, um botão preso manteria o ajuste
   aberto para sempre, e o aviso de fogo nunca sairia.
 - **Umidade nunca dispara alarme.** Só temperatura e fogo — e, desde
-  06/12/2026, o **sensor de temperatura mudo** por 30 s, que conta como alarme
+  06/12/2026, o **sensor de temperatura mudo** por 5 min (30 s até 07/12/2026), que conta como alarme
   de temperatura (intermitente, silenciável, segue o interruptor da sirene). Isso vale também na
   **aparência**: no relatório da estufada a umidade sai como `registro`, em
   cinza, e não com a marca vermelha de quem acionou alarme. Ela chegou a sair

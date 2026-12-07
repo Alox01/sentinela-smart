@@ -319,7 +319,7 @@ void colherTemperaturaSePronta() {
     if (!alertaSensorMudo &&
         millis() - falhaTempDesdeMs >= TEMPO_SENSOR_MUDO_PARA_ALARME_MS) {
       alertaSensorMudo = true;
-      registrar(F("Sensor de temperatura mudo ha 30 s: alarme"));
+      registrar(F("Sensor de temperatura mudo ha 5 min: alarme"));
     }
     return;
   }
