@@ -29,6 +29,26 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 07/12/2026 — 185 °F do nada não é fogo
+
+Achado na revisão do firmware inteiro, não em campo. O DS18B20 que perde a
+alimentação por um instante volta com **85 °C (185 °F)** no registro — o valor
+de fábrica dele — e a primeira leitura depois disso devolve esse número como
+medida. 185 passa do limite de incêndio: um pico do contator viraria sirene
+contínua, push de "Risco de incêndio" e evento de fogo no relatório, por uma
+leitura só.
+
+Agora **185 exato vindo do nada** (sem leitura anterior, ou com a anterior a
+mais de 10 °F) é descartado, e o aparelho reaplica a resolução de 10 bits, que o
+sensor perde ao reiniciar. A leitura descartada não conta como boa nem como
+falha. **Na segunda seguida, aceita**: estufa que chegou mesmo a 185 passa,
+com 2,5 s de atraso. Vindo de perto (estufa já quente, subindo), aceita na
+hora. A regra está em `logica_controle.h`, com teste.
+
+Na mesma revisão: o card da estufa na **tela inicial do app** passou a mostrar
+alerta com o **sensor de temperatura mudo**, mesmo com a sirene silenciada ou
+desligada — antes a estufa aparecia normal na lista, com a temperatura antiga.
+
 ### 07/12/2026 — sensor mudo toca depois de 5 min, não de 30 s
 
 Decisão do produtor. A sirene e o push de *"Sensor de temperatura sem

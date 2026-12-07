@@ -285,6 +285,8 @@ void handleSincronizar() {
   cfg["modoSilenciosoTimestamp"] = modoSilenciosoTimestamp;
   cfg["buzzerAtivo"] = buzzerTemperaturaAtivo;
   cfg["buzzerTimestamp"] = buzzerTimestamp;
+  cfg["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  cfg["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
 
   String saida;
   serializeJson(resp, saida);

@@ -324,12 +324,27 @@ void colherTemperaturaSePronta() {
     return;
   }
 
+  // 185 F do nada e o sensor que acabou de reiniciar, nao a estufa. A leitura
+  // e ignorada - nem boa nem falha - e a proxima decide.
+  if (logica::descartarComoReinicioDoSensor(leituraTemperaturaF,
+                                            temperaturaJaLida, temperaturaF,
+                                            ultimaLeituraDescartada)) {
+    ultimaLeituraDescartada = true;
+    registrar(F("DS18B20 leu 185 F do nada (reinicio do sensor): descartado"));
+    // Reiniciado, ele voltou para a resolucao de fabrica (12 bits, 750 ms de
+    // conversao), mais lenta que a espera de 220 ms daqui.
+    sensorTemp.setResolution(10);
+    return;
+  }
+  ultimaLeituraDescartada = false;
+
   falhaTempDesdeMs = 0;
   if (alertaSensorMudo) {
     alertaSensorMudo = false;
     registrar(F("Sensor de temperatura voltou a responder"));
   }
   leituraOk = true;
+  temperaturaJaLida = true;
   temperaturaF = (int)round(leituraTemperaturaF);
   atualizarEstadoTemperatura();
   Serial.print("Temperatura: ");
