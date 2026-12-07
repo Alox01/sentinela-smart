@@ -394,11 +394,13 @@ bool umidadeFalhou = false;
 // mesmas regras dele - silencio de 10 min no botao preto e o interruptor da
 // sirene de temperatura -, porque e falha do controle de temperatura, nao fogo.
 //
-// 30 s de falha seguida antes de tocar: uma conversao perdida por ruido no fio
-// (o contator chaveia 220 V perto dele) nao e sensor morto. Doze leituras
-// seguidas falhando, sim. Vale tambem para o sensor que nunca respondeu desde
-// que o aparelho ligou.
-const unsigned long TEMPO_SENSOR_MUDO_PARA_ALARME_MS = 30000;
+// 5 min de falha seguida antes de tocar (decisao do produtor, 07/12/2026; ate
+// ali eram 30 s). Nunca na primeira falha: uma conversao perdida por ruido no
+// fio (o contator chaveia 220 V perto dele) nao e sensor morto. Vale tambem
+// para o sensor que nunca respondeu desde que o aparelho ligou.
+// A espera e SO da sirene e do aviso: a ventoinha para e o visor mostra E1 na
+// primeira falha, como sempre.
+const unsigned long TEMPO_SENSOR_MUDO_PARA_ALARME_MS = 5UL * 60UL * 1000UL;
 // Instante da primeira falha da sequencia atual. Zero = ultima leitura foi boa.
 unsigned long falhaTempDesdeMs = 0;
 bool alertaSensorMudo = false;
