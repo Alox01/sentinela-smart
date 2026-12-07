@@ -278,8 +278,16 @@ void sincronizarChaveNuvem() {
 void buscarComandosNuvem() {
   if (strlen(CLOUD_URL) == 0) return;
   if (WiFi.status() != WL_CONNECTED) return;
-  // Emergencia manda: o handshake HTTPS trava o loop por 1-2 s, e durante um
-  // incendio esse tempo faz falta para a sirene e os botoes. A nuvem espera.
+  // Durante um incendio, nada que venha de longe muda o aparelho: nem silencio,
+  // nem trava, nem ajuste. Decisao do produtor (07/12/2026): quem calaria a
+  // sirene pela nuvem nao esta vendo o fogo, e quem esta perto precisa ouvi-la.
+  // Na rede local (/sincronizar) os comandos continuam valendo, e o botao
+  // preto tambem - ai a pessoa esta na propriedade.
+  //
+  // O motivo antigo era outro - o HTTPS travava o laco de controle por 1-2 s -
+  // e deixou de valer quando a nuvem foi para o nucleo 0. A regra ficou pelo
+  // motivo novo. Os comandos nao se perdem: ficam na fila da nuvem e chegam na
+  // primeira busca depois que o fogo acabar.
   if (alertaLuz || riscoIncendioAgora()) return;
 
   WiFiClientSecure cliente;

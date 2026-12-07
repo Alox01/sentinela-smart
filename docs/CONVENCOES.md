@@ -79,6 +79,15 @@ depois, no mesmo passo os imports de `material.dart` viram `material_ui` —
 senão o vermelho volta. CI vermelho no app passa a querer dizer código
 quebrado.
 
+**Durante incêndio, comando pela nuvem não chega ao aparelho** (decisão do
+produtor, 07/12/2026). Com chama ou temperatura de incêndio, o firmware para de
+buscar comandos na nuvem: silenciar, travar a ventoinha ou mudar o ajuste pelo
+app longe da estufa fica na fila até o fogo acabar. **Não é defeito:** quem
+calaria a sirene de longe não está vendo o fogo, e quem está perto precisa
+ouvi-la. Pela rede local (`/sincronizar`) e pelo botão preto continua valendo.
+O motivo escrito antes no código (o HTTPS travar o laço) deixou de existir com
+a nuvem no núcleo 0; a regra ficou pelo motivo novo.
+
 **O firmware é um sketch em abas.** Globais e protótipos ficam no
 `sentinela_esp32.ino`: o Arduino junta as abas depois dele, em ordem
 alfabética, e uma global declarada numa aba não seria vista pelas anteriores.
