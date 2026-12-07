@@ -139,7 +139,12 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
     final umid = double.parse((status['umidadeAtual'] ?? 0).toString());
     final sireneLigada =
         status['alarmeAtivo'] ?? status['alertaIncendio'] ?? false;
-    final temAlerta = sireneLigada || (status['corStatus'] == 'red');
+    // Sensor de temperatura mudo conta como alerta mesmo com a sirene calada
+    // (silencio de 10 min ou interruptor): a temperatura no card e a ultima
+    // lida, e sem isto a estufa pareceria normal na lista.
+    final sensorMudo = status['sensorTemperaturaMudo'] == true;
+    final temAlerta =
+        sireneLigada || (status['corStatus'] == 'red') || sensorMudo;
 
     return _buildLayoutOnline(
       temp,
