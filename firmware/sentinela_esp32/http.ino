@@ -37,6 +37,7 @@ void handleStatus() {
   // "Firmware: Desconhecida" justamente na conexao direta com o aparelho, que e
   // onde a pergunta "o que esta gravado nele?" mais aparece.
   status["versaoFirmware"] = VERSAO_FIRMWARE;
+  status["tetoAjusteF"] = ALVO_MAXIMO_F;  // 165 padrao, 200 fogo alto
 
   JsonObject config = doc["config"].to<JsonObject>();
   config["idHardware"] = idHardware;
@@ -124,6 +125,7 @@ void handleSimple() {
   doc["nomeLocal"] = nomeLocal + ".local";
   doc["tokenConfigurado"] = (tokenAparelho.length() > 0);
   doc["versaoFirmware"] = VERSAO_FIRMWARE;
+  doc["tetoAjusteF"] = ALVO_MAXIMO_F;  // 165 padrao, 200 fogo alto
 
   String saida;
   serializeJson(doc, saida);

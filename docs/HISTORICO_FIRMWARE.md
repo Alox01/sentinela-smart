@@ -29,6 +29,16 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 07/12/2026 — versão de fogo alto, ajuste até 200 °F
+
+Pedido do produtor: há quem trabalhe com o ajuste até 200 °F. Para vender a
+esse produtor existe uma segunda versão, compilada com
+`-DSENTINELA_TETO_AJUSTE_F=200`, em que os botões e a nuvem aceitam até 200. O
+corte da ventoinha, que era 165 fixo, passou a acompanhar o teto, porque com
+o corte em 165 o ajuste alto nunca seria alcançado. Na versão padrão nada
+muda: teto e corte continuam em 165. O aparelho passou a informar o teto em
+`tetoAjusteF`. O app correspondente pede confirmação ao passar de 165.
+
 ### 07/12/2026 — 185 °F do nada não é fogo
 
 Achado na revisão do firmware inteiro, não em campo. O DS18B20 que perde a

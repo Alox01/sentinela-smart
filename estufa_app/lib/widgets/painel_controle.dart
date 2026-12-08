@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../features/monitoramento/dialogs/ajuste_alto_dialog.dart';
 import '../features/monitoramento/limites_ajuste.dart';
 
-class PainelControle extends StatelessWidget {
+class PainelControle extends StatefulWidget {
   // O teto de verdade e do aparelho (ALVO_MAXIMO_F no firmware); aqui ele
   // existe para a tela nao oferecer o que o aparelho vai recusar. Ver
   // limites_ajuste.dart.
@@ -33,6 +34,42 @@ class PainelControle extends StatelessWidget {
     required this.umidAjuste,
     this.baseConhecida = true,
   });
+
+  @override
+  State<PainelControle> createState() => _PainelControleState();
+}
+
+class _PainelControleState extends State<PainelControle> {
+  static const double temperaturaMinima = PainelControle.temperaturaMinima;
+  static const double temperaturaMaxima = PainelControle.temperaturaMaxima;
+
+  // Segurando o +, o botao repete a cada 200 ms. Sem isto, cada repeticao
+  // abriria outro aviso de ajuste alto por cima do primeiro.
+  bool _confirmando = false;
+
+  double get tempAjuste => widget.tempAjuste;
+  double get umidAjuste => widget.umidAjuste;
+  bool get baseConhecida => widget.baseConhecida;
+
+  Future<void> _subirTemperatura() async {
+    if (tempAjuste >= temperaturaMaxima) return;
+    final proximo = (tempAjuste + 1)
+        .clamp(temperaturaMinima, temperaturaMaxima)
+        .toDouble();
+    // So na versao de fogo alto o teto passa de 165; na padrao isto nunca e
+    // verdade. Ver limites_ajuste.dart.
+    if (passaDoRecomendado(tempAjuste, proximo)) {
+      if (_confirmando) return;
+      _confirmando = true;
+      final confirmou = await confirmarAjusteAcimaDoRecomendado(
+        context,
+        alvo: proximo,
+      );
+      _confirmando = false;
+      if (!confirmou || !mounted) return;
+    }
+    widget.onMudarTemperatura(proximo);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,18 +120,10 @@ class PainelControle extends StatelessWidget {
                   child: _buildControleCard(
                     "TEMPERATURA\n(${String.fromCharCode(176)}F)",
                     tempAjuste,
-                    () {
-                      if (tempAjuste < temperaturaMaxima) {
-                        onMudarTemperatura(
-                          (tempAjuste + 1)
-                              .clamp(temperaturaMinima, temperaturaMaxima)
-                              .toDouble(),
-                        );
-                      }
-                    },
+                    () => unawaited(_subirTemperatura()),
                     () {
                       if (tempAjuste > temperaturaMinima) {
-                        onMudarTemperatura(
+                        widget.onMudarTemperatura(
                           (tempAjuste - 1)
                               .clamp(temperaturaMinima, temperaturaMaxima)
                               .toDouble(),
@@ -110,10 +139,12 @@ class PainelControle extends StatelessWidget {
                     "UMIDADE\n(%)",
                     umidAjuste,
                     () {
-                      if (umidAjuste < 100) onMudarUmidade(umidAjuste + 1);
+                      if (umidAjuste < 100) {
+                        widget.onMudarUmidade(umidAjuste + 1);
+                      }
                     },
                     () {
-                      if (umidAjuste > 0) onMudarUmidade(umidAjuste - 1);
+                      if (umidAjuste > 0) widget.onMudarUmidade(umidAjuste - 1);
                     },
                     Colors.blueAccent,
                   ),

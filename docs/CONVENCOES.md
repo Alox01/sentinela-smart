@@ -60,6 +60,28 @@ IDE do Arduino:
 Saudável: ~86% do flash, ~15% da memória. Salto grande = alguma biblioteca
 entrou sem querer.
 
+**Duas versões: padrão (ajuste até 165 °F) e fogo alto (até 200 °F)**
+(07/12/2026). Há produtor que sobe o ajuste até 200 e, se um dia ele comprar,
+leva esta versão. É **o mesmo código**, com uma chave de build no firmware e
+outra no app, e os dois vão sempre **em par**:
+
+```
+arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DSENTINELA_TETO_AJUSTE_F=200" firmware/sentinela_esp32
+flutter build apk --release --split-per-abi --dart-define=CLOUD_API_URL=https://estufa-server.onrender.com --dart-define=TETO_AJUSTE_F=200
+```
+
+No firmware, o teto vale para os botões e para a nuvem, e o **corte da
+ventoinha acompanha o teto**. Com o corte em 165 e ajuste em 190, a ventoinha,
+que é o que levanta o fogo, pararia aos 166. O incêndio continua no
+`limiteFogoF` (ajuste + 5 acima de 170). No app, passar de 165 para 166 **pede
+confirmação** uma vez. Os agendamentos, no app completo, pedem confirmação ao
+salvar acima de 165. Não passa de 200 porque é o `LIMITE_TEMPERATURA_MAX` do
+servidor; acima disso a leitura inteira é recusada. Um `static_assert` no
+sketch impede compilar fora de 165..200. O aparelho informa o teto em
+`tetoAjusteF`, em `/status`, `/dados` e no envio para a nuvem: é como saber,
+de longe, qual das duas versões está gravada. O CI roda os testes do app nas
+duas versões.
+
 **Testes** — servidor: `node --test "estufa_server/test/*.test.js"`.
 App: `flutter test` dentro de `estufa_app`. Firmware: as regras puras
 (`firmware/sentinela_esp32/logica_controle.h`) têm teste em
