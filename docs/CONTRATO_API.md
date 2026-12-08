@@ -147,6 +147,10 @@ Campos opcionais recomendados:
   Desconhecida" justamente na conexão direta com o aparelho — que é onde a
   pergunta "o que está gravado nele?" mais aparece.
 - `nomeLocal`: string, nome mDNS exclusivo anunciado pelo aparelho na rede local.
+- `tetoAjusteF`: inteiro, o maior ajuste de temperatura que o aparelho aceita.
+  **165** na versão padrão, **200** na de fogo alto (07/12/2026, ver
+  `CONVENCOES.md`). Vai em `/status`, `/dados` e no envio para a nuvem.
+  O servidor não valida este campo e não depende dele.
 
 O firmware atual arredonda as leituras do DHT22 antes de montar o JSON.
 `temperaturaF` e `umidade` seguem como inteiros, mas o app e o servidor ainda

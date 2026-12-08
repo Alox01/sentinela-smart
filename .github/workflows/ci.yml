@@ -45,6 +45,9 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze lib test
       - run: flutter test
+      # Versao "fogo alto" (teto de 200 F, confirmacao acima de 165): o teto e
+      # constante de build, entao so um build com a chave exercita esses testes.
+      - run: flutter test test/ajuste_alto_test.dart --dart-define=TETO_AJUSTE_F=200
       # NAO ha build aqui, e a razao vale registrar.
       #
       # Havia `flutter build web`, que morreu junto com a plataforma web

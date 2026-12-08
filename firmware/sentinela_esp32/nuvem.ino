@@ -87,6 +87,7 @@ void empurrarLeituraNuvem() {
   // Vai junto da leitura para dar para saber, pela nuvem, qual firmware cada
   // aparelho em campo esta rodando - sem isso so olhando o Serial no local.
   doc["versaoFirmware"] = VERSAO_FIRMWARE;
+  doc["tetoAjusteF"] = ALVO_MAXIMO_F;  // 165 padrao, 200 fogo alto
 
   JsonObject config = doc["config"].to<JsonObject>();
   config["idHardware"] = idHardware;

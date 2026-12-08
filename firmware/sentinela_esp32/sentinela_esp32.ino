@@ -160,7 +160,25 @@ const int VENTOINHA_DESLIGA_ACIMA_F = 1;
 
 // Teto do que se pode PEDIR. Vale para os botoes do aparelho e para o que
 // chega da nuvem, porque os dois passam por definirTemperaturaAlvo().
-const int ALVO_MAXIMO_F = 165;
+//
+// Ha duas versoes deste firmware, e a diferenca e so este numero:
+//   - padrao: 165 F, decisao do produtor de 16/10/2026 (o topo da cura);
+//   - fogo alto: 200 F, para o produtor que sobe o ajuste ate la (existe,
+//     infelizmente, e decisao de 07/12/2026). Compila com
+//     --build-property "compiler.cpp.extra_flags=-DSENTINELA_TETO_AJUSTE_F=200"
+// O aplicativo tem a mesma chave (--dart-define=TETO_AJUSTE_F=200) e la, acima
+// de 165, pede confirmacao. Aparelho e app vao em par: app de 165 com firmware
+// de 200 so nao deixa subir pelo celular; o contrario mostra 180 na tela e o
+// aparelho corta para 165.
+//
+// 200 e o maximo porque e o LIMITE_TEMPERATURA_MAX do servidor: acima disso ele
+// recusa a leitura inteira (a configuracao vai junto) e a telemetria para.
+#ifndef SENTINELA_TETO_AJUSTE_F
+#define SENTINELA_TETO_AJUSTE_F 165
+#endif
+static_assert(SENTINELA_TETO_AJUSTE_F >= 165 && SENTINELA_TETO_AJUSTE_F <= 200,
+              "teto do ajuste fora de 165..200 (o servidor recusa acima de 200)");
+const int ALVO_MAXIMO_F = SENTINELA_TETO_AJUSTE_F;
 
 // Piso do que se pode PEDIR. Existe pelo mesmo motivo do teto, e por um defeito
 // que custou 14 horas de historico em 21/10/2026: os botoes levaram o ajuste a
@@ -191,7 +209,13 @@ const int ALVO_MINIMO_F = 50;
 // ventoinha continuaria soprando ar na fornalha - que e exatamente o que
 // transforma temperatura alta em incendio. Esta trava le a temperatura e
 // decide sozinha, sem depender de nenhuma outra conta estar certa.
-const int TEMPERATURA_LIMITE_VENTOINHA_F = 165;
+//
+// Acompanha o teto do ajuste, e nao 165 fixo: a ventoinha e o que levanta o
+// fogo. Com o corte em 165 e ajuste em 190, ela pararia aos 166 e a estufa
+// nunca chegaria ao que foi pedido. Na versao padrao os dois sao 165, como
+// sempre foram. O incendio continua sendo do limiteFogoF() (ajuste + 5 acima
+// de 170), que fica acima deste corte nas duas versoes.
+const int TEMPERATURA_LIMITE_VENTOINHA_F = ALVO_MAXIMO_F;
 bool ventoinhaLigada = false;
 unsigned long ultimaTrocaVentoinhaMs = 0;
 

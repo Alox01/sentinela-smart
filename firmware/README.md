@@ -70,6 +70,9 @@ LEDs e buzzer operam offline; a rede é uma camada adicional.
 ## Mapeamentos e limites (v1)
 
 - **Fahrenheit:** lido direto com `dht.readTemperature(true)`.
+- **Teto do ajuste:** 165 °F na versão padrão, 200 °F na de fogo alto
+  (`-DSENTINELA_TETO_AJUSTE_F=200`, ver `docs/CONVENCOES.md`). O corte da
+  ventoinha acompanha o teto. `tetoAjusteF` informa qual versão está gravada.
 - **Incêndio:** o sensor de luz faz o papel de chama (`alertaIncendio` /
   `perigoChama`). `riscoIncendio` também dispara se a temperatura passar de
   175 °F. Quem está diante do aparelho pode confirmar que viu o alerta e calar
