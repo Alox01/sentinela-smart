@@ -145,6 +145,16 @@ Regra nova que é só conta vai para `logica_controle.h`, com teste.
 
 ## Domínio (erros que parecem bug e não são)
 
+### Controles de alarme e ventoinha
+
+- Toque curto mantém a ação temporária: alarme pausado por 10 minutos e
+  ventoinha travada por até 5 minutos.
+- Segurar por 3 segundos alterna o estado permanente. O alarme usa
+  `buzzerAtivo`; a ventoinha usa `ventoinhaAtiva`. Ambos sobrevivem ao reinício
+  do aparelho e usam timestamp LWW.
+- A tela diferencia os estados: ligado com cor viva, pausado/travado em laranja
+  e desligado permanente apagado e riscado.
+
 - **`Push nuvem -> HTTP 401` pode ser o banco pausado, não chave errada**
   (14/10/2026). O Supabase do plano gratuito **pausa o projeto** depois de dias
   sem atividade. Com o banco fora, a consulta da chave do aparelho volta vazia,

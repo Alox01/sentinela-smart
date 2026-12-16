@@ -76,6 +76,7 @@ void empurrarLeituraNuvem() {
   doc["aquecedorLigado"] = ledControleLigado;
   doc["ventiladorLigado"] = ventoinhaLigada;
   doc["ventoinhaBloqueada"] = ventoinhaBloqueada;  // ver handleStatus()
+  doc["ventoinhaAtiva"] = ventoinhaAtiva;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   doc["segundosAteLiberarAposChama"] =
       alertaLuz ? 0 : segundosAteLiberarAposChama();
@@ -101,6 +102,8 @@ void empurrarLeituraNuvem() {
   config["buzzerTimestamp"] = buzzerTimestamp;
   config["ventoinhaBloqueada"] = ventoinhaBloqueada;
   config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
+  config["ventoinhaAtiva"] = ventoinhaAtiva;
+  config["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
 
   String corpo;
   serializeJson(doc, corpo);

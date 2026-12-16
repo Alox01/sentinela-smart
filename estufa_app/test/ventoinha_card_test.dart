@@ -2,7 +2,11 @@ import 'package:estufa_app/features/monitoramento/widgets/leitura_aparelho_card.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _card({EstadoVentoinha? ventoinha, VoidCallback? onTocar}) {
+Widget _card({
+  EstadoVentoinha? ventoinha,
+  VoidCallback? onTocar,
+  VoidCallback? onAlternar,
+}) {
   return MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
@@ -15,6 +19,7 @@ Widget _card({EstadoVentoinha? ventoinha, VoidCallback? onTocar}) {
           onSilenciarAlarme: () {},
           ventoinha: ventoinha,
           onTocarVentoinha: onTocar,
+          onAlternarVentoinha: onAlternar,
         ),
       ),
     ),
@@ -132,5 +137,28 @@ void main() {
     );
     await tester.tap(find.byTooltip('Travar ventoinha'));
     expect(tocou, 1);
+  });
+
+  testWidgets('segurar por 3 segundos alterna a ventoinha sem pausar', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    var tocou = 0;
+    var alternou = 0;
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(ligada: true, travada: false),
+        onTocar: () => tocou++,
+        onAlternar: () => alternou++,
+      ),
+    );
+    final gesto = await tester.startGesture(
+      tester.getCenter(find.byTooltip('Travar ventoinha')),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await gesto.up();
+    await tester.pump();
+    expect(alternou, 1);
+    expect(tocou, 0);
   });
 }

@@ -49,7 +49,7 @@ List<EventoCicloEntity> eventosDeAlarme(
             tipo: fogo ? 'alerta_incendio' : 'alarme_processo',
             severidade: fogo ? 'critico' : 'alerta',
             descricao: fogo
-                ? 'Alerta de incêndio acionado.'
+                ? 'Alerta de incêndio acionado: ${_textoDoFogo(leitura.aviso)}.'
                 : 'Alarme acionado: ${_textoDoAviso(leitura.aviso)}.',
           ),
         );
@@ -74,6 +74,12 @@ List<EventoCicloEntity> eventosDeAlarme(
 
 bool _ehInicioDeAlarme(String tipo) =>
     tipo == 'alarme_processo' || tipo == 'alerta_incendio';
+
+String _textoDoFogo(String aviso) {
+  final texto = _textoDoAviso(aviso);
+  if (texto != 'temperatura fora da faixa') return texto;
+  return 'sensor de chama ou risco de incêndio detectado';
+}
 
 // Os avisos do aparelho: "Sensor de chama ativado" e "Risco de incendio" sao
 // fogo; "Temperatura alta/baixa" e o alarme de processo.

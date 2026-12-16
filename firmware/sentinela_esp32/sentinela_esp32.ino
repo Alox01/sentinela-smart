@@ -225,6 +225,7 @@ unsigned long ultimaTrocaVentoinhaMs = 0;
 // de novo devolve o comando ao ajuste, e e ele que decide se ela gira agora.
 // Nao sobrevive a um reinicio: religar o aparelho destrava.
 bool ventoinhaBloqueada = false;
+bool ventoinhaAtiva = true;
 
 // A trava se solta sozinha depois deste prazo, e o motivo e esquecimento.
 // Travada e esquecida, a ventoinha nunca mais gira: a estufa esfria, a fase
@@ -490,6 +491,7 @@ long long buzzerTimestamp = 0;
 // da trava: um comando do app que chega pela nuvem 20 s depois nao desfaz um
 // toque no botao mais novo que ele. Nao persiste, como a propria trava.
 long long ventoinhaBloqueadaTimestamp = 0;
+long long ventoinhaAtivaTimestamp = 0;
 
 unsigned long ultimaTentativaWifi = 0;
 const unsigned long intervaloReconexaoWifi = 15000;

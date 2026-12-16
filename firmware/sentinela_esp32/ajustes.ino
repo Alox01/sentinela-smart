@@ -104,6 +104,8 @@ void carregarConfigPersistida() {
   tempTimestamp = prefs.getLong64("tempTs", 0);
   umidTimestamp = prefs.getLong64("umidTs", 0);
   buzzerTemperaturaAtivo = prefs.getBool("buzzerAtivo", true);
+  ventoinhaAtiva = prefs.getBool("ventAtiva", true);
+  ventoinhaAtivaTimestamp = prefs.getLong64("ventAtivaTs", 0);
   esperaChamaGravada = prefs.getBool("esperaChama", false);
   buzzerTimestamp = prefs.getLong64("buzzerTs", 0);
   // Quantas vezes o radio ja precisou ser remontado. Volta do NVS porque a
@@ -184,6 +186,8 @@ void salvarConfigSeNecessario() {
   const long long umidTsParaSalvar = umidTimestamp;
   const bool buzzerParaSalvar = buzzerTemperaturaAtivo;
   const long long buzzerTsParaSalvar = buzzerTimestamp;
+  const bool ventoinhaAtivaParaSalvar = ventoinhaAtiva;
+  const long long ventoinhaAtivaTsParaSalvar = ventoinhaAtivaTimestamp;
   const uint32_t revisaoSalva = configRevisao;
   soltarEstado();
 
@@ -194,6 +198,8 @@ void salvarConfigSeNecessario() {
   prefs.putLong64("umidTs", umidTsParaSalvar);
   prefs.putBool("buzzerAtivo", buzzerParaSalvar);
   prefs.putLong64("buzzerTs", buzzerTsParaSalvar);
+  prefs.putBool("ventAtiva", ventoinhaAtivaParaSalvar);
+  prefs.putLong64("ventAtivaTs", ventoinhaAtivaTsParaSalvar);
   prefs.end();
 
   travarEstado();

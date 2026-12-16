@@ -203,6 +203,11 @@ Também retorna o formato simples compatível com o ESP32. No simulador, ela exi
 
 ### POST /sincronizar
 
+Para ligar ou desligar permanentemente a ventoinha, envie juntos
+`ventoinhaAtiva` (boolean) e `ventoinhaAtivaTimestamp` (inteiro em
+milissegundos). O aparelho aplica o par mais recente, persiste o estado e mantém
+o relé desligado enquanto o valor for `false`.
+
 Recebe alterações de ajuste feitas pelo app ou por outro cliente autorizado.
 
 #### Body para alterar temperatura

@@ -434,7 +434,7 @@ void aplicarVentoinha() {
   // Quem manda e o ajuste. O botao so pode PARAR; para fazer girar, destrava e
   // deixa o termostato decidir.
   bool desejado = logica::ventoinhaDesejada(ledControleLigado,
-                                            ventoinhaBloqueada, fogo,
+                                            ventoinhaBloqueada || !ventoinhaAtiva, fogo,
                                             quenteDemais, esperandoAposChama);
   if (desejado == ventoinhaLigada) return;
 

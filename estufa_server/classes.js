@@ -55,6 +55,8 @@ class ConfiguracaoAlvo {
         // Trava da ventoinha (so o aparelho real a aplica; solta em 5 min)
         this.ventoinhaBloqueada = false;
         this.ventoinhaBloqueadaTimestamp = 0;
+        this.ventoinhaAtiva = true;
+        this.ventoinhaAtivaTimestamp = 0;
     }
 
     // Metodo utilitario para verificar quem ganha (App ou Hardware)
@@ -66,6 +68,7 @@ class ConfiguracaoAlvo {
             'modoSilencioso': 'modoSilenciosoTimestamp',
             'buzzerAtivo': 'buzzerTimestamp',
             'ventoinhaBloqueada': 'ventoinhaBloqueadaTimestamp'
+            ,'ventoinhaAtiva': 'ventoinhaAtivaTimestamp'
         };
 
         const chaveTime = mapTime[chave];

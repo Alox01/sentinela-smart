@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../widgets/card_sensor.dart';
@@ -11,6 +13,8 @@ class LeituraAparelhoCard extends StatelessWidget {
   final double temperaturaAjuste;
   final double umidadeAjuste;
   final bool sireneLigada;
+  final bool alarmePausado;
+  final bool alarmeAtivo;
 
   /// Veredito do APARELHO sobre a temperatura: 'alta', 'baixa' ou 'ok'. O app
   /// nao recalcula - a borda e a fonte da verdade, e assim a sirene e o LED
@@ -20,12 +24,14 @@ class LeituraAparelhoCard extends StatelessWidget {
   // aciona a sirene), entao nao ha veredito para espelhar.
   final double folgaUmidade;
   final VoidCallback onSilenciarAlarme;
+  final VoidCallback? onAlternarAlarme;
 
   /// Estado da ventoinha como o APARELHO reporta. Nulo quando o firmware nao
   /// informa a trava (simulador, firmware antigo): a coluna nem aparece, em
   /// vez de oferecer um botao que o aparelho ignoraria.
   final EstadoVentoinha? ventoinha;
   final VoidCallback? onTocarVentoinha;
+  final VoidCallback? onAlternarVentoinha;
 
   const LeituraAparelhoCard({
     super.key,
@@ -34,11 +40,15 @@ class LeituraAparelhoCard extends StatelessWidget {
     required this.temperaturaAjuste,
     required this.umidadeAjuste,
     required this.sireneLigada,
+    this.alarmePausado = false,
+    this.alarmeAtivo = true,
     this.estadoTemperaturaAparelho = 'ok',
     this.folgaUmidade = 0,
     required this.onSilenciarAlarme,
+    this.onAlternarAlarme,
     this.ventoinha,
     this.onTocarVentoinha,
+    this.onAlternarVentoinha,
   });
 
   // Acende com 8 de diferenca do ajuste, mais a folga da acomodacao (que e
@@ -110,7 +120,10 @@ class LeituraAparelhoCard extends StatelessWidget {
                       Expanded(
                         child: _AlarmeStatus(
                           sireneLigada: sireneLigada,
+                          pausado: alarmePausado,
+                          ativo: alarmeAtivo,
                           onSilenciar: onSilenciarAlarme,
+                          onAlternar: onAlternarAlarme,
                         ),
                       ),
                       const VerticalDivider(
@@ -156,6 +169,7 @@ class LeituraAparelhoCard extends StatelessWidget {
                         child: _VentoinhaStatus(
                           estado: ventoinha!,
                           onTocar: onTocarVentoinha,
+                          onAlternar: onAlternarVentoinha,
                         ),
                       ),
                       // Reserva o mesmo espaço das divisórias da faixa acima,
@@ -198,9 +212,18 @@ class _TituloLeitura extends StatelessWidget {
 
 class _AlarmeStatus extends StatelessWidget {
   final bool sireneLigada;
+  final bool pausado;
+  final bool ativo;
   final VoidCallback onSilenciar;
+  final VoidCallback? onAlternar;
 
-  const _AlarmeStatus({required this.sireneLigada, required this.onSilenciar});
+  const _AlarmeStatus({
+    required this.sireneLigada,
+    required this.pausado,
+    required this.ativo,
+    required this.onSilenciar,
+    this.onAlternar,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -231,30 +254,70 @@ class _AlarmeStatus extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: sireneLigada
-                ? Colors.red.withValues(alpha: 0.15)
-                : const Color(0xFF252830),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: sireneLigada
-                  ? Colors.redAccent.withValues(alpha: 0.5)
-                  : Colors.white12,
-              width: 1.0,
+        _BotaoPressaoLonga(
+          onToque: onSilenciar,
+          onSegurar: onAlternar,
+          tooltip: ativo ? 'Segure 3 s para desligar' : 'Segure 3 s para ligar',
+          child: Container(
+            decoration: BoxDecoration(
+              color: !ativo
+                  ? const Color(0xFF252830)
+                  : pausado
+                  ? Colors.orange.withValues(alpha: 0.15)
+                  : sireneLigada
+                  ? Colors.red.withValues(alpha: 0.15)
+                  : const Color(0xFF252830),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: !ativo
+                    ? Colors.white12
+                    : pausado
+                    ? Colors.orangeAccent.withValues(alpha: 0.5)
+                    : sireneLigada
+                    ? Colors.redAccent.withValues(alpha: 0.5)
+                    : Colors.white12,
+                width: 1.0,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              // Alto-falante (nao sino): este botao e da sirene/buzzer fisico. O
+              // sino ficou reservado as notificacoes do app.
+              child: Icon(
+                ativo && sireneLigada
+                    ? Icons.campaign
+                    : Icons.campaign_outlined,
+                size: 32,
+                color: !ativo
+                    ? Colors.white24
+                    : pausado
+                    ? Colors.orangeAccent
+                    : sireneLigada
+                    ? Colors.redAccent
+                    : Colors.white38,
+              ),
             ),
           ),
-          child: IconButton(
-            iconSize: 32,
-            padding: const EdgeInsets.all(10),
-            constraints: const BoxConstraints(),
-            // Alto-falante (nao sino): este botao e da sirene/buzzer fisico. O
-            // sino ficou reservado as notificacoes do app.
-            icon: Icon(
-              sireneLigada ? Icons.campaign : Icons.campaign_outlined,
-              color: sireneLigada ? Colors.redAccent : Colors.white38,
-            ),
-            onPressed: onSilenciar,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          !ativo
+              ? 'Desligado'
+              : pausado
+              ? 'Pausado'
+              : sireneLigada
+              ? 'Ligado'
+              : 'Armado',
+          style: TextStyle(
+            color: !ativo
+                ? Colors.white24
+                : pausado
+                ? Colors.orangeAccent
+                : sireneLigada
+                ? Colors.redAccent
+                : Colors.white54,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -266,6 +329,7 @@ class _AlarmeStatus extends StatelessWidget {
 class EstadoVentoinha {
   /// O rele, de fato - nao o pedido do termostato.
   final bool ligada;
+  final bool ativa;
 
   /// Travada no botao preto ou pelo app.
   final bool travada;
@@ -277,19 +341,25 @@ class EstadoVentoinha {
 
   const EstadoVentoinha({
     required this.ligada,
+    this.ativa = true,
     required this.travada,
     this.segundosAteDestravar = 0,
     this.segundosEsperaChama = 0,
   });
 
-  bool get esperandoChama => !travada && segundosEsperaChama > 0;
+  bool get esperandoChama => ativa && !travada && segundosEsperaChama > 0;
 }
 
 class _VentoinhaStatus extends StatelessWidget {
   final EstadoVentoinha estado;
   final VoidCallback? onTocar;
+  final VoidCallback? onAlternar;
 
-  const _VentoinhaStatus({required this.estado, required this.onTocar});
+  const _VentoinhaStatus({
+    required this.estado,
+    required this.onTocar,
+    required this.onAlternar,
+  });
 
   static String _minutos(int segundos) {
     final minutos = (segundos / 60).ceil();
@@ -300,10 +370,13 @@ class _VentoinhaStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     // Riscada quando esta segurada; acesa quando o rele esta fechado; apagada
     // no resto. A cor de travada e a do alarme comum: pede atencao, nao e fogo.
-    final segurada = estado.travada || estado.esperandoChama;
+    final segurada = estado.ativa && (estado.travada || estado.esperandoChama);
     final Color cor;
     final String rotulo;
-    if (estado.travada) {
+    if (!estado.ativa) {
+      cor = Colors.white24;
+      rotulo = 'Desligada';
+    } else if (estado.travada) {
       cor = Colors.orangeAccent;
       rotulo = 'Travada · ${_minutos(estado.segundosAteDestravar)}';
     } else if (estado.esperandoChama) {
@@ -344,32 +417,43 @@ class _VentoinhaStatus extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: segurada
-                ? Colors.orange.withValues(alpha: 0.15)
-                : estado.ligada
-                ? Colors.lightGreen.withValues(alpha: 0.12)
-                : const Color(0xFF252830),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: segurada
-                  ? Colors.orangeAccent.withValues(alpha: 0.5)
+        _BotaoPressaoLonga(
+          onToque: onTocar,
+          onSegurar: onAlternar,
+          tooltip: !estado.ativa
+              ? 'Segure 3 s para ligar'
+              : estado.travada
+              ? 'Destravar ventoinha'
+              : 'Travar ventoinha',
+          child: Container(
+            decoration: BoxDecoration(
+              color: !estado.ativa
+                  ? const Color(0xFF252830)
+                  : segurada
+                  ? Colors.orange.withValues(alpha: 0.15)
                   : estado.ligada
-                  ? Colors.lightGreenAccent.withValues(alpha: 0.4)
-                  : Colors.white12,
-              width: 1.0,
+                  ? Colors.lightGreen.withValues(alpha: 0.12)
+                  : const Color(0xFF252830),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: !estado.ativa
+                    ? Colors.white12
+                    : segurada
+                    ? Colors.orangeAccent.withValues(alpha: 0.5)
+                    : estado.ligada
+                    ? Colors.lightGreenAccent.withValues(alpha: 0.4)
+                    : Colors.white12,
+                width: 1.0,
+              ),
             ),
-          ),
-          child: IconButton(
-            iconSize: 32,
-            padding: const EdgeInsets.all(10),
-            constraints: const BoxConstraints(),
-            tooltip: estado.travada
-                ? 'Destravar ventoinha'
-                : 'Travar ventoinha',
-            icon: IconeVentoinha(cor: cor, riscada: segurada, tamanho: 36),
-            onPressed: onTocar,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: IconeVentoinha(
+                cor: cor,
+                riscada: segurada || !estado.ativa,
+                tamanho: 36,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -387,6 +471,62 @@ class _VentoinhaStatus extends StatelessWidget {
       ],
     );
   }
+}
+
+class _BotaoPressaoLonga extends StatefulWidget {
+  final VoidCallback? onToque;
+  final VoidCallback? onSegurar;
+  final String tooltip;
+  final Widget child;
+
+  const _BotaoPressaoLonga({
+    required this.onToque,
+    required this.onSegurar,
+    required this.tooltip,
+    required this.child,
+  });
+
+  @override
+  State<_BotaoPressaoLonga> createState() => _BotaoPressaoLongaState();
+}
+
+class _BotaoPressaoLongaState extends State<_BotaoPressaoLonga> {
+  Timer? _timer;
+  bool _executou = false;
+
+  void _iniciar(PointerDownEvent _) {
+    _executou = false;
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 3), () {
+      _executou = true;
+      widget.onSegurar?.call();
+    });
+  }
+
+  void _terminar(PointerUpEvent _) {
+    _timer?.cancel();
+    if (!_executou) widget.onToque?.call();
+  }
+
+  void _cancelar(PointerCancelEvent _) => _timer?.cancel();
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: widget.tooltip,
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _iniciar,
+      onPointerUp: _terminar,
+      onPointerCancel: _cancelar,
+      child: widget.child,
+    ),
+  );
 }
 
 class _IndicadoresGrandeza extends StatelessWidget {

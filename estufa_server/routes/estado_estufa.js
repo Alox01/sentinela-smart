@@ -9,6 +9,7 @@ const CAMPO_TIMESTAMP = {
   modoSilencioso: 'modoSilenciosoTimestamp',
   buzzerAtivo: 'buzzerTimestamp',
   ventoinhaBloqueada: 'ventoinhaBloqueadaTimestamp',
+  ventoinhaAtiva: 'ventoinhaAtivaTimestamp',
 };
 
 // O estado que as rotas dividem entre si: o que cada aparelho reportou por

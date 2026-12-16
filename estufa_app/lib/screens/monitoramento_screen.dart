@@ -75,6 +75,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // Silenciamento pedido e ainda nao confirmado pelo aparelho. Mesma ideia dos
   // ajustes pendentes: o botao responde na hora e a leitura seguinte confirma.
   bool _silencioPendente = false;
+  bool _alarmePausado = false;
   // Veredito do proprio aparelho sobre a temperatura (o app nao emite um
   // segundo parecer: a borda e a fonte da verdade). 'orange' alta, 'purple'
   // baixa, 'green' ok, 'red' fogo.
@@ -285,8 +286,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     final status = dados['status'] ?? {};
     final config = dados['config'] ?? {};
 
-    final fogoDetectado =
-        status['perigoChama'] == true || status['riscoIncendio'] == true;
+    final chamaDetectada = status['perigoChama'] == true;
+    final riscoIncendioDetectado = status['riscoIncendio'] == true;
+    final fogoDetectado = chamaDetectada || riscoIncendioDetectado;
     final novaTemperatura = double.parse(
       (status['temperaturaAtual'] ?? 0).toString(),
     );
@@ -371,6 +373,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       alertaIncendioAtual: novoAlarmeDoProcesso,
       sireneTocando: novaSireneLigada == true,
       riscoIncendioAtual: fogoDetectado,
+      motivoIncendio: chamaDetectada
+          ? 'sensor de chama ativado'
+          : 'risco de incendio detectado',
       avisoAtual: novoAviso,
     );
 
@@ -430,6 +435,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       // seria uma piora.
       final buzzerLido = config['buzzerAtivo'];
       if (buzzerLido is bool) _buzzerAparelhoAtivo = buzzerLido;
+      _alarmePausado = config['modoSilencioso'] == true;
       isFire = fogoDetectado;
       // So considera "sem comunicacao" no modo nuvem: em LOCAL, uma leitura
       // recebida ja significa que o aparelho esta vivo agora.
@@ -558,13 +564,19 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
                     temperaturaAjuste: tempAjuste,
                     umidadeAjuste: umidAjuste,
                     sireneLigada: sireneLigada,
+                    alarmePausado: _alarmePausado,
+                    alarmeAtivo: _buzzerAparelhoAtivo ?? true,
                     estadoTemperaturaAparelho: _estadoTemperaturaAparelho(),
                     folgaUmidade: folgaUmid,
                     onSilenciarAlarme: _silenciarAlarme,
+                    onAlternarAlarme: () => unawaited(_alternarAlarme()),
                     ventoinha: _ventoinha,
                     onTocarVentoinha: _ventoinha == null
                         ? null
                         : () => unawaited(_tocarVentoinha()),
+                    onAlternarVentoinha: _ventoinha == null
+                        ? null
+                        : () => unawaited(_alternarVentoinha()),
                   ),
                   const SizedBox(height: 25),
                   PainelControle(
@@ -641,6 +653,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     final travadaConfig = config['ventoinhaBloqueada'];
     return EstadoVentoinha(
       ligada: status['ventiladorLigado'] == true,
+      ativa: config['ventoinhaAtiva'] is bool
+          ? config['ventoinhaAtiva'] as bool
+          : true,
       travada: travadaConfig is bool ? travadaConfig : travadaStatus,
       segundosAteDestravar:
           (status['segundosAteDestravar'] as num?)?.toInt() ?? 0,
@@ -675,6 +690,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         // Travar para na hora; destravar deixa o termostato decidir, entao o
         // icone fica apagado ate a proxima leitura dizer o que o rele fez.
         ligada: travar ? false : atual.ligada,
+        ativa: atual.ativa,
         travada: travar,
         segundosAteDestravar: travar ? 5 * 60 : 0,
       );
@@ -689,6 +705,40 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     // Nao chegou ao aparelho agora (fica na fila): o icone volta ao que o
     // aparelho de fato esta fazendo.
     setState(() => _ventoinha = atual);
+  }
+
+  Future<void> _alternarVentoinha() async {
+    final atual = _ventoinha;
+    if (atual == null) return;
+    final ativar = !atual.ativa;
+    setState(
+      () => _ventoinha = EstadoVentoinha(
+        ligada: ativar ? atual.ligada : false,
+        ativa: ativar,
+        travada: atual.travada,
+        segundosAteDestravar: atual.segundosAteDestravar,
+        segundosEsperaChama: atual.segundosEsperaChama,
+      ),
+    );
+    final enviado = await _enviarComandoComFeedback({
+      'ventoinhaAtiva': ativar,
+      'ventoinhaAtivaTimestamp': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (mounted && !enviado) setState(() => _ventoinha = atual);
+  }
+
+  Future<void> _alternarAlarme() async {
+    final anterior = _buzzerAparelhoAtivo ?? true;
+    final ativar = !anterior;
+    setState(() {
+      _buzzerAparelhoAtivo = ativar;
+      if (!ativar) sireneLigada = false;
+    });
+    final enviado = await _enviarComandoComFeedback({
+      'buzzerAtivo': ativar,
+      'buzzerTimestamp': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (mounted && !enviado) setState(() => _buzzerAparelhoAtivo = anterior);
   }
 
   Future<void> _silenciarAlarme() async {
@@ -1180,6 +1230,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     required bool alertaIncendioAtual,
     required bool sireneTocando,
     required bool riscoIncendioAtual,
+    required String motivoIncendio,
     required String avisoAtual,
   }) {
     if (_cicloAtual == null) {
@@ -1201,8 +1252,8 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         tipo: ehIncendio ? 'alerta_incendio' : 'alarme_processo',
         severidade: ehIncendio ? 'critico' : 'alerta',
         descricao: ehIncendio
-            ? 'Alerta de inc\u00EAndio acionado$semSirene.'
-            : 'Alarme acionado: ${_formatarAvisoAlarme(avisoAtual)}$semSirene.',
+            ? 'Alerta de inc\u00EAndio acionado: $motivoIncendio$semSirene.'
+            : 'Alarme acionado: ${_formatarAvisoAlarme(avisoAtual, temperaturaAtual, temperaturaAjusteAtual)}$semSirene.',
         temperaturaAtual: temperaturaAtual,
         umidadeAtual: umidadeAtual,
         temperaturaAjusteAtual: temperaturaAjusteAtual,
@@ -1282,12 +1333,16 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     );
   }
 
-  String _formatarAvisoAlarme(String aviso) {
-    return aviso
+  String _formatarAvisoAlarme(String aviso, double temperatura, double ajuste) {
+    final formatado = aviso
         .replaceAll(RegExp(r'\s*\([^)]*\)'), '')
         .replaceAll('Temp ', 'Temperatura ')
         .replaceAll('Umid ', 'Umidade ')
         .trim();
+    if (formatado.isNotEmpty) return formatado;
+    if (temperatura > ajuste) return 'temperatura alta';
+    if (temperatura < ajuste) return 'temperatura baixa';
+    return 'temperatura fora da faixa';
   }
 
   void _registrarEventoCiclo({

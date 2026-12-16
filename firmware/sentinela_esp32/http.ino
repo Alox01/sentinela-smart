@@ -25,6 +25,7 @@ void handleStatus() {
   // O que o icone da ventoinha no app precisa: travada, e quanto falta para
   // soltar sozinha; e a espera depois da chama, que so o botao encerra.
   status["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  status["ventoinhaAtiva"] = ventoinhaAtiva;
   status["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   status["segundosAteLiberarAposChama"] =
       alertaLuz ? 0 : segundosAteLiberarAposChama();
@@ -51,6 +52,8 @@ void handleStatus() {
   config["buzzerTimestamp"] = buzzerTimestamp;
   config["ventoinhaBloqueada"] = ventoinhaBloqueada;
   config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
+  config["ventoinhaAtiva"] = ventoinhaAtiva;
+  config["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
 
   String saida;
   serializeJson(doc, saida);
@@ -89,6 +92,7 @@ void handleSimple() {
   // acima com a trava manual, com fogo, acima de 165 F ou durante as esperas.
   doc["ventoinhaLigada"] = ventoinhaLigada;
   doc["ventoinhaBloqueada"] = ventoinhaBloqueada;
+  doc["ventoinhaAtiva"] = ventoinhaAtiva;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   doc["segundosAteLiberarAposChama"] = segundosAteLiberarAposChama();
   doc["leituraOk"] = leituraOk;
@@ -245,6 +249,24 @@ void aplicarAjustes(JsonObjectConst entrada, JsonArray aplicadas,
       ignoradas.add("ventoinhaBloqueada");
     }
   }
+
+  if (!entrada["ventoinhaAtiva"].isNull()) {
+    long long ts = entrada["ventoinhaAtivaTimestamp"].isNull()
+                       ? nowMs()
+                       : entrada["ventoinhaAtivaTimestamp"].as<long long>();
+    if (ts > ventoinhaAtivaTimestamp) {
+      ventoinhaAtiva = entrada["ventoinhaAtiva"].as<bool>();
+      ventoinhaAtivaTimestamp = ts;
+      configSuja = true;
+      configRevisao++;
+      aplicadas.add("ventoinhaAtiva");
+      registrar(ventoinhaAtiva ? F("Ventoinha habilitada pelo app")
+                               : F("Ventoinha desligada pelo app"));
+      forcarReescritaVisor();
+    } else {
+      ignoradas.add("ventoinhaAtiva");
+    }
+  }
 }
 
 void handleSincronizar() {
@@ -289,6 +311,8 @@ void handleSincronizar() {
   cfg["buzzerTimestamp"] = buzzerTimestamp;
   cfg["ventoinhaBloqueada"] = ventoinhaBloqueada;
   cfg["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
+  cfg["ventoinhaAtiva"] = ventoinhaAtiva;
+  cfg["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
 
   String saida;
   serializeJson(resp, saida);
