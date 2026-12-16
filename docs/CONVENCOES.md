@@ -17,6 +17,30 @@ Regras que valem para qualquer um que mexa neste repositório. Existem porque
 
 ## Build
 
+### Três pastas de distribuição
+
+Desde 16/12/2026, os arquivos entregues ficam em
+`Downloads/Sentinela Smart - versoes`, separados assim:
+
+1. **Estável — até 165 °F:** versão já aprovada para uso. App e firmware padrão
+   são sempre entregues juntos.
+2. **Beta:** recebe primeiro mudanças novas de interface, relatório, controle e
+   firmware. Pode ter defeito e existe para validação antes de promover uma
+   mudança para as outras duas pastas.
+3. **Fogo alto — até 200 °F:** mesma base aprovada da Estável, mas app e
+   firmware são compilados juntos com teto de 200 °F. O app pede confirmação
+   acima de 165 °F.
+
+Uma mudança comum, como o filtro do relatório ou um ícone, entra primeiro na
+Beta. Depois de aprovada, vai para Estável e Fogo alto. Nunca misture o app de
+uma pasta com o firmware da outra: o teto da interface, dos botões e do corte da
+ventoinha precisa concordar.
+
+Antes de qualquer APK, rode `git branch --show-current`. A branch
+`tcc-versao-simplificada` é apenas o registro da banca e não gera mais arquivo
+para instalação. O desenvolvimento e os três builds saem da linha completa
+iniciada em `test/http-local-device`.
+
 **APK** — o `--dart-define` é obrigatório. Sem ele o app sobe com a nuvem
 desconfigurada e **toda estufa aparece OFFLINE**, incluindo o simulador:
 
@@ -42,17 +66,8 @@ Saem três, em `build/app/outputs/flutter-apk/`:
 
 Na dúvida sobre o aparelho: `adb shell getprop ro.product.cpu.abi`.
 
-**APK do escopo do TCC** — esconde compartilhar e tirar acesso, que são os dois
-itens fora dos objetivos declarados e os únicos que contradizem a explicação da
-autenticação ("só comanda quem esteve na frente do aparelho"):
-
-```
-flutter build apk --release --split-per-abi --dart-define=ESCOPO_TCC=true --dart-define=CLOUD_API_URL=https://estufa-server.onrender.com
-```
-
-Sem a marca, o app é o completo. **Um código, um conjunto de testes, um
-firmware** — a escolha é na hora de gerar o APK, e não um repositório à parte.
-O porquê está em `estufa_app/lib/escopo.dart`.
+**Não use mais `ESCOPO_TCC=true`.** O recorte serviu somente para a apresentação
+e foi aposentado. Os APKs atuais usam o aplicativo completo.
 
 O APK único continua servindo para **mandar para alguém sem perguntar o modelo
 do celular** — ele instala em qualquer um, ao custo dos 40 MB que sobram.

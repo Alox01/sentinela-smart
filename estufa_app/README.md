@@ -28,5 +28,6 @@ flutter test
 flutter build apk --release --split-per-abi --dart-define=CLOUD_API_URL=https://estufa-server.onrender.com
 ```
 
-Para a versão de apresentação do TCC, acrescente
-`--dart-define=ESCOPO_TCC=true`.
+Não use `ESCOPO_TCC=true`: a versão da banca foi aposentada. Mudanças novas são
+geradas primeiro para a pasta Beta e, depois da validação, promovidas para a
+Estável e para a Fogo alto. Veja `../docs/CONVENCOES.md`.

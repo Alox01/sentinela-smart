@@ -96,6 +96,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
 
   /// Faixa da rede da casa (ex.: "192.168.0."), aprendida pelo aparelho.
   String? _prefixoDaRede;
+
   /// Gateway da ultima rede em que o aparelho entrou. So vale para ela — ver
   /// `prefixo_da_rede.dart`.
   String? _gatewayAprendido;
@@ -686,7 +687,8 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           // O aparelho nao devolveu a chave: e firmware anterior a esta rota.
           // Rotacionou de verdade — a chave velha ja nao vale —, mas o app ficou
           // sem a nova, e dizer "pronto" seria mentira.
-          _revogouSemChave = _revogando && (chaveNova == null || chaveNova.isEmpty);
+          _revogouSemChave =
+              _revogando && (chaveNova == null || chaveNova.isEmpty);
         });
       } else {
         setState(
@@ -1017,8 +1019,11 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.lock_clock_outlined,
-                  color: Colors.orangeAccent, size: 20),
+              Icon(
+                Icons.lock_clock_outlined,
+                color: Colors.orangeAccent,
+                size: 20,
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1265,7 +1270,6 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
               ),
             ),
           ),
-        ),
         const SizedBox(height: 12),
         // O aviso vem DEPOIS das instrucoes, e nao antes: no topo ele era a
         // primeira coisa lida e anunciava falha antes de o produtor ter feito
@@ -1347,7 +1351,8 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           _campo(
             controlador: _senha,
             rotulo: 'Senha do Wi-Fi',
-            dica: 'Informe a senha do Wi-Fi. Se a rede não tiver senha, não '
+            dica:
+                'Informe a senha do Wi-Fi. Se a rede não tiver senha, não '
                 'preencha nada.',
             senha: !_senhaVisivel,
             // Senha de Wi-Fi rural costuma ser longa e cheia de numero: digitar as

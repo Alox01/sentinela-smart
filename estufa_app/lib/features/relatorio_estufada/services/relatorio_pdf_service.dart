@@ -15,10 +15,7 @@ import '../leituras_por_hora.dart';
 class RelatorioPdfService {
   const RelatorioPdfService();
 
-  String nomeArquivo(
-    String nomeEstufa,
-    List<HistoricoLeituraEntity> leituras,
-  ) {
+  String nomeArquivo(String nomeEstufa, List<HistoricoLeituraEntity> leituras) {
     final limpo = nomeEstufa
         .trim()
         .toLowerCase()

@@ -31,7 +31,7 @@ com o que falhou e o que foi corrigido.
 - **Alarma** por sirene: contínua para fogo, intermitente para temperatura fora
   da faixa. Quem está na estufa distingue os dois pelo som.
 - **Sincroniza** aparelho, celular e nuvem, resolvendo divergência campo a campo.
-- **Registra** a estufada — a curva completa da secagem, exportável em PDF e CSV.
+- **Registra** a estufada — a curva completa da secagem, exportável em PDF.
 - **Avisa** no celular por notificação push, mesmo com o aplicativo fechado.
 
 A umidade é medida e registrada, mas **não dispara alarme**: a estufa não tem
@@ -219,13 +219,14 @@ Estudado e não construído: rádio LoRa para alcançar estufas sem Wi-Fi
 
 ---
 
-## Marca de build
+## Distribuição do aplicativo
 
-O aplicativo tem um interruptor de compilação, `ESCOPO_TCC`, que reduz a
-interface ao escopo declarado na proposta do trabalho — sai o compartilhamento de
-acesso por QR Code, sai o agendamento de ajuste. O motivo de cada exclusão está
-comentado em [`estufa_app/lib/escopo.dart`](estufa_app/lib/escopo.dart).
+O recorte `ESCOPO_TCC` foi aposentado depois da banca. A versão instalada é a
+completa e os arquivos são separados em três pastas: Estável até 165 °F, Beta
+para validação e Fogo alto até 200 °F. App e firmware de cada variante devem
+permanecer juntos. As regras e os comandos estão em
+[`docs/CONVENCOES.md`](docs/CONVENCOES.md).
 
-```bash
-flutter build apk --release --split-per-abi --dart-define=ESCOPO_TCC=true --dart-define=CLOUD_API_URL=https://SEU-SERVIDOR
-```
+O relatório permite ver o ciclo inteiro ou escolher um dia. O PDF sempre leva o
+ciclo completo; a exportação CSV foi retirada em 16/12/2026 por não ser mais
+necessária.
