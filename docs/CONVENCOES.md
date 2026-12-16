@@ -36,6 +36,12 @@ Beta. Depois de aprovada, vai para Estável e Fogo alto. Nunca misture o app de
 uma pasta com o firmware da outra: o teto da interface, dos botões e do corte da
 ventoinha precisa concordar.
 
+**Todo APK novo feito para teste deve ser copiado, na mesma execução do build,
+para a pasta `2 - Beta - para ir testando (pode ter defeito)`.** Não deixe a
+versão nova apenas em `build/app/outputs`: é a pasta Beta de Downloads que o
+produtor usa para encontrar e instalar o que está em validação. Copie ARM64 e
+32 bits com a data no nome; não leve o x86_64, que serve somente ao emulador.
+
 Antes de qualquer APK, rode `git branch --show-current`. A branch
 `tcc-versao-simplificada` é apenas o registro da banca e não gera mais arquivo
 para instalação. O desenvolvimento e os três builds saem da linha completa
