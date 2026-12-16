@@ -12,7 +12,7 @@ import '../../models/historico_leitura_entity.dart';
 /// fora da virada da hora. A coluna "Alarme" da tabela nao pode perder o
 /// momento em que ele mudou.
 ///
-/// So a TABELA e afinada. O resumo do PDF e o CSV continuam com todas as
+/// So a TABELA e afinada. O resumo do PDF continua com todas as
 /// leituras.
 List<HistoricoLeituraEntity> leiturasPorHora(
   List<HistoricoLeituraEntity> leituras,

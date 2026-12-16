@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Ventoinha desenhada: tres pas e o miolo, com um risco por cima quando ela
-/// esta segurada (travada no botao ou pelo app, ou na espera depois da chama).
+/// Soprador centrifugo desenhado como o simbolo do painel fisico: carcaca
+/// redonda, rotor interno e saida lateral. Recebe um risco quando esta segurado.
 ///
 /// Desenhada, e nao tirada do Material, porque o Material so tem a ventoinha
 /// JA riscada (`mode_fan_off`). Misturar aquela com outro icone para "ligada"
@@ -56,36 +56,56 @@ class _PintorVentoinha extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centro = size.center(Offset.zero);
     final raio = size.shortestSide / 2;
+    final escala = size.shortestSide;
     final tinta = Paint()
       ..color = cor
-      ..style = PaintingStyle.fill
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.15, escala * 0.075)
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
       ..isAntiAlias = true;
 
-    // Cada pa e uma gota: estreita no miolo, larga na ponta, um pouco torta
-    // para o lado do giro - e o que faz ler "ventoinha" e nao "flor".
-    for (var i = 0; i < 3; i++) {
-      canvas.save();
-      canvas.translate(centro.dx, centro.dy);
-      canvas.rotate(i * 2 * math.pi / 3);
-      final pa = Path()
-        ..moveTo(0, 0)
-        ..cubicTo(
-          raio * 0.55,
-          -raio * 0.10,
-          raio * 0.95,
-          -raio * 0.45,
-          raio * 0.62,
-          -raio * 0.86,
-        )
-        ..cubicTo(raio * 0.30, -raio * 0.70, raio * 0.05, -raio * 0.40, 0, 0)
-        ..close();
-      canvas.drawPath(pa, tinta);
-      canvas.restore();
-    }
+    // A foto do painel usa o simbolo de um soprador centrifugo: uma voluta
+    // redonda a esquerda e uma boca retangular curta a direita. O rotor fica
+    // inteiro dentro da parte redonda, sem parecer uma flor solta.
+    final centroRotor = Offset(centro.dx - raio * 0.20, centro.dy);
+    final raioCarcaca = raio * 0.64;
+    final corpo = Rect.fromCircle(center: centroRotor, radius: raioCarcaca);
+    canvas.drawArc(corpo, math.pi * 0.16, math.pi * 1.68, false, tinta);
+    final duto = Path()
+      ..moveTo(centroRotor.dx + raioCarcaca * 0.74, centro.dy - raio * 0.43)
+      ..lineTo(centro.dx + raio * 0.88, centro.dy - raio * 0.43)
+      ..lineTo(centro.dx + raio * 0.88, centro.dy + raio * 0.13)
+      ..lineTo(centroRotor.dx + raioCarcaca * 0.94, centro.dy + raio * 0.13);
+    canvas.drawPath(duto, tinta);
 
-    // Miolo vazado, como um eixo: um disco cheio com um furo da cor do fundo.
-    canvas.drawCircle(centro, raio * 0.22, tinta);
-    canvas.drawCircle(centro, raio * 0.09, Paint()..color = corFundo);
+    final tintaRotor = Paint()
+      ..color = cor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.05, escala * 0.085)
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+    final raioRotor = raio * 0.43;
+    for (var i = 0; i < 6; i++) {
+      final angulo = i * math.pi / 3;
+      final inicio = Offset(
+        centroRotor.dx + math.cos(angulo) * raioRotor * 0.22,
+        centroRotor.dy + math.sin(angulo) * raioRotor * 0.22,
+      );
+      final fim = Offset(
+        centroRotor.dx + math.cos(angulo - 0.18) * raioRotor,
+        centroRotor.dy + math.sin(angulo - 0.18) * raioRotor,
+      );
+      canvas.drawLine(inicio, fim, tintaRotor);
+    }
+    canvas.drawCircle(
+      centroRotor,
+      math.max(1.0, raio * 0.10),
+      Paint()
+        ..color = cor
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
 
     if (riscada) {
       final inicio = Offset(centro.dx - raio * 0.85, centro.dy - raio * 0.85);

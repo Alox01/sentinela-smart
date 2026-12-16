@@ -10,6 +10,7 @@ class SeletorEstufadaPeriodoCard extends StatelessWidget {
   final TextStyle tituloSecaoStyle;
   final ValueChanged<int> onCicloChanged;
   final VoidCallback? onSelecionarDia;
+  final VoidCallback? onLimparDia;
   final VoidCallback? onDiaAnterior;
   final VoidCallback? onProximoDia;
   final String Function(CicloSecagemEntity ciclo) rotuloCiclo;
@@ -22,6 +23,7 @@ class SeletorEstufadaPeriodoCard extends StatelessWidget {
     required this.tituloSecaoStyle,
     required this.onCicloChanged,
     required this.onSelecionarDia,
+    required this.onLimparDia,
     required this.onDiaAnterior,
     required this.onProximoDia,
     required this.rotuloCiclo,
@@ -92,6 +94,7 @@ class SeletorEstufadaPeriodoCard extends StatelessWidget {
             telaEstreita: telaEstreita,
             tituloSecaoStyle: tituloSecaoStyle,
             onSelecionarDia: onSelecionarDia,
+            onLimparDia: onLimparDia,
             onDiaAnterior: onDiaAnterior,
             onProximoDia: onProximoDia,
           ),
@@ -325,6 +328,7 @@ class _FiltroPeriodo extends StatelessWidget {
   final bool telaEstreita;
   final TextStyle tituloSecaoStyle;
   final VoidCallback? onSelecionarDia;
+  final VoidCallback? onLimparDia;
   final VoidCallback? onDiaAnterior;
   final VoidCallback? onProximoDia;
 
@@ -333,6 +337,7 @@ class _FiltroPeriodo extends StatelessWidget {
     required this.telaEstreita,
     required this.tituloSecaoStyle,
     required this.onSelecionarDia,
+    required this.onLimparDia,
     required this.onDiaAnterior,
     required this.onProximoDia,
   });
@@ -340,7 +345,7 @@ class _FiltroPeriodo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final diaTexto = diaSelecionado == null
-        ? 'Selecione um dia'
+        ? 'Escolher dia'
         : DateFormat('dd/MM/yyyy').format(diaSelecionado!);
 
     return Container(
@@ -356,17 +361,19 @@ class _FiltroPeriodo extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: Text(
-              'DIA EXIBIDO',
+              'PERÍODO EXIBIDO',
               style: tituloSecaoStyle,
               textAlign: TextAlign.center,
             ),
           ),
           const SizedBox(height: 4),
-          const SizedBox(
+          SizedBox(
             width: double.infinity,
             child: Text(
-              'O PDF e o CSV sempre incluem a estufada completa.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              diaSelecionado == null
+                  ? 'Mostrando o ciclo inteiro.'
+                  : 'Mostrando somente o dia escolhido.',
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
               textAlign: TextAlign.center,
             ),
           ),
@@ -374,7 +381,7 @@ class _FiltroPeriodo extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                onPressed: onDiaAnterior,
+                onPressed: diaSelecionado == null ? null : onDiaAnterior,
                 icon: const Icon(Icons.chevron_left),
                 color: Colors.white70,
                 tooltip: 'Dia anterior',
@@ -390,12 +397,32 @@ class _FiltroPeriodo extends StatelessWidget {
               ),
               SizedBox(width: telaEstreita ? 6 : 10),
               IconButton(
-                onPressed: onProximoDia,
+                onPressed: diaSelecionado == null ? null : onProximoDia,
                 icon: const Icon(Icons.chevron_right),
                 color: Colors.white70,
                 tooltip: 'Próximo dia',
               ),
             ],
+          ),
+          if (diaSelecionado != null) ...[
+            const SizedBox(height: 2),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: onLimparDia,
+                icon: const Icon(Icons.all_inclusive, size: 17),
+                label: const Text('Mostrar ciclo inteiro'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+          const SizedBox(
+            width: double.infinity,
+            child: Text(
+              'O PDF sempre inclui a estufada completa.',
+              style: TextStyle(color: Colors.white38, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ),

@@ -99,53 +99,75 @@ class LeituraAparelhoCard extends StatelessWidget {
           const SizedBox(height: 20),
           const Divider(color: Colors.white10, thickness: 1),
           const SizedBox(height: 20),
-          IntrinsicHeight(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // A ventoinha fica embaixo do alarme, na mesma coluna e no
-                  // mesmo estilo (pedido do produtor, 07/12/2026).
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _AlarmeStatus(
+          Padding(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Column(
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _AlarmeStatus(
                           sireneLigada: sireneLigada,
                           onSilenciar: onSilenciarAlarme,
                         ),
-                        if (ventoinha != null) ...[
-                          const SizedBox(height: 16),
-                          _VentoinhaStatus(
-                            estado: ventoinha!,
-                            onTocar: onTocarVentoinha,
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                      const VerticalDivider(
+                        color: Colors.white10,
+                        thickness: 1,
+                      ),
+                      Expanded(
+                        child: _IndicadoresGrandeza(
+                          titulo: 'TEMPERATURA',
+                          icone: Icons.thermostat,
+                          corIcone: Colors.orangeAccent,
+                          alta: estadoTemperaturaAparelho == 'alta',
+                          baixa: estadoTemperaturaAparelho == 'baixa',
+                        ),
+                      ),
+                      const VerticalDivider(
+                        color: Colors.white10,
+                        thickness: 1,
+                      ),
+                      Expanded(
+                        child: _IndicadoresGrandeza(
+                          titulo: 'UMIDADE',
+                          icone: Icons.water_drop,
+                          corIcone: Colors.lightBlueAccent,
+                          alta:
+                              umidade >
+                              umidadeAjuste + _limiarLed(folgaUmidade),
+                          baixa:
+                              umidade <
+                              umidadeAjuste - _limiarLed(folgaUmidade),
+                        ),
+                      ),
+                    ],
                   ),
-                  const VerticalDivider(color: Colors.white10, thickness: 1),
-                  Expanded(
-                    child: _IndicadoresGrandeza(
-                      titulo: 'TEMPERATURA',
-                      icone: Icons.thermostat,
-                      corIcone: Colors.orangeAccent,
-                      alta: estadoTemperaturaAparelho == 'alta',
-                      baixa: estadoTemperaturaAparelho == 'baixa',
-                    ),
-                  ),
-                  const VerticalDivider(color: Colors.white10, thickness: 1),
-                  Expanded(
-                    child: _IndicadoresGrandeza(
-                      titulo: 'UMIDADE',
-                      icone: Icons.water_drop,
-                      corIcone: Colors.lightBlueAccent,
-                      alta: umidade > umidadeAjuste + _limiarLed(folgaUmidade),
-                      baixa: umidade < umidadeAjuste - _limiarLed(folgaUmidade),
-                    ),
+                ),
+                if (ventoinha != null) ...[
+                  const SizedBox(height: 16),
+                  const Divider(color: Colors.white10, thickness: 1),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _VentoinhaStatus(
+                          estado: ventoinha!,
+                          onTocar: onTocarVentoinha,
+                        ),
+                      ),
+                      // Reserva o mesmo espaço das divisórias da faixa acima,
+                      // sem fazê-las descer ao lado da ventoinha.
+                      const SizedBox(width: 16),
+                      const Expanded(child: SizedBox.shrink()),
+                      const SizedBox(width: 16),
+                      const Expanded(child: SizedBox.shrink()),
+                    ],
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
@@ -346,7 +368,7 @@ class _VentoinhaStatus extends StatelessWidget {
             tooltip: estado.travada
                 ? 'Destravar ventoinha'
                 : 'Travar ventoinha',
-            icon: IconeVentoinha(cor: cor, riscada: segurada),
+            icon: IconeVentoinha(cor: cor, riscada: segurada, tamanho: 36),
             onPressed: onTocar,
           ),
         ),

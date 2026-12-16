@@ -15,6 +15,21 @@ import '../leituras_por_hora.dart';
 class RelatorioPdfService {
   const RelatorioPdfService();
 
+  String nomeArquivo(
+    String nomeEstufa,
+    List<HistoricoLeituraEntity> leituras,
+  ) {
+    final limpo = nomeEstufa
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final base = limpo.isEmpty ? 'relatorio_estufa' : limpo;
+    final inicio = DateFormat('yyyyMMdd').format(leituras.first.timestamp);
+    final fim = DateFormat('yyyyMMdd').format(leituras.last.timestamp);
+    return '${base}_${inicio}_$fim';
+  }
+
   Future<Uint8List> gerarPdf({
     required String nomeEstufa,
     required CicloSecagemEntity? ciclo,

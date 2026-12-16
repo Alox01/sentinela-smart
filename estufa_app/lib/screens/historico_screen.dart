@@ -13,12 +13,9 @@ import '../features/relatorio_estufada/leitura_valida.dart';
 import '../features/relatorio_estufada/services/relatorio_estufada_repository.dart';
 import '../features/relatorio_estufada/widgets/grafico_estufada_card.dart';
 import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../features/relatorio_estufada/services/relatorio_csv_service.dart';
 import '../features/relatorio_estufada/services/relatorio_pdf_service.dart';
 import '../services/api_service.dart';
-import '../services/csv_exporter.dart';
 import '../services/isar_service.dart';
 import '../features/relatorio_estufada/widgets/eventos_estufada_card.dart';
 import '../features/relatorio_estufada/widgets/resumo_estufada_card.dart';
@@ -55,7 +52,6 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
     fontSize: 12,
     letterSpacing: 1,
   );
-  static const _csvService = RelatorioCsvService();
   static const _pdfService = RelatorioPdfService();
   final RelatorioEstufadaRepository _relatorioRepository =
       RelatorioEstufadaRepository(IsarService.instance);
@@ -342,41 +338,11 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
         backgroundColor: const Color(0xFF1C1C1E),
         foregroundColor: Colors.white,
         actions: [
-          PopupMenuButton<String>(
+          IconButton(
             iconSize: 22,
-            padding: EdgeInsets.zero,
             icon: const Icon(Icons.download, color: Colors.white70),
-            tooltip: 'Baixar relatório',
-            color: const Color(0xFF252830),
-            onSelected: (valor) {
-              if (valor == 'pdf') {
-                _exportarPdf();
-              } else if (valor == 'csv') {
-                _exportarCsv();
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem<String>(
-                value: 'pdf',
-                child: Row(
-                  children: [
-                    Icon(Icons.picture_as_pdf, size: 18, color: Colors.white70),
-                    SizedBox(width: 8),
-                    Text('Baixar PDF'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'csv',
-                child: Row(
-                  children: [
-                    Icon(Icons.table_chart, size: 18, color: Colors.white70),
-                    SizedBox(width: 8),
-                    Text('Baixar CSV (dados)'),
-                  ],
-                ),
-              ),
-            ],
+            tooltip: 'Baixar PDF',
+            onPressed: _exportarPdf,
           ),
           IconButton(
             iconSize: 22,
@@ -562,10 +528,13 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
     return SeletorEstufadaPeriodoCard(
       ciclos: _ciclos,
       cicloSelecionadoId: _cicloSelecionadoId,
-      diaSelecionado: _diaExibido,
+      diaSelecionado: _diaSelecionado,
       tituloSecaoStyle: _tituloSecaoStyle,
       onCicloChanged: _selecionarCiclo,
-      onSelecionarDia: _diaExibido == null ? null : _selecionarDia,
+      onSelecionarDia: _leiturasBrutas.isEmpty ? null : _selecionarDia,
+      onLimparDia: _diaSelecionado == null
+          ? null
+          : () => setState(() => _diaSelecionado = null),
       onDiaAnterior: _podeIrAoDiaAnterior ? () => _mudarDia(-1) : null,
       onProximoDia: _podeIrAoProximoDia ? () => _mudarDia(1) : null,
       rotuloCiclo: _rotuloCiclo,
@@ -638,9 +607,8 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
   }
 
   DateTime? get _diaExibido {
-    if (_diaSelecionado != null) return DateUtils.dateOnly(_diaSelecionado!);
-    if (_leiturasBrutas.isEmpty) return null;
-    return DateUtils.dateOnly(_leiturasBrutas.last.timestamp);
+    if (_diaSelecionado == null) return null;
+    return DateUtils.dateOnly(_diaSelecionado!);
   }
 
   DateTime? get _primeiroDiaDisponivel => _leiturasBrutas.isEmpty
@@ -670,7 +638,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
 
     final selecionado = await showDatePicker(
       context: context,
-      initialDate: _diaExibido ?? ultimo,
+      initialDate: _diaSelecionado ?? ultimo,
       firstDate: primeiro,
       lastDate: ultimo,
     );
@@ -793,7 +761,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
       }
     }
     final eventosFiltrados = _aplicarFiltroEventos(_eventos, filtrarDia: false);
-    final nomeArquivo = _csvService.nomeArquivo(
+    final nomeArquivo = _pdfService.nomeArquivo(
       widget.nomeEstufa,
       leiturasFiltradas,
     );
@@ -810,43 +778,6 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text('Falha ao gerar o PDF: $e')),
-      );
-    }
-  }
-
-  Future<void> _exportarCsv() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final leiturasFiltradas = await _leiturasParaExportar(messenger);
-    if (!mounted) return;
-
-    if (leiturasFiltradas.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Sem dados para exportar.')),
-      );
-      return;
-    }
-
-    final csv = _csvService.montarCsv(leiturasFiltradas);
-    final fileName = _csvService.nomeArquivo(
-      widget.nomeEstufa,
-      leiturasFiltradas,
-    );
-
-    try {
-      // Compartilha, como o PDF: o arquivo sai do celular pelo que o produtor
-      // escolher (WhatsApp, e-mail, Drive, "Salvar em"). So gravar deixava o
-      // CSV numa pasta que ele nao consegue abrir.
-      final destino = await exportCsvFile(fileName: fileName, csvContent: csv);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(destino, mimeType: 'text/csv')],
-          title: '$fileName.csv',
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Falha ao exportar CSV: $e')),
       );
     }
   }

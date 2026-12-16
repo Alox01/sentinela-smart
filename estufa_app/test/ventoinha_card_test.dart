@@ -89,6 +89,22 @@ void main() {
     expect(ventoinha.dx, moreOrLessEquals(alarme.dx, epsilon: 1));
   });
 
+  testWidgets('divisorias verticais terminam antes da ventoinha', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(
+      _card(ventoinha: const EstadoVentoinha(ligada: true, travada: false)),
+    );
+
+    final topoVentoinha = tester.getTopLeft(find.text('VENTOINHA')).dy;
+    expect(find.byType(VerticalDivider), findsNWidgets(2));
+    for (final divisor in find.byType(VerticalDivider).evaluate()) {
+      final parteBaixa = tester.getBottomLeft(find.byWidget(divisor.widget)).dy;
+      expect(parteBaixa, lessThan(topoVentoinha));
+    }
+  });
+
   testWidgets('cabe numa tela estreita sem estourar', (tester) async {
     tester.view.physicalSize = const Size(340, 900);
     tester.view.devicePixelRatio = 1;

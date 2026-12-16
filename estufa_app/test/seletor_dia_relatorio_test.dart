@@ -28,6 +28,7 @@ void main() {
     WidgetTester tester, {
     DateTime? dia,
     VoidCallback? aoSelecionar,
+    VoidCallback? aoLimpar,
     VoidCallback? aoAnterior,
     VoidCallback? aoProximo,
   }) async {
@@ -45,6 +46,7 @@ void main() {
             tituloSecaoStyle: const TextStyle(),
             onCicloChanged: (_) {},
             onSelecionarDia: aoSelecionar,
+            onLimparDia: aoLimpar,
             onDiaAnterior: aoAnterior,
             onProximoDia: aoProximo,
             rotuloCiclo: (_) => '1',
@@ -74,11 +76,28 @@ void main() {
     expect(find.text('15/09/2026'), findsOneWidget);
   });
 
-  testWidgets('sem dia escolhido, convida a escolher', (tester) async {
-    // É o estado da estufada sem leitura nenhuma: não há dia para abrir.
-    await montar(tester);
+  testWidgets('sem dia escolhido, mostra que o ciclo inteiro esta aberto', (
+    tester,
+  ) async {
+    await montar(tester, aoSelecionar: () {});
 
-    expect(find.text('Selecione um dia'), findsOneWidget);
+    expect(find.text('Escolher dia'), findsOneWidget);
+    expect(find.text('Mostrando o ciclo inteiro.'), findsOneWidget);
+  });
+
+  testWidgets('permite voltar do dia escolhido para o ciclo inteiro', (
+    tester,
+  ) async {
+    var limpou = 0;
+    await montar(
+      tester,
+      dia: DateTime(2026, 9, 15),
+      aoSelecionar: () {},
+      aoLimpar: () => limpou++,
+    );
+
+    await tester.tap(find.text('Mostrar ciclo inteiro'));
+    expect(limpou, 1);
   });
 
   testWidgets('as setas chamam quem troca o dia', (tester) async {
@@ -111,11 +130,11 @@ void main() {
 
   testWidgets('diz que o arquivo não acompanha o dia', (tester) async {
     // A pergunta que isto responde antes de ser feita: "baixei no dia 15, veio
-    // só o dia 15?". O PDF e o CSV são sempre da estufada inteira.
+    // só o dia 15?". O PDF é sempre da estufada inteira.
     await montar(tester, dia: DateTime(2026, 9, 15), aoSelecionar: () {});
 
     expect(
-      find.text('O PDF e o CSV sempre incluem a estufada completa.'),
+      find.text('O PDF sempre inclui a estufada completa.'),
       findsOneWidget,
     );
   });
