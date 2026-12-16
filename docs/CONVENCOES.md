@@ -88,6 +88,12 @@ IDE do Arduino:
 Saudável: ~86% do flash, ~15% da memória. Salto grande = alguma biblioteca
 entrou sem querer.
 
+Para atualizar pela página `192.168.4.1/atualizar`, entregue somente
+`sentinela_esp32.ino.bin` (binário da aplicação, cerca de 1,2 MB). O arquivo
+`sentinela_esp32.ino.merged.bin` de 4 MB é uma imagem completa para gravação
+por cabo e a biblioteca OTA do aparelho o recusa. O arquivo principal colocado
+em Downloads deve ser sempre o `.ino.bin`, nunca o `.merged.bin`.
+
 **Duas versões: padrão (ajuste até 165 °F) e fogo alto (até 200 °F)**
 (07/12/2026). Há produtor que sobe o ajuste até 200 e, se um dia ele comprar,
 leva esta versão. É **o mesmo código**, com uma chave de build no firmware e
