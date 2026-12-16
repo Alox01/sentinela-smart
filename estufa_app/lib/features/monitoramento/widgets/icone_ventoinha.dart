@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-/// Soprador centrifugo desenhado como o simbolo do painel fisico: carcaca
-/// redonda, rotor interno e saida lateral. Recebe um risco quando esta segurado.
+/// Soprador centrifugo desenhado pelo produtor a partir do simbolo do painel
+/// fisico. O PNG preto e branco vira uma mascara, por isso o mesmo desenho pode
+/// assumir a cor de ligada, desligada ou travada sem carregar tres arquivos.
 ///
 /// Desenhada, e nao tirada do Material, porque o Material so tem a ventoinha
 /// JA riscada (`mode_fan_off`). Misturar aquela com outro icone para "ligada"
@@ -31,109 +30,84 @@ class IconeVentoinha extends StatelessWidget {
     return SizedBox.square(
       dimension: tamanho,
       child: CustomPaint(
-        painter: _PintorVentoinha(
-          cor: cor,
-          riscada: riscada,
-          corFundo: corFundo,
+        foregroundPainter: riscada
+            ? _PintorRiscoVentoinha(cor: cor, corFundo: corFundo)
+            : null,
+        child: ClipRect(
+          child: Transform.scale(
+            scale: 1.18,
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(cor, BlendMode.srcIn),
+              child: ColorFiltered(
+                // Branco vira transparente; preto vira opaco. Os cinzas da
+                // suavizacao das bordas viram transparencia proporcional.
+                colorFilter: const ColorFilter.matrix(<double>[
+                  0,
+                  0,
+                  0,
+                  0,
+                  255,
+                  0,
+                  0,
+                  0,
+                  0,
+                  255,
+                  0,
+                  0,
+                  0,
+                  0,
+                  255,
+                  -1,
+                  0,
+                  0,
+                  0,
+                  255,
+                ]),
+                child: Image.asset(
+                  'assets/icons/icone_ventoinha.png',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _PintorVentoinha extends CustomPainter {
+class _PintorRiscoVentoinha extends CustomPainter {
   final Color cor;
-  final bool riscada;
   final Color corFundo;
 
-  _PintorVentoinha({
-    required this.cor,
-    required this.riscada,
-    required this.corFundo,
-  });
+  _PintorRiscoVentoinha({required this.cor, required this.corFundo});
 
   @override
   void paint(Canvas canvas, Size size) {
     final centro = size.center(Offset.zero);
     final raio = size.shortestSide / 2;
-    final escala = size.shortestSide;
-    final tinta = Paint()
-      ..color = cor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.15, escala * 0.075)
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true;
-
-    // A foto do painel usa o simbolo de um soprador centrifugo: uma voluta
-    // redonda a esquerda e uma boca retangular curta a direita. O rotor fica
-    // inteiro dentro da parte redonda, sem parecer uma flor solta.
-    final centroRotor = Offset(centro.dx - raio * 0.20, centro.dy);
-    final raioCarcaca = raio * 0.64;
-    final corpo = Rect.fromCircle(center: centroRotor, radius: raioCarcaca);
-    canvas.drawArc(corpo, math.pi * 0.16, math.pi * 1.68, false, tinta);
-    final duto = Path()
-      ..moveTo(centroRotor.dx + raioCarcaca * 0.74, centro.dy - raio * 0.43)
-      ..lineTo(centro.dx + raio * 0.88, centro.dy - raio * 0.43)
-      ..lineTo(centro.dx + raio * 0.88, centro.dy + raio * 0.13)
-      ..lineTo(centroRotor.dx + raioCarcaca * 0.94, centro.dy + raio * 0.13);
-    canvas.drawPath(duto, tinta);
-
-    final tintaRotor = Paint()
-      ..color = cor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.05, escala * 0.085)
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true;
-    final raioRotor = raio * 0.43;
-    for (var i = 0; i < 6; i++) {
-      final angulo = i * math.pi / 3;
-      final inicio = Offset(
-        centroRotor.dx + math.cos(angulo) * raioRotor * 0.22,
-        centroRotor.dy + math.sin(angulo) * raioRotor * 0.22,
-      );
-      final fim = Offset(
-        centroRotor.dx + math.cos(angulo - 0.18) * raioRotor,
-        centroRotor.dy + math.sin(angulo - 0.18) * raioRotor,
-      );
-      canvas.drawLine(inicio, fim, tintaRotor);
-    }
-    canvas.drawCircle(
-      centroRotor,
-      math.max(1.0, raio * 0.10),
+    final inicio = Offset(centro.dx - raio * 0.85, centro.dy - raio * 0.85);
+    final fim = Offset(centro.dx + raio * 0.85, centro.dy + raio * 0.85);
+    canvas.drawLine(
+      inicio,
+      fim,
+      Paint()
+        ..color = corFundo
+        ..strokeWidth = raio * 0.30
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      inicio,
+      fim,
       Paint()
         ..color = cor
-        ..style = PaintingStyle.fill
-        ..isAntiAlias = true,
+        ..strokeWidth = raio * 0.13
+        ..strokeCap = StrokeCap.round,
     );
-
-    if (riscada) {
-      final inicio = Offset(centro.dx - raio * 0.85, centro.dy - raio * 0.85);
-      final fim = Offset(centro.dx + raio * 0.85, centro.dy + raio * 0.85);
-      // Borda da cor do fundo por baixo, depois o risco: ele corta as pas em
-      // vez de se fundir com elas.
-      canvas.drawLine(
-        inicio,
-        fim,
-        Paint()
-          ..color = corFundo
-          ..strokeWidth = raio * 0.30
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawLine(
-        inicio,
-        fim,
-        Paint()
-          ..color = cor
-          ..strokeWidth = raio * 0.13
-          ..strokeCap = StrokeCap.round,
-      );
-    }
   }
 
   @override
-  bool shouldRepaint(_PintorVentoinha antigo) =>
-      antigo.cor != cor ||
-      antigo.riscada != riscada ||
-      antigo.corFundo != corFundo;
+  bool shouldRepaint(_PintorRiscoVentoinha antigo) =>
+      antigo.cor != cor || antigo.corFundo != corFundo;
 }
