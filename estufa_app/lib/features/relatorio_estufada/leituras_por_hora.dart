@@ -1,4 +1,5 @@
 import '../../models/historico_leitura_entity.dart';
+import '../monitoramento/margem_ajuste.dart';
 
 /// As leituras que entram na tabela do PDF: a primeira de cada hora do relogio,
 /// mais a ultima da estufada.
@@ -39,6 +40,45 @@ List<HistoricoLeituraEntity> leiturasPorHora(
 
   if (!identical(resultado.last, ordenadas.last)) {
     resultado.add(ordenadas.last);
+  }
+  return resultado;
+}
+
+/// Amostras reais do grafico: a primeira leitura de cada hora, mais o instante
+/// em que a grandeza entra em desvio alto/baixo ou um alarme começa. Uma hora
+/// sem dado fica sem bolinha. Desvio persistente nao cria uma bolinha a cada
+/// 10 minutos; so a entrada no novo estado vira excecao. Linha, tooltip e
+/// bolinha usam exatamente esta mesma lista.
+List<HistoricoLeituraEntity> leiturasDoGraficoPorHora(
+  List<HistoricoLeituraEntity> leituras, {
+  required bool temperatura,
+}) {
+  if (leituras.isEmpty) return const [];
+
+  final ordenadas = [...leituras]
+    ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  final resultado = <HistoricoLeituraEntity>[];
+  DateTime? ultimaHora;
+  var estadoAnterior = 0;
+  var fogoAnterior = false;
+  for (final leitura in ordenadas) {
+    final t = leitura.timestamp;
+    final hora = DateTime(t.year, t.month, t.day, t.hour);
+    final diferenca = temperatura
+        ? leitura.temperatura - leitura.temperaturaMeta
+        : leitura.umidade - leitura.umidadeMeta;
+    final fora = temperatura
+        ? temperaturaForaDaFaixa(diferenca)
+        : umidadeForaDaFaixa(diferenca);
+    final estado = fora ? (diferenca > 0 ? 1 : -1) : 0;
+    final iniciouDesvio = estado != 0 && estado != estadoAnterior;
+    final iniciouFogo = leitura.alertaIncendio && !fogoAnterior;
+    if (hora != ultimaHora || iniciouDesvio || iniciouFogo) {
+      resultado.add(leitura);
+      ultimaHora = hora;
+    }
+    estadoAnterior = estado;
+    fogoAnterior = leitura.alertaIncendio;
   }
   return resultado;
 }

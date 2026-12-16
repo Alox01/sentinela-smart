@@ -145,6 +145,13 @@ Regra nova que é só conta vai para `logica_controle.h`, com teste.
 
 ## Domínio (erros que parecem bug e não são)
 
+### Pontos dos gráficos do relatório
+
+O gráfico mostra a primeira leitura real de cada hora. Leituras intermediárias
+só entram quando temperatura/umidade passa para alta ou baixa, ou quando começa
+um alarme. Todo ponto desenhado tem bolinha e tooltip; hora sem leitura não cria
+ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
+
 ### Controles de alarme e ventoinha
 
 - Toque curto mantém a ação temporária: alarme pausado por 10 minutos e

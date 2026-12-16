@@ -4,13 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// A tabela de leituras do PDF: uma por hora, sem perder a mudanca do alarme.
 void main() {
-  HistoricoLeituraEntity leitura(DateTime quando, {bool alarme = false}) {
+  HistoricoLeituraEntity leitura(
+    DateTime quando, {
+    bool alarme = false,
+    double temperatura = 120,
+    double umidade = 40,
+  }) {
     return HistoricoLeituraEntity()
       ..ipEstufa = '192.168.0.50'
       ..nomeEstufa = 'Estufa 1'
       ..timestamp = quando
-      ..temperatura = 120
-      ..umidade = 40
+      ..temperatura = temperatura
+      ..umidade = umidade
       ..temperaturaMeta = 120
       ..umidadeMeta = 40
       ..aviso = ''
@@ -46,8 +51,10 @@ void main() {
   });
 
   test('fora de ordem sai em ordem', () {
-    final leituras = aCada10Min(DateTime(2026, 9, 13, 8, 5), 13).reversed
-        .toList();
+    final leituras = aCada10Min(
+      DateTime(2026, 9, 13, 8, 5),
+      13,
+    ).reversed.toList();
     final resultado = leiturasPorHora(leituras);
 
     expect(resultado.first.timestamp, DateTime(2026, 9, 13, 8, 5));
@@ -57,5 +64,36 @@ void main() {
   test('duas leituras ou menos passam como estao', () {
     final leituras = aCada10Min(DateTime(2026, 9, 13, 8, 0), 2);
     expect(leiturasPorHora(leituras), leituras);
+  });
+
+  test(
+    'grafico guarda uma leitura por hora e o inicio de temperatura alta',
+    () {
+      final inicio = DateTime(2026, 9, 13, 8);
+      final leituras = [
+        leitura(inicio),
+        leitura(inicio.add(const Duration(minutes: 10))),
+        leitura(inicio.add(const Duration(minutes: 20)), temperatura: 140),
+        leitura(inicio.add(const Duration(minutes: 30)), temperatura: 141),
+        leitura(inicio.add(const Duration(hours: 1))),
+      ];
+
+      final minutos = leiturasDoGraficoPorHora(
+        leituras,
+        temperatura: true,
+      ).map((e) => e.timestamp.minute).toList();
+
+      expect(minutos, [0, 20, 0]);
+    },
+  );
+
+  test('grafico nao inventa ponto em hora sem leitura', () {
+    final inicio = DateTime(2026, 9, 13, 8);
+    final resultado = leiturasDoGraficoPorHora([
+      leitura(inicio),
+      leitura(inicio.add(const Duration(hours: 2))),
+    ], temperatura: false);
+
+    expect(resultado.map((e) => e.timestamp.hour), [8, 10]);
   });
 }

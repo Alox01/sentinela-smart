@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../models/historico_leitura_entity.dart';
 import '../../monitoramento/margem_ajuste.dart';
 import '../../../widgets/grafico_steam.dart';
+import '../leituras_por_hora.dart';
 
 class GraficoEstufadaCard extends StatelessWidget {
   final List<HistoricoLeituraEntity> leituras;
@@ -35,8 +36,10 @@ class GraficoEstufadaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // Ordena por horario para a linha nunca "voltar no tempo" e para manter
     // leitura, ajuste e cor alinhados pelo mesmo indice.
-    final leiturasOrdenadas = [...leituras]
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final leiturasOrdenadas = leiturasDoGraficoPorHora(
+      leituras,
+      temperatura: graficoTemperatura,
+    );
     final pontosGraficoTemperatura = leiturasOrdenadas
         .map(
           (leitura) => FlSpot(
@@ -104,7 +107,6 @@ class GraficoEstufadaCard extends StatelessWidget {
               maxY: maxYGrafico,
               intervaloY: intervaloYGrafico,
               rotulosY: rotulosYGrafico,
-              graficoTemperatura: graficoTemperatura,
               // Celular: 2h por tela, entao horario no maximo de hora em hora.
               // Tela larga mostra a janela inteira de uma vez, e hora em hora
               // la seriam 24 horarios espremidos.

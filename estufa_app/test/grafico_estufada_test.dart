@@ -80,20 +80,14 @@ void main() {
     return tester.widget<LineChart>(find.byType(LineChart)).data;
   }
 
-  /// D6: no celular, telas inteiras do gráfico ficavam sem bolinha — a regra
-  /// pedia leitura perto de marcas de 6 em 6 horas, e cada tela mostra 2h.
-  testWidgets('no celular, bolinha de hora em hora e em todo desvio', (
+  testWidgets('no celular, hora e inicio de desvio ganham bolinha', (
     tester,
   ) async {
-    // Três horas, uma leitura a cada 10 min, no ajuste — menos às 10:20, que
-    // passa 10 acima (fora da margem de 8).
+    // Três horas, uma leitura a cada 10 min. O início do desvio das 10:20 é a
+    // única exceção entre as amostras horárias.
     final leituras = [
       for (var i = 0; i < 18; i++)
-        leitura(
-          minuto: i * 10,
-          temperatura: i == 8 ? 140 : 130,
-          umidade: 60,
-        ),
+        leitura(minuto: i * 10, temperatura: i == 8 ? 140 : 130, umidade: 60),
     ];
 
     final dados = await desenhar(
@@ -112,7 +106,7 @@ void main() {
           ).format(DateTime.fromMillisecondsSinceEpoch(spot.x.toInt())),
     ];
 
-    expect(comBolinha, ['09:00', '10:00', '10:20', '11:00', '11:50']);
+    expect(comBolinha, ['09:00', '10:00', '10:20', '11:00']);
   });
 
   testWidgets('no celular, um dia inteiro tem horario de hora em hora', (
@@ -138,32 +132,24 @@ void main() {
     );
   });
 
-  testWidgets('a linha da temperatura recebe um ponto por leitura', (
+  testWidgets('a linha da temperatura recebe um ponto por hora com leitura', (
     tester,
   ) async {
-    final dados = await desenhar(
-      tester,
-      temperatura: true,
-      leituras: estufada,
-    );
+    final dados = await desenhar(tester, temperatura: true, leituras: estufada);
 
     expect(dados.lineBarsData, isNotEmpty, reason: 'nenhuma série no gráfico');
     final leituraDesenhada = dados.lineBarsData.first;
-    expect(leituraDesenhada.spots.length, estufada.length);
+    expect(leituraDesenhada.spots.length, 2);
     // Não basta existirem: os valores têm de ser os lidos. Uma série de zeros
     // desenharia uma linha reta colada no chão, que é "aparece mas está errado".
     expect(leituraDesenhada.spots.first.y, 120);
-    expect(leituraDesenhada.spots.last.y, 131);
+    expect(leituraDesenhada.spots.last.y, 126);
   });
 
   testWidgets('a linha do ajuste acompanha, com o degrau da mudança', (
     tester,
   ) async {
-    final dados = await desenhar(
-      tester,
-      temperatura: true,
-      leituras: estufada,
-    );
+    final dados = await desenhar(tester, temperatura: true, leituras: estufada);
 
     expect(
       dados.lineBarsData.length,
@@ -171,7 +157,7 @@ void main() {
       reason: 'sem a série do ajuste não há com o que comparar a leitura',
     );
     final ajuste = dados.lineBarsData[1];
-    expect(ajuste.spots.length, estufada.length);
+    expect(ajuste.spots.length, 2);
     expect(ajuste.spots.first.y, 130);
     expect(ajuste.spots.last.y, 140);
   });
@@ -186,10 +172,10 @@ void main() {
     );
 
     final leituraDesenhada = dados.lineBarsData.first;
-    expect(leituraDesenhada.spots.length, estufada.length);
+    expect(leituraDesenhada.spots.length, 2);
     // Se o botão trocasse só a cor e o rótulo, isto continuaria em 120.
     expect(leituraDesenhada.spots.first.y, 70);
-    expect(leituraDesenhada.spots.last.y, 59);
+    expect(leituraDesenhada.spots.last.y, 64);
   });
 
   testWidgets('uma leitura só ainda desenha um ponto', (tester) async {
@@ -206,16 +192,11 @@ void main() {
     expect(dados.lineBarsData.first.spots.single.y, 118);
   });
 
-  testWidgets('o cartão desenha tudo o que recebe', (tester) async {
-    // Quem escolhe o período é a tela, que entrega um dia de cada vez. O cartão
-    // não recorta mais nada por conta própria — antes ele abria nas últimas 24h
-    // e avisava, e os dois recortes somados escondiam leitura sem motivo.
-    final dados = await desenhar(
-      tester,
-      temperatura: true,
-      leituras: estufada,
-    );
+  testWidgets('o cartão padroniza as leituras recebidas por hora', (
+    tester,
+  ) async {
+    final dados = await desenhar(tester, temperatura: true, leituras: estufada);
 
-    expect(dados.lineBarsData.first.spots.length, estufada.length);
+    expect(dados.lineBarsData.first.spots.length, 2);
   });
 }

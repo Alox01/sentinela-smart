@@ -1,8 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
-
-import '../features/monitoramento/margem_ajuste.dart';
 
 class GraficoSteam extends StatelessWidget {
   final List<FlSpot> pontos;
@@ -21,10 +19,6 @@ class GraficoSteam extends StatelessWidget {
   /// Nulo = so pela duracao, para quando a janela inteira cabe numa tela so.
   final Duration? intervaloRotuloMaximo;
 
-  /// Qual fronteira desenha a bolinha de desvio: a da temperatura e
-  /// assimetrica (`margem_ajuste.dart`), a da umidade nao.
-  final bool graficoTemperatura;
-
   const GraficoSteam({
     super.key,
     required this.pontos,
@@ -37,7 +31,6 @@ class GraficoSteam extends StatelessWidget {
     this.intervaloY = 35,
     this.rotulosY = const [60, 95, 130, 165, 200],
     this.intervaloRotuloMaximo,
-    this.graficoTemperatura = true,
   });
 
   @override
@@ -427,38 +420,11 @@ class GraficoSteam extends StatelessWidget {
     return (teto == null || intervaloMs <= teto) ? intervaloMs : teto;
   }
 
-  /// Quais leituras ganham bolinha: a primeira de cada HORA do relogio, toda
-  /// leitura em desvio, e a ultima (decisao do produtor, 14/09/2026).
-  ///
-  /// E a mesma regra da tabela do PDF (`leituras_por_hora.dart`): cada bolinha
-  /// fora de desvio e uma linha de la, e quem compara os dois ve os mesmos
-  /// horarios. Independe dos horarios do eixo, que mudam com a duracao.
-  ///
-  /// A regra antiga pedia a leitura "perto de uma marca do eixo", com marcas
-  /// de 6 em 6 horas e 2h por tela: tres horas com bolinha, tres sem, e telas
-  /// inteiras vazias (`AUDITORIA.md`, D6).
+  /// O cartao ja entrega uma unica leitura real por hora. Todo ponto desenhado
+  /// ganha bolinha; nao existe mais uma segunda regra capaz de esconder um
+  /// ponto ou criar destaque para uma leitura que a serie nao representa.
   Set<int> _indicesComBolinha() {
-    final indices = <int>{};
-    if (pontos.isEmpty) return indices;
-
-    DateTime? horaAnterior;
-    for (var i = 0; i < pontos.length; i++) {
-      final t = DateTime.fromMillisecondsSinceEpoch(pontos[i].x.toInt());
-      final hora = DateTime(t.year, t.month, t.day, t.hour);
-      if (hora != horaAnterior) indices.add(i);
-      horaAnterior = hora;
-      if (_foraDaMargem(i)) indices.add(i);
-    }
-    indices.add(pontos.length - 1);
-    return indices;
-  }
-
-  bool _foraDaMargem(int indice) {
-    if (indice >= ajustes.length) return false;
-    final diferenca = pontos[indice].y - ajustes[indice];
-    return graficoTemperatura
-        ? temperaturaForaDaFaixa(diferenca)
-        : umidadeForaDaFaixa(diferenca);
+    return {for (var i = 0; i < pontos.length; i++) i};
   }
 
   double _limitarY(double valor) {
