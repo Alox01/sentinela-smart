@@ -131,6 +131,11 @@ void main() {
     expect(ventoinha.dy, greaterThan(umidade.dy));
     expect(ventoinha.dy, moreOrLessEquals(alarme.dy, epsilon: 1));
     expect(alarme.dx, lessThan(ventoinha.dx));
+    expect(find.textContaining('1 toque: travar ou destravar'), findsOneWidget);
+    expect(
+      find.textContaining('Segure 3 s: ligar ou desligar'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cada faixa tem apenas a sua divisoria central', (tester) async {

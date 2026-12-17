@@ -139,6 +139,8 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
 
   Timer? _debounceTemperatura;
   Timer? _debounceUmidade;
+  Timer? _timerMensagemTopo;
+  String? _mensagemTopo;
   // Os dados da estufa que esta tela usa. Nascem da copia que o card entregou —
   // para a tela abrir preenchida, sem esperar o banco — e sao corrigidos pela
   // releitura logo em seguida. O banco vence: ver `credenciais_de_agora.dart`.
@@ -250,6 +252,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     _monitor.desassinar(_aoMudarLeitura);
     _debounceTemperatura?.cancel();
     _debounceUmidade?.cancel();
+    _timerMensagemTopo?.cancel();
     super.dispose();
   }
 
@@ -533,113 +536,141 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         pendencias: _pendenciasSincronizacao,
         onAbrirMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _onPullRefresh,
-          color: Colors.white,
-          backgroundColor: const Color(0xFF1C1C1E),
-          child: SingleChildScrollView(
-            // Sempre rolavel, para o puxar-para-atualizar funcionar mesmo
-            // quando o conteudo cabe inteiro na tela.
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isFire || isSuperaquecimentoNaoIntencional)
-                    AlertaMonitoramentoBanner(
-                      incendioDetectado: isFire,
-                      temperaturaAtual: temperatura,
-                      temperaturaAjuste: tempAjuste,
-                      avisoEmergencia: avisoEmergencia,
-                    ),
-                  // Sem banner de falta de energia: o aparelho nao tem sensor de
-                  // tensao nem bateria, entao `temEnergia` e sempre true e o
-                  // aviso nunca aparecia. O texto ainda prometia "o sistema esta
-                  // na bateria/gerador", que nao existe. Quem cobre queda de luz
-                  // e o banner de sem comunicacao, pela ausencia de leituras.
-                  if (_leituraGuardadaDe != null)
-                    _buildBannerLeituraGuardada(_leituraGuardadaDe!),
-                  if (_semComunicacaoAparelho) _buildBannerSemComunicacao(),
-                  if (_sensorTemperaturaMudo && !_semComunicacaoAparelho)
-                    _buildBannerSensorMudo(),
-                  if (_aguardandoAparelho || _filaSincronizadaEmMs != null)
-                    _buildBannerAguardandoAparelho(),
-                  LeituraAparelhoCard(
-                    temperatura: temperatura,
-                    umidade: umidade,
-                    temperaturaAjuste: tempAjuste,
-                    umidadeAjuste: umidAjuste,
-                    sireneLigada: sireneLigada,
-                    alarmePausado: _alarmePausado,
-                    alarmeAtivo: _buzzerAparelhoAtivo ?? true,
-                    segundosAteReativarAlarme: _segundosAteReativarAlarme,
-                    estadoTemperaturaAparelho: _estadoTemperaturaAparelho(),
-                    folgaUmidade: folgaUmid,
-                    onSilenciarAlarme: _silenciarAlarme,
-                    onAlternarAlarme: () => unawaited(_alternarAlarme()),
-                    ventoinha: _ventoinha,
-                    onTocarVentoinha: _ventoinha == null
-                        ? null
-                        : () => unawaited(_tocarVentoinha()),
-                    onAlternarVentoinha: _ventoinha == null
-                        ? null
-                        : () => unawaited(_alternarVentoinha()),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: RefreshIndicator(
+              onRefresh: _onPullRefresh,
+              color: Colors.white,
+              backgroundColor: const Color(0xFF1C1C1E),
+              child: SingleChildScrollView(
+                // Sempre rolavel, para o puxar-para-atualizar funcionar mesmo
+                // quando o conteudo cabe inteiro na tela.
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isFire || isSuperaquecimentoNaoIntencional)
+                        AlertaMonitoramentoBanner(
+                          incendioDetectado: isFire,
+                          temperaturaAtual: temperatura,
+                          temperaturaAjuste: tempAjuste,
+                          avisoEmergencia: avisoEmergencia,
+                        ),
+                      // Sem banner de falta de energia: o aparelho nao tem sensor de
+                      // tensao nem bateria, entao `temEnergia` e sempre true e o
+                      // aviso nunca aparecia. O texto ainda prometia "o sistema esta
+                      // na bateria/gerador", que nao existe. Quem cobre queda de luz
+                      // e o banner de sem comunicacao, pela ausencia de leituras.
+                      if (_leituraGuardadaDe != null)
+                        _buildBannerLeituraGuardada(_leituraGuardadaDe!),
+                      if (_semComunicacaoAparelho) _buildBannerSemComunicacao(),
+                      if (_sensorTemperaturaMudo && !_semComunicacaoAparelho)
+                        _buildBannerSensorMudo(),
+                      if (_aguardandoAparelho || _filaSincronizadaEmMs != null)
+                        _buildBannerAguardandoAparelho(),
+                      LeituraAparelhoCard(
+                        temperatura: temperatura,
+                        umidade: umidade,
+                        temperaturaAjuste: tempAjuste,
+                        umidadeAjuste: umidAjuste,
+                        sireneLigada: sireneLigada,
+                        alarmePausado: _alarmePausado,
+                        alarmeAtivo: _buzzerAparelhoAtivo ?? true,
+                        segundosAteReativarAlarme: _segundosAteReativarAlarme,
+                        estadoTemperaturaAparelho: _estadoTemperaturaAparelho(),
+                        folgaUmidade: folgaUmid,
+                        onSilenciarAlarme: _silenciarAlarme,
+                        onAlternarAlarme: () => unawaited(_alternarAlarme()),
+                        ventoinha: _ventoinha,
+                        onTocarVentoinha: _ventoinha == null
+                            ? null
+                            : () => unawaited(_tocarVentoinha()),
+                        onAlternarVentoinha: _ventoinha == null
+                            ? null
+                            : () => unawaited(_alternarVentoinha()),
+                      ),
+                      const SizedBox(height: 25),
+                      PainelControle(
+                        tempAjuste: tempAjuste,
+                        umidAjuste: umidAjuste,
+                        // Sem leitura ao vivo e sem leitura gravada, o app nao sabe
+                        // em que ajuste a estufa esta: os botoes ficam parados em
+                        // vez de mandar um valor tirado do zero da tela.
+                        baseConhecida:
+                            _temLeituraReal || _leituraGuardadaDe != null,
+                        onMudarTemperatura: (novaTemp) {
+                          final ajusteAnterior = tempAjuste;
+                          // Abre a acomodacao ja no toque, para o LED nao piscar antes
+                          // de o servidor confirmar a mudanca.
+                          _detectorOscilacao.registrarMudancaAjusteTemperatura(
+                            DateTime.now().millisecondsSinceEpoch,
+                            leitura: temperatura,
+                            ajusteAnterior: ajusteAnterior,
+                            ajusteNovo: novaTemp,
+                          );
+                          setState(() {
+                            tempAjuste = novaTemp;
+                            _tempAjustePendente = novaTemp;
+                          });
+                          _agendarEnvioTemperatura(novaTemp, ajusteAnterior);
+                        },
+                        onMudarUmidade: (novaUmid) {
+                          final ajusteAnterior = umidAjuste;
+                          _detectorOscilacao.registrarMudancaAjusteUmidade(
+                            DateTime.now().millisecondsSinceEpoch,
+                            leitura: umidade,
+                            ajusteAnterior: ajusteAnterior,
+                            ajusteNovo: novaUmid,
+                          );
+                          setState(() {
+                            umidAjuste = novaUmid;
+                            _umidAjustePendente = novaUmid;
+                          });
+                          _agendarEnvioUmidade(novaUmid, ajusteAnterior);
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      EstufadaAtualCard(
+                        ciclo: _cicloAtual,
+                        onIniciar: _iniciarCiclo,
+                        onFinalizar: _confirmarFinalizarCiclo,
+                        onAbrirRelatorio: _abrirRelatorioEstufada,
+                      ),
+                      const SizedBox(height: 30),
+                    ],
                   ),
-                  const SizedBox(height: 25),
-                  PainelControle(
-                    tempAjuste: tempAjuste,
-                    umidAjuste: umidAjuste,
-                    // Sem leitura ao vivo e sem leitura gravada, o app nao sabe
-                    // em que ajuste a estufa esta: os botoes ficam parados em
-                    // vez de mandar um valor tirado do zero da tela.
-                    baseConhecida:
-                        _temLeituraReal || _leituraGuardadaDe != null,
-                    onMudarTemperatura: (novaTemp) {
-                      final ajusteAnterior = tempAjuste;
-                      // Abre a acomodacao ja no toque, para o LED nao piscar antes
-                      // de o servidor confirmar a mudanca.
-                      _detectorOscilacao.registrarMudancaAjusteTemperatura(
-                        DateTime.now().millisecondsSinceEpoch,
-                        leitura: temperatura,
-                        ajusteAnterior: ajusteAnterior,
-                        ajusteNovo: novaTemp,
-                      );
-                      setState(() {
-                        tempAjuste = novaTemp;
-                        _tempAjustePendente = novaTemp;
-                      });
-                      _agendarEnvioTemperatura(novaTemp, ajusteAnterior);
-                    },
-                    onMudarUmidade: (novaUmid) {
-                      final ajusteAnterior = umidAjuste;
-                      _detectorOscilacao.registrarMudancaAjusteUmidade(
-                        DateTime.now().millisecondsSinceEpoch,
-                        leitura: umidade,
-                        ajusteAnterior: ajusteAnterior,
-                        ajusteNovo: novaUmid,
-                      );
-                      setState(() {
-                        umidAjuste = novaUmid;
-                        _umidAjustePendente = novaUmid;
-                      });
-                      _agendarEnvioUmidade(novaUmid, ajusteAnterior);
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  EstufadaAtualCard(
-                    ciclo: _cicloAtual,
-                    onIniciar: _iniciarCiclo,
-                    onFinalizar: _confirmarFinalizarCiclo,
-                    onAbrirRelatorio: _abrirRelatorioEstufada,
-                  ),
-                  const SizedBox(height: 30),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          if (_mensagemTopo != null)
+            Positioned(
+              top: 12,
+              left: 20,
+              right: 20,
+              child: SafeArea(
+                child: Material(
+                  elevation: 8,
+                  color: const Color(0xFF353039),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Text(
+                      _mensagemTopo!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -746,11 +777,22 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     final enviado = await _enviarComandoComFeedback({
       'buzzerAtivo': ativar,
       'buzzerTimestamp': DateTime.now().millisecondsSinceEpoch,
-    });
+    }, mensagemSucesso: ativar ? 'Alarme ligado.' : 'Alarme desligado.');
     if (mounted && !enviado) setState(() => _buzzerAparelhoAtivo = anterior);
   }
 
   Future<void> _silenciarAlarme() async {
+    if (_silencioPendente) {
+      _mostrarMensagemTopo(
+        'Alarme já está travado. Aguarde o aparelho confirmar.',
+      );
+      return;
+    }
+    if (_alarmePausado) {
+      await _destravarAlarme();
+      return;
+    }
+
     final pausadoAntes = _alarmePausado;
     final segundosAntes = _segundosAteReativarAlarme;
     final solicitadoAntes = _silencioSolicitadoEmMs;
@@ -769,7 +811,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     final enviado = await _enviarComandoComFeedback({
       'modoSilencioso': true,
       'modoSilenciosoTimestamp': agoraMs,
-    });
+    }, mensagemSucesso: 'Alarme travado por 10 min.');
     if (!mounted || enviado) return;
 
     // Nao chegou ao aparelho: a sirene continua tocando, entao o icone volta.
@@ -779,6 +821,23 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       _alarmePausado = pausadoAntes;
       _segundosAteReativarAlarme = segundosAntes;
       sireneLigada = true;
+    });
+  }
+
+  Future<void> _destravarAlarme() async {
+    final segundosAntes = _segundosAteReativarAlarme;
+    setState(() {
+      _alarmePausado = false;
+      _segundosAteReativarAlarme = 0;
+    });
+    final enviado = await _enviarComandoComFeedback({
+      'modoSilencioso': false,
+      'modoSilenciosoTimestamp': DateTime.now().millisecondsSinceEpoch,
+    }, mensagemSucesso: 'Alarme destravado.');
+    if (!mounted || enviado) return;
+    setState(() {
+      _alarmePausado = true;
+      _segundosAteReativarAlarme = segundosAntes;
     });
   }
 
@@ -1515,7 +1574,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     });
   }
 
-  Future<bool> _enviarComandoComFeedback(Map<String, dynamic> payload) async {
+  Future<bool> _enviarComandoComFeedback(
+    Map<String, dynamic> payload, {
+    String? mensagemSucesso,
+  }) async {
     final sucesso = await api.enviarSincronizacao(payload);
     final falha = api.ultimaFalhaComando;
     // Busca fora do ritmo do timer: esta tela e o card da home compartilham o
@@ -1523,14 +1585,21 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     if (sucesso) unawaited(_monitor.atualizarAgora());
     await _atualizarPendencias();
     if (!mounted) return sucesso;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(_mensagemEnvioComando(sucesso: sucesso, falha: falha)),
-        duration: const Duration(seconds: 2),
-      ),
+    _mostrarMensagemTopo(
+      sucesso && mensagemSucesso != null
+          ? mensagemSucesso
+          : _mensagemEnvioComando(sucesso: sucesso, falha: falha),
     );
     return sucesso;
+  }
+
+  void _mostrarMensagemTopo(String mensagem) {
+    if (!mounted) return;
+    _timerMensagemTopo?.cancel();
+    setState(() => _mensagemTopo = mensagem);
+    _timerMensagemTopo = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _mensagemTopo = null);
+    });
   }
 
   String _mensagemEnvioComando({

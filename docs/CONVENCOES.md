@@ -161,7 +161,9 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 ### Controles de alarme e ventoinha
 
 - Toque curto mantém a ação temporária: alarme pausado por 10 minutos e
-  ventoinha travada por até 5 minutos.
+  ventoinha travada por até 5 minutos. Outro toque no alarme pausado encerra o
+  silêncio imediatamente; enquanto o primeiro comando ainda está sendo
+  confirmado, o app apenas informa que o alarme já está travado.
 - Segurar por 3 segundos alterna o estado permanente. O alarme usa
   `buzzerAtivo`; a ventoinha usa `ventoinhaAtiva`. Ambos sobrevivem ao reinício
   do aparelho e usam timestamp LWW.
@@ -173,6 +175,9 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 - A ventoinha usa `Ligada`, `Armada` quando está habilitada mas o termostato não
   pede o relé, `Travada · X min` no toque curto e `Desligada` somente no comando
   permanente. Arrastar a página sobre qualquer botão não executa comando.
+- As instruções de toque curto e pressão de 3 segundos ficam sempre abaixo dos
+  dois controles. O retorno dos comandos aparece no topo da tela para continuar
+  visível mesmo quando o produtor está com a página rolada para baixo.
 - No controle automático, a ventoinha religa em `ajuste - 1 °F` e desliga em
   `ajuste + 1 °F`. A trava de 5 minutos é somente do toque curto manual; a
   espera de 5 minutos após chama é uma proteção separada.

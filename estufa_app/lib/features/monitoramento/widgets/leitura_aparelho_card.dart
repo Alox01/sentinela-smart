@@ -182,6 +182,18 @@ class LeituraAparelhoCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
+                const Text(
+                  '1 toque: travar ou destravar\n'
+                  'Segure 3 s: ligar ou desligar',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white38,
+                    fontSize: 9,
+                    height: 1.45,
+                    letterSpacing: 0.2,
+                  ),
+                ),
               ],
             ),
           ),
