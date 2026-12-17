@@ -392,6 +392,14 @@ unsigned long segundosAteLiberarAposChama() {
                                    ESPERA_APOS_CHAMA_MS);
 }
 
+unsigned long segundosAteAlternarRecuperacao() {
+  if (!modoRecuperacaoVentoinha || faseRecuperacaoDesdeMs == 0) return 0;
+  return logica::segundosRestantes(
+      millis(), faseRecuperacaoDesdeMs,
+      pausaRecuperacaoVentoinha ? RECUPERACAO_PAUSA_MS
+                                : RECUPERACAO_LIGADA_MS);
+}
+
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
 // `ledControleLigado`, calculado em atualizarEstadoTemperatura() com 1 F de
 // histerese e ja zerado quando o DS18B20 falha. Aqui entram as regras que vem
@@ -431,11 +439,57 @@ void aplicarVentoinha() {
   // com o resto da decisao: e a ultima palavra antes do pino, e nao depende de
   // nenhuma outra variavel estar correta.
   bool quenteDemais = leituraOk && temperaturaF > TEMPERATURA_LIMITE_VENTOINHA_F;
+
+  // A entrada e a saida usam limites diferentes: depois de entrar muito fria,
+  // a recuperacao permanece ate quase o ajuste. Sem esta memoria ela sairia ao
+  // ganhar apenas 1 F (de -20 para -19), derrotando o objetivo do ciclo.
+  bool recuperacaoAntes = modoRecuperacaoVentoinha;
+  if (leituraOk) {
+    modoRecuperacaoVentoinha = logica::modoRecuperacao(
+        modoRecuperacaoVentoinha, temperaturaF, temperaturaAlvoF,
+        RECUPERACAO_ENTRA_ABAIXO_F, RECUPERACAO_SAI_ABAIXO_F);
+  }
+  if (!recuperacaoAntes && modoRecuperacaoVentoinha) {
+    pausaRecuperacaoVentoinha = false;
+    faseRecuperacaoDesdeMs = ventoinhaLigada ? millis() : 0;
+    registrar(F("Recuperacao termica iniciada: ciclo 5 min ligada / 2 min parada"));
+  } else if (recuperacaoAntes && !modoRecuperacaoVentoinha) {
+    pausaRecuperacaoVentoinha = false;
+    faseRecuperacaoDesdeMs = 0;
+    registrar(F("Recuperacao termica concluida: controle normal"));
+  }
+
   // Quem manda e o ajuste. O botao so pode PARAR; para fazer girar, destrava e
   // deixa o termostato decidir.
-  bool desejado = logica::ventoinhaDesejada(ledControleLigado,
-                                            ventoinhaBloqueada || !ventoinhaAtiva, fogo,
-                                            quenteDemais, esperandoAposChama);
+  bool permitidoPelasProtecoes = logica::ventoinhaDesejada(
+      ledControleLigado, ventoinhaBloqueada || !ventoinhaAtiva, fogo,
+      quenteDemais, esperandoAposChama);
+
+  if (modoRecuperacaoVentoinha) {
+    if (pausaRecuperacaoVentoinha && faseRecuperacaoDesdeMs != 0 &&
+        logica::prazoVencido(millis(), faseRecuperacaoDesdeMs,
+                             RECUPERACAO_PAUSA_MS)) {
+      pausaRecuperacaoVentoinha = false;
+      faseRecuperacaoDesdeMs = 0;
+      registrar(F("Recuperacao termica: fim da pausa de 2 min"));
+    } else if (!pausaRecuperacaoVentoinha && ventoinhaLigada &&
+               faseRecuperacaoDesdeMs != 0 &&
+               logica::prazoVencido(millis(), faseRecuperacaoDesdeMs,
+                                    RECUPERACAO_LIGADA_MS)) {
+      pausaRecuperacaoVentoinha = true;
+      faseRecuperacaoDesdeMs = millis();
+      registrar(F("Recuperacao termica: pausa de 2 min"));
+    }
+
+    // Tempo segurado por chama, trava ou falha nao conta como tempo soprando.
+    // Quando a protecao liberar, comeca um bloco cheio de 5 minutos.
+    if (!pausaRecuperacaoVentoinha && !permitidoPelasProtecoes) {
+      faseRecuperacaoDesdeMs = 0;
+    }
+  }
+
+  bool desejado = permitidoPelasProtecoes &&
+                  !(modoRecuperacaoVentoinha && pausaRecuperacaoVentoinha);
   if (desejado == ventoinhaLigada) return;
 
   // LIGAR espera o prazo entre partidas; DESLIGAR nunca espera. A assimetria e
@@ -455,6 +509,10 @@ void aplicarVentoinha() {
   // /dados ha quanto tempo a ventoinha esta no estado em que esta.
   ventoinhaLigada = desejado;
   ultimaTrocaVentoinhaMs = millis();
+  if (ventoinhaLigada && modoRecuperacaoVentoinha &&
+      !pausaRecuperacaoVentoinha && faseRecuperacaoDesdeMs == 0) {
+    faseRecuperacaoDesdeMs = ultimaTrocaVentoinhaMs;
+  }
   digitalWrite(RELE_VENTOINHA, ventoinhaLigada ? HIGH : LOW);
   // O chaveamento e o momento em que o visor costuma perder o quadro. Reescreve
   // em seguida em vez de esperar o segundo seguinte.

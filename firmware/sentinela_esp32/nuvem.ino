@@ -81,6 +81,10 @@ void empurrarLeituraNuvem() {
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   doc["segundosAteLiberarAposChama"] =
       alertaLuz ? 0 : segundosAteLiberarAposChama();
+  doc["modoRecuperacaoVentoinha"] = modoRecuperacaoVentoinha;
+  doc["pausaRecuperacaoVentoinha"] = pausaRecuperacaoVentoinha;
+  doc["segundosAteAlternarRecuperacao"] =
+      segundosAteAlternarRecuperacao();
   doc["umidificadorLigado"] = false;
   doc["faseAtual"] = fasePorAlvo(temperaturaAlvoF);
   doc["aviso"] = avisoAtual();

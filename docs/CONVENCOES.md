@@ -193,6 +193,12 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 - No controle automático, a ventoinha religa em `ajuste - 1 °F` e desliga em
   `ajuste + 1 °F`. A trava de 5 minutos é somente do toque curto manual; a
   espera de 5 minutos após chama é uma proteção separada.
+- Recuperação após resfriamento forte: ao chegar a `ajuste - 20 °F`, entra em
+  ciclo de 5 minutos ligada e 2 minutos desligada. O modo fica memorizado mesmo
+  depois que recupera parte da temperatura e só termina em `ajuste - 1 °F`;
+  então volta ao controle automático normal. Trava manual, chama, sensor mudo e
+  limite máximo continuam tendo prioridade. O app mostra `Recuperação` e
+  `Pausa recuperação` com o tempo restante.
 
 - **`Push nuvem -> HTTP 401` pode ser o banco pausado, não chave errada**
   (14/10/2026). O Supabase do plano gratuito **pausa o projeto** depois de dias

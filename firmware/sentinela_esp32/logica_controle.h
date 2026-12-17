@@ -48,6 +48,15 @@ inline bool termostato(bool ligadoAntes, int temperatura, int alvo,
   return ligado;
 }
 
+// A recuperacao entra com uma queda grande e fica memorizada ate quase o alvo.
+// Os limites separados evitam sair depois de recuperar apenas um grau.
+inline bool modoRecuperacao(bool ativoAntes, int temperatura, int alvo,
+                            int entraAbaixo, int saiAbaixo) {
+  if (!ativoAntes && temperatura <= alvo - entraAbaixo) return true;
+  if (ativoAntes && temperatura >= alvo - saiAbaixo) return false;
+  return ativoAntes;
+}
+
 // A ventoinha deveria estar girando? Quem pede e o termostato; qualquer uma
 // das outras condicoes segura. Nenhuma delas faz girar.
 inline bool ventoinhaDesejada(bool termostatoPede, bool travada, bool fogo,

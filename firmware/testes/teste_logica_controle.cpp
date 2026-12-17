@@ -93,6 +93,16 @@ static void histereseDoTermostato() {
   CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
 }
 
+static void recuperacaoTermicaMemorizada() {
+  const int ENTRA = 20, SAI = 1;
+  CONFERE(!modoRecuperacao(false, 81, 100, ENTRA, SAI));
+  CONFERE(modoRecuperacao(false, 80, 100, ENTRA, SAI));
+  // Nao sai ao recuperar so um grau; permanece ate alvo - 1.
+  CONFERE(modoRecuperacao(true, 81, 100, ENTRA, SAI));
+  CONFERE(modoRecuperacao(true, 98, 100, ENTRA, SAI));
+  CONFERE(!modoRecuperacao(true, 99, 100, ENTRA, SAI));
+}
+
 static void decisaoDaVentoinha() {
   // Termostato pede e nada segura: gira.
   CONFERE(ventoinhaDesejada(true, false, false, false, false));
@@ -177,6 +187,7 @@ int main() {
   folgaDaAcomodacao();
   limiteDeIncendio();
   histereseDoTermostato();
+  recuperacaoTermicaMemorizada();
   decisaoDaVentoinha();
   prazosEVoltaDoRelogio();
   pedidoDeTravaAtrasado();

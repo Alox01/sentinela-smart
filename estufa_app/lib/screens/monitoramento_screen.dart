@@ -701,6 +701,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
           (status['segundosAteDestravar'] as num?)?.toInt() ?? 0,
       segundosEsperaChama:
           (status['segundosAteLiberarAposChama'] as num?)?.toInt() ?? 0,
+      emRecuperacao: status['modoRecuperacaoVentoinha'] == true,
+      pausaRecuperacao: status['pausaRecuperacaoVentoinha'] == true,
+      segundosAteAlternarRecuperacao:
+          (status['segundosAteAlternarRecuperacao'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -733,6 +737,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         ativa: atual.ativa,
         travada: travar,
         segundosAteDestravar: travar ? 5 * 60 : 0,
+        segundosEsperaChama: atual.segundosEsperaChama,
+        emRecuperacao: atual.emRecuperacao,
+        pausaRecuperacao: atual.pausaRecuperacao,
+        segundosAteAlternarRecuperacao: atual.segundosAteAlternarRecuperacao,
       );
     });
 
@@ -758,6 +766,9 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         travada: atual.travada,
         segundosAteDestravar: atual.segundosAteDestravar,
         segundosEsperaChama: atual.segundosEsperaChama,
+        emRecuperacao: atual.emRecuperacao,
+        pausaRecuperacao: atual.pausaRecuperacao,
+        segundosAteAlternarRecuperacao: atual.segundosAteAlternarRecuperacao,
       ),
     );
     final enviado = await _enviarComandoComFeedback({

@@ -354,6 +354,9 @@ class EstadoVentoinha {
   /// Espera de 5 min depois que o sensor de chama liberou. So o botao preto do
   /// aparelho encerra antes da hora.
   final int segundosEsperaChama;
+  final bool emRecuperacao;
+  final bool pausaRecuperacao;
+  final int segundosAteAlternarRecuperacao;
 
   const EstadoVentoinha({
     required this.ligada,
@@ -361,6 +364,9 @@ class EstadoVentoinha {
     required this.travada,
     this.segundosAteDestravar = 0,
     this.segundosEsperaChama = 0,
+    this.emRecuperacao = false,
+    this.pausaRecuperacao = false,
+    this.segundosAteAlternarRecuperacao = 0,
   });
 
   bool get esperandoChama => ativa && !travada && segundosEsperaChama > 0;
@@ -386,7 +392,11 @@ class _VentoinhaStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     // Riscada quando esta segurada; acesa quando o rele esta fechado; apagada
     // no resto. A cor de travada e a do alarme comum: pede atencao, nao e fogo.
-    final segurada = estado.ativa && (estado.travada || estado.esperandoChama);
+    final segurada =
+        estado.ativa &&
+        (estado.travada ||
+            estado.esperandoChama ||
+            (estado.emRecuperacao && estado.pausaRecuperacao));
     final Color cor;
     final String rotulo;
     if (!estado.ativa) {
@@ -398,6 +408,16 @@ class _VentoinhaStatus extends StatelessWidget {
     } else if (estado.esperandoChama) {
       cor = Colors.orangeAccent;
       rotulo = 'Espera · ${_minutos(estado.segundosEsperaChama)}';
+    } else if (estado.emRecuperacao && estado.pausaRecuperacao) {
+      cor = Colors.orangeAccent;
+      rotulo =
+          'Pausa recuperação · '
+          '${_minutos(estado.segundosAteAlternarRecuperacao)}';
+    } else if (estado.emRecuperacao) {
+      cor = Colors.lightGreenAccent;
+      rotulo =
+          'Recuperação · '
+          '${_minutos(estado.segundosAteAlternarRecuperacao)}';
     } else if (estado.ligada) {
       cor = Colors.lightGreenAccent;
       rotulo = 'Ligada';

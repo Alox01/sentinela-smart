@@ -99,6 +99,36 @@ void main() {
     expect(find.text('Espera · 1 min'), findsOneWidget);
   });
 
+  testWidgets('mostra recuperacao ligada e a pausa de dois minutos', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: true,
+          travada: false,
+          emRecuperacao: true,
+          segundosAteAlternarRecuperacao: 241,
+        ),
+      ),
+    );
+    expect(find.text('Recuperação · 5 min'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: false,
+          travada: false,
+          emRecuperacao: true,
+          pausaRecuperacao: true,
+          segundosAteAlternarRecuperacao: 119,
+        ),
+      ),
+    );
+    expect(find.text('Pausa recuperação · 2 min'), findsOneWidget);
+  });
+
   testWidgets('legenda do alarme distingue ligado armado travado e desligado', (
     tester,
   ) async {

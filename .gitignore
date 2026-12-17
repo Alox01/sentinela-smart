@@ -14,6 +14,7 @@ node_modules/
 # Build and tool output
 __pycache__/
 build/
+firmware/build-*/
 coverage/
 .dart_tool/
 .flutter-plugins-dependencies

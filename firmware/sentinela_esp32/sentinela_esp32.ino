@@ -219,6 +219,19 @@ const int TEMPERATURA_LIMITE_VENTOINHA_F = ALVO_MAXIMO_F;
 bool ventoinhaLigada = false;
 unsigned long ultimaTrocaVentoinhaMs = 0;
 
+// Recuperacao depois de uma queda grande de temperatura. Ao entrar 20 F ou
+// mais abaixo do ajuste, limita o sopro continuo: 5 min ligada, 2 min parada,
+// ate recuperar a faixa normal (alvo - 1 F). O estado e deliberadamente local
+// e nao sobrevive a reinicio: a primeira leitura valida reentra se ainda estiver
+// frio. Trava manual, chama, sensor mudo e teto de seguranca continuam acima.
+const int RECUPERACAO_ENTRA_ABAIXO_F = 20;
+const int RECUPERACAO_SAI_ABAIXO_F = 1;
+const unsigned long RECUPERACAO_LIGADA_MS = 5UL * 60 * 1000;
+const unsigned long RECUPERACAO_PAUSA_MS = 2UL * 60 * 1000;
+bool modoRecuperacaoVentoinha = false;
+bool pausaRecuperacaoVentoinha = false;
+unsigned long faseRecuperacaoDesdeMs = 0;
+
 // Ventoinha travada desligada pelo botao do buzzer. Serve para o produtor parar
 // so a ventoinha enquanto poe lenha ou mexe na fornalha, sem desligar o
 // aparelho. E so isso: travar e destravar. NAO existe "ligada na mao" - apertar

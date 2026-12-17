@@ -30,6 +30,10 @@ void handleStatus() {
   status["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   status["segundosAteLiberarAposChama"] =
       alertaLuz ? 0 : segundosAteLiberarAposChama();
+  status["modoRecuperacaoVentoinha"] = modoRecuperacaoVentoinha;
+  status["pausaRecuperacaoVentoinha"] = pausaRecuperacaoVentoinha;
+  status["segundosAteAlternarRecuperacao"] =
+      segundosAteAlternarRecuperacao();
   status["umidificadorLigado"] = false;
   status["faseAtual"] = fasePorAlvo(temperaturaAlvoF);
   status["aviso"] = avisoAtual();
@@ -97,6 +101,10 @@ void handleSimple() {
   doc["ventoinhaAtiva"] = ventoinhaAtiva;
   doc["segundosAteDestravar"] = segundosAteDestravarVentoinha();
   doc["segundosAteLiberarAposChama"] = segundosAteLiberarAposChama();
+  doc["modoRecuperacaoVentoinha"] = modoRecuperacaoVentoinha;
+  doc["pausaRecuperacaoVentoinha"] = pausaRecuperacaoVentoinha;
+  doc["segundosAteAlternarRecuperacao"] =
+      segundosAteAlternarRecuperacao();
   doc["leituraOk"] = leituraOk;
   doc["sensorTemperaturaMudo"] = alertaSensorMudo;
   doc["umidadeOk"] = umidadeOk;
