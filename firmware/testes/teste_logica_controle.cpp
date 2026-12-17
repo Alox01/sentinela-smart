@@ -80,10 +80,10 @@ static void limiteDeIncendio() {
 }
 
 static void histereseDoTermostato() {
-  const int LIGA = 2, DESLIGA = 1;
-  // Desligado: so liga ao perder 2 F.
-  CONFERE(!termostato(false, 99, 100, LIGA, DESLIGA));
-  CONFERE(termostato(false, 98, 100, LIGA, DESLIGA));
+  const int LIGA = 1, DESLIGA = 1;
+  // Desligado: liga ao perder 1 F.
+  CONFERE(termostato(false, 99, 100, LIGA, DESLIGA));
+  CONFERE(!termostato(false, 100, 100, LIGA, DESLIGA));
   // Ligado: segue ligado ate passar 1 F do ajuste.
   CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
   CONFERE(termostato(true, 100, 100, LIGA, DESLIGA));

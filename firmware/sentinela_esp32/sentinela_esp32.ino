@@ -155,7 +155,7 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 
 // Quanto a temperatura precisa afastar do ajuste para a ventoinha entrar e para
 // ela sair. Ver atualizarEstadoTemperatura() para o porque de serem diferentes.
-const int VENTOINHA_LIGA_ABAIXO_F = 2;
+const int VENTOINHA_LIGA_ABAIXO_F = 1;
 const int VENTOINHA_DESLIGA_ACIMA_F = 1;
 
 // Teto do que se pode PEDIR. Vale para os botoes do aparelho e para o que

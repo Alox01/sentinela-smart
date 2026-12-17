@@ -365,9 +365,9 @@ void atualizarEstadoTemperatura() {
       temperaturaF, temperaturaAlvoF, margemVigente(), margemVigenteAbaixo());
 
   // Histerese da ventoinha, assimetrica de proposito: ela so entra quando a
-  // estufa ja perdeu 2 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
+  // estufa perdeu 1 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
   // (depende do fogo pegar), esquentar demais e rapido - entao o lado de cima
-  // corta mais cedo. A faixa morta de 3 F e quem evita o liga-desliga seguido;
+  // corta mais cedo. A faixa morta de 2 F e quem evita o liga-desliga seguido;
   // a espera de 5 s entre partidas (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida
   // de dois toques rapidos no botao.
   ledControleLigado = logica::termostato(ledControleLigado, temperaturaF,
@@ -393,7 +393,7 @@ unsigned long segundosAteLiberarAposChama() {
 }
 
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
-// `ledControleLigado`, calculado em atualizarEstadoTemperatura() com os 2 F de
+// `ledControleLigado`, calculado em atualizarEstadoTemperatura() com 1 F de
 // histerese e ja zerado quando o DS18B20 falha. Aqui entram as regras que vem
 // depois do termostato: a trava do botao, os cortes de seguranca (fogo, 165 F),
 // as esperas para ligar (5 s entre partidas, 5 min depois da chama) e a pressa
