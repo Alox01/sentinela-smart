@@ -391,7 +391,7 @@ class _VentoinhaStatus extends StatelessWidget {
       rotulo = 'Ligada';
     } else {
       cor = Colors.white38;
-      rotulo = 'Desligada';
+      rotulo = 'Armada';
     }
 
     return Column(
@@ -497,22 +497,46 @@ class _BotaoPressaoLonga extends StatefulWidget {
 class _BotaoPressaoLongaState extends State<_BotaoPressaoLonga> {
   Timer? _timer;
   bool _executou = false;
+  bool _arrastou = false;
+  int? _ponteiro;
+  Offset? _origem;
 
-  void _iniciar(PointerDownEvent _) {
+  void _iniciar(PointerDownEvent evento) {
     _executou = false;
+    _arrastou = false;
+    _ponteiro = evento.pointer;
+    _origem = evento.position;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 3), () {
+      if (_arrastou) return;
       _executou = true;
       widget.onSegurar?.call();
     });
   }
 
-  void _terminar(PointerUpEvent _) {
-    _timer?.cancel();
-    if (!_executou) widget.onToque?.call();
+  void _mover(PointerMoveEvent evento) {
+    if (evento.pointer != _ponteiro || _origem == null) return;
+    if ((evento.position - _origem!).distance > 12) {
+      _arrastou = true;
+      _timer?.cancel();
+    }
   }
 
-  void _cancelar(PointerCancelEvent _) => _timer?.cancel();
+  void _terminar(PointerUpEvent evento) {
+    if (evento.pointer != _ponteiro) return;
+    _timer?.cancel();
+    if (!_executou && !_arrastou) widget.onToque?.call();
+    _ponteiro = null;
+    _origem = null;
+  }
+
+  void _cancelar(PointerCancelEvent evento) {
+    if (evento.pointer != _ponteiro) return;
+    _arrastou = true;
+    _timer?.cancel();
+    _ponteiro = null;
+    _origem = null;
+  }
 
   @override
   void dispose() {
@@ -526,6 +550,7 @@ class _BotaoPressaoLongaState extends State<_BotaoPressaoLonga> {
     child: Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: _iniciar,
+      onPointerMove: _mover,
       onPointerUp: _terminar,
       onPointerCancel: _cancelar,
       child: widget.child,

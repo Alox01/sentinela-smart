@@ -75,6 +75,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // Silenciamento pedido e ainda nao confirmado pelo aparelho. Mesma ideia dos
   // ajustes pendentes: o botao responde na hora e a leitura seguinte confirma.
   bool _silencioPendente = false;
+  int? _silencioSolicitadoEmMs;
   bool _alarmePausado = false;
   int _segundosAteReativarAlarme = 0;
   // Veredito do proprio aparelho sobre a temperatura (o app nao emite um
@@ -414,11 +415,14 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
           _umidAjustePendente = null;
         }
       }
-      // O aparelho confirmou que calou: a leitura volta a mandar. Fogo nao e
-      // mais excecao - desde o firmware 1.14.0 ele tambem obedece ao silencio
-      // de 10 min.
-      if (_silencioPendente && !novaSireneLigada) {
+      // Sirene quieta nao confirma silencio: quando nao ha alarme ela ja esta
+      // quieta antes do toque. A confirmacao real e o aparelho devolver o modo
+      // silencioso. Enquanto o comando viaja pela nuvem, preserva os 10 min
+      // mostrados no toque em vez de uma leitura antiga apagar a legenda.
+      final silencioConfirmado = config['modoSilencioso'] == true;
+      if (_silencioPendente && silencioConfirmado) {
         _silencioPendente = false;
+        _silencioSolicitadoEmMs = null;
       }
 
       temperatura = novaTemperatura;
@@ -436,11 +440,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       // seria uma piora.
       final buzzerLido = config['buzzerAtivo'];
       if (buzzerLido is bool) _buzzerAparelhoAtivo = buzzerLido;
-      _alarmePausado = config['modoSilencioso'] == true;
-      _segundosAteReativarAlarme = _lerSegundosAteReativarAlarme(
-        status,
-        config,
-      );
+      _alarmePausado = _silencioPendente || silencioConfirmado;
+      _segundosAteReativarAlarme = _silencioPendente
+          ? _segundosDoSilencioPendente()
+          : _lerSegundosAteReativarAlarme(status, config);
       isFire = fogoDetectado;
       // So considera "sem comunicacao" no modo nuvem: em LOCAL, uma leitura
       // recebida ja significa que o aparelho esta vivo agora.
@@ -750,8 +753,11 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   Future<void> _silenciarAlarme() async {
     final pausadoAntes = _alarmePausado;
     final segundosAntes = _segundosAteReativarAlarme;
+    final solicitadoAntes = _silencioSolicitadoEmMs;
+    final agoraMs = DateTime.now().millisecondsSinceEpoch;
     setState(() {
       _silencioPendente = true;
+      _silencioSolicitadoEmMs = agoraMs;
       _alarmePausado = true;
       _segundosAteReativarAlarme = 10 * 60;
       sireneLigada = false;
@@ -762,17 +768,25 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     // em vez de um "nao deu" generico.
     final enviado = await _enviarComandoComFeedback({
       'modoSilencioso': true,
-      'modoSilenciosoTimestamp': DateTime.now().millisecondsSinceEpoch,
+      'modoSilenciosoTimestamp': agoraMs,
     });
     if (!mounted || enviado) return;
 
     // Nao chegou ao aparelho: a sirene continua tocando, entao o icone volta.
     setState(() {
       _silencioPendente = false;
+      _silencioSolicitadoEmMs = solicitadoAntes;
       _alarmePausado = pausadoAntes;
       _segundosAteReativarAlarme = segundosAntes;
       sireneLigada = true;
     });
+  }
+
+  int _segundosDoSilencioPendente() {
+    final inicio = _silencioSolicitadoEmMs;
+    if (inicio == null) return 10 * 60;
+    final decorrido = (DateTime.now().millisecondsSinceEpoch - inicio) ~/ 1000;
+    return (10 * 60 - decorrido).clamp(1, 10 * 60);
   }
 
   int _lerSegundosAteReativarAlarme(Map status, Map config) {

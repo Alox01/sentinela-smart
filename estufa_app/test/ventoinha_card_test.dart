@@ -63,6 +63,17 @@ void main() {
     await tester.pumpWidget(
       _card(ventoinha: const EstadoVentoinha(ligada: false, travada: false)),
     );
+    expect(find.text('Armada'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(
+          ligada: false,
+          ativa: false,
+          travada: false,
+        ),
+      ),
+    );
     expect(find.text('Desligada'), findsOneWidget);
 
     await tester.pumpWidget(
@@ -159,6 +170,29 @@ void main() {
     );
     await tester.tap(find.byTooltip('Travar ventoinha'));
     expect(tocou, 1);
+  });
+
+  testWidgets('arrastar sobre o botao para rolar nao envia comando', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    var tocou = 0;
+    var alternou = 0;
+    await tester.pumpWidget(
+      _card(
+        ventoinha: const EstadoVentoinha(ligada: false, travada: false),
+        onTocar: () => tocou++,
+        onAlternar: () => alternou++,
+      ),
+    );
+
+    await tester.drag(
+      find.byTooltip('Travar ventoinha'),
+      const Offset(0, -100),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(tocou, 0);
+    expect(alternou, 0);
   });
 
   testWidgets('segurar por 3 segundos alterna a ventoinha sem pausar', (

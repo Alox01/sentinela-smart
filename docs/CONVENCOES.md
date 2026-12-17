@@ -170,6 +170,9 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 - A legenda do alarme usa `Ligado` quando está disparando, `Armado` quando está
   ativo sem disparo, `Travado · X min` durante o silêncio temporário e
   `Desligado` após o comando permanente. A contagem vem do aparelho.
+- A ventoinha usa `Ligada`, `Armada` quando está habilitada mas o termostato não
+  pede o relé, `Travada · X min` no toque curto e `Desligada` somente no comando
+  permanente. Arrastar a página sobre qualquer botão não executa comando.
 - No controle automático, a ventoinha religa em `ajuste - 1 °F` e desliga em
   `ajuste + 1 °F`. A trava de 5 minutos é somente do toque curto manual; a
   espera de 5 minutos após chama é uma proteção separada.
