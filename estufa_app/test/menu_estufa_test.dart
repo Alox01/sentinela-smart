@@ -21,8 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Uma posição some DE PROPÓSITO: "Avisos no celular" só existe quando este
 /// celular não vai ser avisado. Estar tudo certo é o caso comum, e anunciá-lo
 /// para quem não sabe o que é uma inscrição de push só levantava dúvida. O
-/// inventário normal tem 16 linhas por isso — e há um teste só para provar que
-/// a 17ª volta quando há problema, senão esta economia viraria justamente o item
+/// inventário normal tem 19 linhas por isso — e há um teste só para provar que
+/// a 20ª volta quando há problema, senão esta economia viraria justamente o item
 /// sumindo em silêncio que o arquivo inteiro existe para impedir.
 ///
 /// ## Os três *singletons*
@@ -83,7 +83,7 @@ void main() {
   }
 
   group('inventário da gaveta', () {
-    testWidgets('16 posições, na ordem, com o aparelho ainda calado', (
+    testWidgets('19 posições, na ordem, com o aparelho ainda calado', (
       tester,
     ) async {
       // Tudo o que o aparelho ainda não informou vem `null`: é o estado em que a
@@ -105,6 +105,9 @@ void main() {
         // linha só aparece no caso `false`.
         'item: Sirene do aparelho',
         'divisor',
+        'seção: REFERÊNCIA',
+        'item: Tabelas de cura',
+        'divisor',
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
@@ -112,7 +115,7 @@ void main() {
       ]);
     });
 
-    testWidgets('as mesmas 16 posições com o aparelho já reportando', (
+    testWidgets('as mesmas 19 posições com o aparelho já reportando', (
       tester,
     ) async {
       // Dois itens trocam de título conforme o estado, e um `switch` que ganhe um
@@ -138,6 +141,9 @@ void main() {
         // Inscrito: continua fora. Era aqui que a linha dizia "ativos".
         'item: Sirene do aparelho: ligada',
         'divisor',
+        'seção: REFERÊNCIA',
+        'item: Tabelas de cura',
+        'divisor',
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
@@ -145,7 +151,7 @@ void main() {
       ]);
     });
 
-    testWidgets('a 17ª posição volta quando o celular não será avisado', (
+    testWidgets('a 20ª posição volta quando o celular não será avisado', (
       tester,
     ) async {
       // O contrário dos dois acima, e a razão de o item existir: uma estufa não
@@ -171,6 +177,9 @@ void main() {
         'item: Este celular não será avisado',
         'item: Sirene do aparelho: ligada',
         'divisor',
+        'seção: REFERÊNCIA',
+        'item: Tabelas de cura',
+        'divisor',
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
@@ -187,10 +196,7 @@ void main() {
     // atravessar a cidade. A revogação exige os três botões e o PIN — é a outra
     // metade da mesma regra, e é a resposta para "e se o senhor vender o
     // aparelho?".
-    final inventario = await abrirGaveta(
-      tester,
-      _dados(escopoReduzido: true),
-    );
+    final inventario = await abrirGaveta(tester, _dados(escopoReduzido: true));
 
     expect(inventario, isNot(contains('item: Compartilhar acesso')));
     expect(inventario, contains('item: Tirar acesso dos outros celulares'));
@@ -203,7 +209,7 @@ void main() {
     expect(inventario, isNot(contains('item: Apagar estufadas')));
     // Sem itens, o titulo e o divisor da secao saem junto.
     expect(inventario, isNot(contains('seção: AÇÕES RÁPIDAS')));
-    expect(inventario.where((l) => l.startsWith('seção: ')).length, 2);
+    expect(inventario.where((l) => l.startsWith('seção: ')).length, 3);
     // O que responde pergunta de banca fica.
     expect(inventario, contains('item: Detalhes da conexão'));
     expect(inventario, contains('item: Reconfigurar aparelho'));
@@ -211,15 +217,20 @@ void main() {
     expect(inventario, contains('item: Tirar acesso dos outros celulares'));
   });
 
-  group('as três seções', () {
+  group('as quatro seções', () {
     testWidgets('aparecem uma vez cada, nesta ordem', (tester) async {
       final inventario = await abrirGaveta(tester, _dadosBase);
 
       expect(
         inventario.where((linha) => linha.startsWith('seção: ')).toList(),
-        ['seção: CONEXÃO', 'seção: AVISOS', 'seção: AÇÕES RÁPIDAS'],
+        [
+          'seção: CONEXÃO',
+          'seção: AVISOS',
+          'seção: REFERÊNCIA',
+          'seção: AÇÕES RÁPIDAS',
+        ],
       );
-      expect(find.byType(TituloMenu), findsNWidgets(3));
+      expect(find.byType(TituloMenu), findsNWidgets(4));
     });
 
     testWidgets('cada item está sob a seção certa', (tester) async {
@@ -238,6 +249,7 @@ void main() {
 
       expect(secaoDe('item: Silenciar avisos'), 'seção: AVISOS');
       expect(secaoDe('item: Sirene do aparelho'), 'seção: AVISOS');
+      expect(secaoDe('item: Tabelas de cura'), 'seção: REFERÊNCIA');
       // Compartilhar e tirar acesso ficam em CONEXÃO desde 05/08/2026. Moravam
       // em AVISOS — posição herdada da tela antiga e preservada sem discussão
       // quando a gaveta foi extraída. Os dois decidem QUEM COMANDA a estufa, o
@@ -352,8 +364,9 @@ List<String> _inventario(WidgetTester tester) {
   return linhas;
 }
 
-String _titulo(Widget? titulo) =>
-    titulo is Text ? (titulo.data ?? '(texto montado)') : '(sem Text no título)';
+String _titulo(Widget? titulo) => titulo is Text
+    ? (titulo.data ?? '(texto montado)')
+    : '(sem Text no título)';
 
 List<String> _textosDe(Element raiz) {
   final textos = <String>[];

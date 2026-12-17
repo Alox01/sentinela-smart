@@ -385,3 +385,17 @@ perto do fim. Então:
   reconstrução de uma tela inteira. Copie antes, restaure da cópia.
 - **Refatoração precisa de prova de que nada mudou** — inventário antes/depois,
   a suíte inteira, e um teste de fumaça que exercite o caminho real.
+
+## Tabelas de cura no aplicativo
+
+O menu da tela de monitoramento oferece três tabelas de cura para consulta
+offline: folha solta/grampo por bulbo úmido, folha solta/grampo por umidade
+relativa e ar forçado recirculador por umidade relativa. As imagens foram
+enquadradas e tratadas para leitura, mas preservam a identificação visual da
+JTI como fonte do material.
+
+Essas tabelas são **material de apoio**, não uma curva automática nem uma
+prescrição a seguir sem avaliação. A própria tela informa que os valores não
+substituem a observação das folhas, das condições da estufa e a orientação
+técnica. O aplicativo não usa esses dados para alterar ajustes por conta
+própria.
