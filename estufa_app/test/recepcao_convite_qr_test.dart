@@ -216,8 +216,8 @@ void main() {
 
       expect(find.byType(TextField), findsNothing);
       expect(find.text('Salvar'), findsNothing);
-      expect(find.text('Conectar o aparelho ao Wi-Fi'), findsOneWidget);
-      expect(find.text('Usar a estufa de demonstração'), findsOneWidget);
+      expect(find.text('Configurar aparelho novo'), findsOneWidget);
+      expect(find.text('Conhecer o aplicativo'), findsOneWidget);
     });
   });
 }

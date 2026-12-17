@@ -230,10 +230,12 @@ class GraficoSteam extends StatelessWidget {
         lineBarsData: [
           LineChartBarData(
             spots: pontosDesenho,
-            // Degraus (nao curva): o valor e constante entre leituras. Evita
-            // as "alcas" que a curva spline criava com pontos proximos.
+            // Segmentos retos entre as leituras: temperatura e umidade mudam
+            // gradualmente, entao o degrau dava a impressao de que ficaram
+            // paradas e saltaram de uma vez. Continua sem curva/spline, que
+            // poderia inventar picos entre duas medicoes reais.
             isCurved: false,
-            isStepLineChart: true,
+            isStepLineChart: false,
             barWidth: 3,
             color: corAtual,
             dotData: FlDotData(

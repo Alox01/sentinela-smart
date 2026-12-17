@@ -547,7 +547,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Usar a estufa de demonstração',
+                    'Conhecer o aplicativo',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
@@ -556,8 +556,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Estufa de demonstração, sem aparelho nenhum. Serve '
-                    'somente para apresentar o app.',
+                    'Abre uma demonstração sem precisar de aparelho.',
                     style: TextStyle(color: Colors.white38, fontSize: 12),
                   ),
                 ],
@@ -609,7 +608,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   Text(
                     // Verbo na frente: e uma acao, e o produtor le a primeira
                     // palavra para decidir se e aqui que ele toca.
-                    'Pegar acesso do aparelho já configurado',
+                    'Adicionar aparelho já configurado',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
@@ -623,8 +622,8 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                     // outro lado, mandaria a pessoa procurar a tela no celular
                     // errado — e "compartilhar" ainda sugeriria que o outro
                     // celular precisa fazer algo, quando ele nem fica sabendo.
-                    'Recebe acesso para comandar, com o PIN que aparece no '
-                    'visor do aparelho.',
+                    'Use o PIN do visor para adicionar o aparelho neste '
+                    'celular.',
                     style: TextStyle(color: Colors.white38, fontSize: 12),
                   ),
                 ],
@@ -663,7 +662,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Conectar o aparelho ao Wi-Fi',
+                    'Configurar aparelho novo',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
@@ -672,8 +671,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Configure o Wi-Fi antes de adicionar a estufa. '
-                    'O aparelho vai preencher o endereço abaixo.',
+                    'Informe o nome da estufa, a rede Wi-Fi e a senha.',
                     style: TextStyle(color: Colors.white38, fontSize: 12),
                   ),
                 ],

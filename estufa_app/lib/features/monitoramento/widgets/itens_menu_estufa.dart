@@ -76,7 +76,7 @@ class ItemVigilancia extends StatelessWidget {
         // real e o aparelho se apresentar, o que acontece nas duas situacoes
         // abaixo.
         ? 'Esta estufa ainda não sabe de qual aparelho é. Abra o app perto '
-              'dela, na mesma rede, ou use "Conectar o aparelho ao Wi-Fi" uma '
+              'dela, na mesma rede, ou use "Configurar aparelho novo" uma '
               'vez.'
         : 'Não consegui avisar este celular. Abra o app com internet para '
               'tentar de novo.';

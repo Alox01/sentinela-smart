@@ -802,7 +802,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                         // como comando recusado sem explicacao.
                         ? 'O aparelho trocou a chave, mas não devolveu a nova '
                               '(programa antigo). ESTE celular também perdeu o '
-                              'acesso: refaça "Conectar o aparelho ao Wi-Fi" '
+                              'acesso: refaça "Configurar aparelho novo" '
                               'para recuperá-lo.'
                         // Mesma frase da tela anterior, palavra por palavra: o
                         // produtor acabou de ler aquilo, e reescrever a mesma

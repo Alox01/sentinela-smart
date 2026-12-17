@@ -157,6 +157,10 @@ O gráfico mostra a primeira leitura real de cada hora. Leituras intermediárias
 só entram quando temperatura/umidade passa para alta ou baixa, ou quando começa
 um alarme. Todo ponto desenhado tem bolinha e tooltip; hora sem leitura não cria
 ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
+Temperatura e umidade são ligadas por segmentos diagonais retos, apenas para
+indicar a tendência entre duas medições; não há curva suavizada. A linha
+tracejada do ajuste permanece em degraus, porque o ajuste realmente muda de uma
+vez.
 
 ### Cadastro e edição da estufa
 
