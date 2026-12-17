@@ -68,6 +68,12 @@ bool estaSilenciado() {
   return true;
 }
 
+unsigned long segundosAteReativarAlarme() {
+  if (!estaSilenciado()) return 0;
+  const unsigned long restanteMs = silencioAteMillis - millis();
+  return (restanteMs + 999) / 1000;
+}
+
 // Silenciar e sempre "por 10 minutos a partir de agora" - nunca um liga/desliga.
 // Apertar o botao de novo apenas reinicia o prazo, em vez de fazer a sirene
 // voltar na hora, que era o comportamento antigo.

@@ -64,6 +64,7 @@ void empurrarLeituraNuvem() {
   // sirene da estufa e um pedido sobre o barulho ali, nao sobre ser avisado.
   doc["alertaTemperatura"] = alertaTemperatura;
   doc["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
+  doc["segundosAteReativarAlarme"] = segundosAteReativarAlarme();
   // A falha que ja virou alarme (5 min seguidos). A nuvem manda push por ele e o
   // app mostra que a temperatura na tela e a ultima lida.
   doc["sensorTemperaturaMudo"] = alertaSensorMudo;

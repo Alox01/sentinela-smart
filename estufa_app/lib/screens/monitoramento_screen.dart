@@ -76,6 +76,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // ajustes pendentes: o botao responde na hora e a leitura seguinte confirma.
   bool _silencioPendente = false;
   bool _alarmePausado = false;
+  int _segundosAteReativarAlarme = 0;
   // Veredito do proprio aparelho sobre a temperatura (o app nao emite um
   // segundo parecer: a borda e a fonte da verdade). 'orange' alta, 'purple'
   // baixa, 'green' ok, 'red' fogo.
@@ -436,6 +437,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       final buzzerLido = config['buzzerAtivo'];
       if (buzzerLido is bool) _buzzerAparelhoAtivo = buzzerLido;
       _alarmePausado = config['modoSilencioso'] == true;
+      _segundosAteReativarAlarme = _lerSegundosAteReativarAlarme(
+        status,
+        config,
+      );
       isFire = fogoDetectado;
       // So considera "sem comunicacao" no modo nuvem: em LOCAL, uma leitura
       // recebida ja significa que o aparelho esta vivo agora.
@@ -566,6 +571,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
                     sireneLigada: sireneLigada,
                     alarmePausado: _alarmePausado,
                     alarmeAtivo: _buzzerAparelhoAtivo ?? true,
+                    segundosAteReativarAlarme: _segundosAteReativarAlarme,
                     estadoTemperaturaAparelho: _estadoTemperaturaAparelho(),
                     folgaUmidade: folgaUmid,
                     onSilenciarAlarme: _silenciarAlarme,
@@ -742,8 +748,12 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   }
 
   Future<void> _silenciarAlarme() async {
+    final pausadoAntes = _alarmePausado;
+    final segundosAntes = _segundosAteReativarAlarme;
     setState(() {
       _silencioPendente = true;
+      _alarmePausado = true;
+      _segundosAteReativarAlarme = 10 * 60;
       sireneLigada = false;
     });
 
@@ -759,8 +769,22 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     // Nao chegou ao aparelho: a sirene continua tocando, entao o icone volta.
     setState(() {
       _silencioPendente = false;
+      _alarmePausado = pausadoAntes;
+      _segundosAteReativarAlarme = segundosAntes;
       sireneLigada = true;
     });
+  }
+
+  int _lerSegundosAteReativarAlarme(Map status, Map config) {
+    if (config['modoSilencioso'] != true) return 0;
+    final informado = status['segundosAteReativarAlarme'];
+    if (informado is num) return informado.toInt().clamp(0, 10 * 60);
+
+    final timestamp = config['modoSilenciosoTimestamp'];
+    if (timestamp is! num || timestamp.toInt() <= 0) return 10 * 60;
+    final decorrido =
+        (DateTime.now().millisecondsSinceEpoch - timestamp.toInt()) ~/ 1000;
+    return (10 * 60 - decorrido).clamp(0, 10 * 60);
   }
 
   /// Reconfigura o aparelho e, se a chave mudou, atualiza a que o app guarda.

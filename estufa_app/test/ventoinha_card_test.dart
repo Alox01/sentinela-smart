@@ -6,6 +6,10 @@ Widget _card({
   EstadoVentoinha? ventoinha,
   VoidCallback? onTocar,
   VoidCallback? onAlternar,
+  bool sireneLigada = false,
+  bool alarmePausado = false,
+  bool alarmeAtivo = true,
+  int segundosAlarme = 0,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -15,7 +19,10 @@ Widget _card({
           umidade: 60,
           temperaturaAjuste: 90,
           umidadeAjuste: 60,
-          sireneLigada: false,
+          sireneLigada: sireneLigada,
+          alarmePausado: alarmePausado,
+          alarmeAtivo: alarmeAtivo,
+          segundosAteReativarAlarme: segundosAlarme,
           onSilenciarAlarme: () {},
           ventoinha: ventoinha,
           onTocarVentoinha: onTocar,
@@ -79,6 +86,23 @@ void main() {
       ),
     );
     expect(find.text('Espera · 1 min'), findsOneWidget);
+  });
+
+  testWidgets('legenda do alarme distingue ligado armado travado e desligado', (
+    tester,
+  ) async {
+    _telaDeCelular(tester);
+    await tester.pumpWidget(_card(sireneLigada: true));
+    expect(find.text('Ligado'), findsOneWidget);
+
+    await tester.pumpWidget(_card());
+    expect(find.text('Armado'), findsOneWidget);
+
+    await tester.pumpWidget(_card(alarmePausado: true, segundosAlarme: 541));
+    expect(find.text('Travado · 10 min'), findsOneWidget);
+
+    await tester.pumpWidget(_card(alarmeAtivo: false));
+    expect(find.text('Desligado'), findsOneWidget);
   });
 
   testWidgets('alarme e ventoinha ficam abaixo dos leds, lado a lado', (

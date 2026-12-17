@@ -15,6 +15,7 @@ class LeituraAparelhoCard extends StatelessWidget {
   final bool sireneLigada;
   final bool alarmePausado;
   final bool alarmeAtivo;
+  final int segundosAteReativarAlarme;
 
   /// Veredito do APARELHO sobre a temperatura: 'alta', 'baixa' ou 'ok'. O app
   /// nao recalcula - a borda e a fonte da verdade, e assim a sirene e o LED
@@ -42,6 +43,7 @@ class LeituraAparelhoCard extends StatelessWidget {
     required this.sireneLigada,
     this.alarmePausado = false,
     this.alarmeAtivo = true,
+    this.segundosAteReativarAlarme = 0,
     this.estadoTemperaturaAparelho = 'ok',
     this.folgaUmidade = 0,
     required this.onSilenciarAlarme,
@@ -158,6 +160,7 @@ class LeituraAparelhoCard extends StatelessWidget {
                           sireneLigada: sireneLigada,
                           pausado: alarmePausado,
                           ativo: alarmeAtivo,
+                          segundosAteReativar: segundosAteReativarAlarme,
                           onSilenciar: onSilenciarAlarme,
                           onAlternar: onAlternarAlarme,
                         ),
@@ -212,6 +215,7 @@ class _AlarmeStatus extends StatelessWidget {
   final bool sireneLigada;
   final bool pausado;
   final bool ativo;
+  final int segundosAteReativar;
   final VoidCallback onSilenciar;
   final VoidCallback? onAlternar;
 
@@ -219,12 +223,14 @@ class _AlarmeStatus extends StatelessWidget {
     required this.sireneLigada,
     required this.pausado,
     required this.ativo,
+    required this.segundosAteReativar,
     required this.onSilenciar,
     this.onAlternar,
   });
 
   @override
   Widget build(BuildContext context) {
+    final minutos = (segundosAteReativar / 60).ceil().clamp(1, 10);
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
@@ -302,7 +308,7 @@ class _AlarmeStatus extends StatelessWidget {
           !ativo
               ? 'Desligado'
               : pausado
-              ? 'Pausado'
+              ? 'Travado · $minutos min'
               : sireneLigada
               ? 'Ligado'
               : 'Armado',

@@ -167,6 +167,9 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
   do aparelho e usam timestamp LWW.
 - A tela diferencia os estados: ligado com cor viva, pausado/travado em laranja
   e desligado permanente apagado e riscado.
+- A legenda do alarme usa `Ligado` quando está disparando, `Armado` quando está
+  ativo sem disparo, `Travado · X min` durante o silêncio temporário e
+  `Desligado` após o comando permanente. A contagem vem do aparelho.
 - No controle automático, a ventoinha religa em `ajuste - 1 °F` e desliga em
   `ajuste + 1 °F`. A trava de 5 minutos é somente do toque curto manual; a
   espera de 5 minutos após chama é uma proteção separada.

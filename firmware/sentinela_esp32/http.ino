@@ -16,6 +16,7 @@ void handleStatus() {
   status["sinalWifi"] = wifiSinalPercent();
   status["ipLocal"] = WiFi.localIP().toString();  // ver empurrarLeituraNuvem()
   status["alarmeAtivo"] = alarmeAtivoAgora();
+  status["segundosAteReativarAlarme"] = segundosAteReativarAlarme();
   status["alertaTemperatura"] = alertaTemperatura;  // ver comentario em empurrarLeituraNuvem()
   status["alertaIncendio"] = (alertaLuz || riscoIncendioAgora());
   status["perigoChama"] = alertaLuz;
@@ -84,6 +85,7 @@ void handleSimple() {
   doc["mostrandoUmidade"] = mostrandoUmidade;
   doc["modoAjuste"] = modoAjuste;
   doc["buzzerSilenciado"] = estaSilenciado();
+  doc["segundosAteReativarAlarme"] = segundosAteReativarAlarme();
   // A DECISAO do controle de temperatura. O nome vem de quando ela so acendia um
   // LED; esse LED nao existe mais no aparelho, e hoje quem obedece a ela e o
   // rele da ventoinha.
