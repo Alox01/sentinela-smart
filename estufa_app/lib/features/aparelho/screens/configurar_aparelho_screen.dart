@@ -71,6 +71,7 @@ class ConfigurarAparelhoScreen extends StatefulWidget {
 /// A chave sai daqui em memoria, direto para o formulario - nao e persistida
 /// nem exibida em lugar nenhum pelo caminho.
 class DadosAparelhoConfigurado {
+  final String? nome;
   final String? endereco;
   final String? chave;
 
@@ -79,7 +80,12 @@ class DadosAparelhoConfigurado {
   /// uma primeira conexao local, e ate la nao lia nada pela nuvem.
   final String? idHardware;
 
-  const DadosAparelhoConfigurado({this.endereco, this.chave, this.idHardware});
+  const DadosAparelhoConfigurado({
+    this.nome,
+    this.endereco,
+    this.chave,
+    this.idHardware,
+  });
 }
 
 class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
@@ -88,6 +94,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
 
   final _rede = TextEditingController();
   final _senha = TextEditingController();
+  final _nomeEstufa = TextEditingController();
 
   /// Chave lida do proprio aparelho. Nunca exibida: existe so para seguir ao
   /// cadastro. Nula quando o firmware e anterior a 1.20.0.
@@ -305,6 +312,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     _pin.dispose();
     _rede.dispose();
     _senha.dispose();
+    _nomeEstufa.dispose();
     _ip.dispose();
     super.dispose();
   }
@@ -485,6 +493,10 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
   /// mesmo. Nao barra o cadastro - o aparelho pode so estar demorando a
   /// reiniciar, e travar o fluxo seria pior do que uma estufa a conferir depois.
   Future<void> _confirmarEUsar() async {
+    if (_pedeNomeDaEstufa && _nomeEstufa.text.trim().isEmpty) {
+      setState(() => _erro = 'Informe um nome para a estufa.');
+      return;
+    }
     // Revogacao nao passa pelo teste de alcance, e isto impede o pior acidente
     // desta tela.
     //
@@ -502,12 +514,17 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     if (!mounted) return;
     Navigator.of(context).pop(
       DadosAparelhoConfigurado(
+        nome: _pedeNomeDaEstufa ? _nomeEstufa.text.trim() : null,
         endereco: _nomeLocal,
         chave: _chaveDoAparelho,
         idHardware: _idDoAparelho,
       ),
     );
   }
+
+  bool get _pedeNomeDaEstufa =>
+      widget.uso == UsoDaConfiguracao.cadastro ||
+      widget.uso == UsoDaConfiguracao.apenasAcesso;
 
   Future<void> _conferirAlcance() async {
     final nome = _nomeLocal;
@@ -587,6 +604,10 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
   }
 
   Future<void> _salvar() async {
+    if (_pedeNomeDaEstufa && _nomeEstufa.text.trim().isEmpty) {
+      setState(() => _erro = 'Informe um nome para a estufa.');
+      return;
+    }
     // Na revogacao a rede nao e digitada: e a mesma em que o aparelho ja esta,
     // reenviada igual. So a chave muda.
     final rede = _revogando ? (_ssidDoAparelho ?? '') : _rede.text.trim();
@@ -1324,6 +1345,12 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         if (_firmwareSemIdentidade)
           _cartaoFirmwareAntigo()
         else if (_aparelhoRespondeu && _apenasAcesso) ...[
+          _campo(
+            controlador: _nomeEstufa,
+            rotulo: 'Nome da estufa',
+            dica: 'Ex.: Estufa 01',
+            limite: 24,
+          ),
           // Nada a preencher e nada a gravar: o aparelho ja esta configurado, e
           // este celular so quer a chave. O botao leva os dados ao cadastro.
           _cartaoPegarAcesso(),
@@ -1343,6 +1370,13 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           // devolveu a rede atual na identidade, e ela e reenviada igual.
           _cartaoConfirmarRevogacao(),
         ] else if (_aparelhoRespondeu) ...[
+          if (_pedeNomeDaEstufa)
+            _campo(
+              controlador: _nomeEstufa,
+              rotulo: 'Nome da estufa',
+              dica: 'Ex.: Estufa 01',
+              limite: 24,
+            ),
           _campo(
             controlador: _rede,
             rotulo: 'Rede Wi-Fi da propriedade',
@@ -1467,6 +1501,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     required String dica,
     bool senha = false,
     bool numerico = false,
+    int? limite,
     Widget? acao,
     VoidCallback? aoConfirmar,
   }) {
@@ -1476,7 +1511,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         controller: controlador,
         obscureText: senha,
         keyboardType: numerico ? TextInputType.number : null,
-        maxLength: numerico ? 4 : null,
+        maxLength: numerico ? 4 : limite,
         textInputAction: aoConfirmar != null ? TextInputAction.done : null,
         onSubmitted: aoConfirmar == null ? null : (_) => aoConfirmar(),
         style: const TextStyle(color: Colors.white),

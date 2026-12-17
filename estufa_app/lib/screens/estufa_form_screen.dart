@@ -375,7 +375,6 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     return true;
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -434,8 +433,13 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                       _buildAtalhoSimulador(),
                       const SizedBox(height: 22),
                     ],
-                    _buildEntradaFlutter(),
-                    const SizedBox(height: 26),
+                    // No cadastro, nome e endereco ja sao definidos no caminho
+                    // escolhido acima. Estes campos ficam visiveis somente na
+                    // edicao aberta pelos tres pontinhos.
+                    if (_editando) ...[
+                      _buildEntradaFlutter(),
+                      const SizedBox(height: 26),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -456,10 +460,13 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                         // Sem cor propria: usa o estilo padrao do tema, o mesmo
                         // do botao "Iniciar" da estufada (lilas, texto em caixa
                         // normal), para os botoes de acao nao destoarem.
-                        FilledButton(
-                          onPressed: _salvando ? null : _salvar,
-                          child: Text(_salvando ? 'Salvando...' : 'Salvar'),
-                        ),
+                        if (_editando ||
+                            (_nomeController.text.trim().isNotEmpty &&
+                                _ipController.text.trim().isNotEmpty))
+                          FilledButton(
+                            onPressed: _salvando ? null : _salvar,
+                            child: Text(_salvando ? 'Salvando...' : 'Salvar'),
+                          ),
                       ],
                     ),
                   ],
@@ -479,20 +486,19 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     UsoDaConfiguracao uso = UsoDaConfiguracao.cadastro,
   }) async {
     final dados = await Navigator.of(context).push<DadosAparelhoConfigurado>(
-      MaterialPageRoute(
-        builder: (_) => ConfigurarAparelhoScreen(uso: uso),
-      ),
+      MaterialPageRoute(builder: (_) => ConfigurarAparelhoScreen(uso: uso)),
     );
     if (dados == null || !mounted) return;
     setState(() {
+      if (dados.nome != null) _nomeController.text = dados.nome!;
       if (dados.endereco != null) _ipController.text = dados.endereco!;
       if (dados.chave != null) _chaveController.text = dados.chave!;
       if (dados.idHardware != null) {
         _idHardwareController.text = dados.idHardware!;
       }
     });
+    if (!_editando) await _salvar();
   }
-
 
   /// Derrama o convite nos campos. Vale para os dois caminhos — o texto colado
   /// e o QR lido pela camera —, para nao existir a chance de um deles preencher
@@ -576,12 +582,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       _ipController.text = 'simulador';
       _idHardwareController.text = 'ESP32_REALISTIC_V2';
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pronto. Toque em Salvar.'),
-        duration: Duration(seconds: 3),
-      ),
-    );
+    unawaited(_salvar());
   }
 
   Widget _buildAtalhoPegarAcesso() {
@@ -599,11 +600,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.key_outlined,
-              color: Colors.white54,
-              size: 22,
-            ),
+            const Icon(Icons.key_outlined, color: Colors.white54, size: 22),
             const SizedBox(width: 12),
             const Expanded(
               child: Column(
@@ -714,10 +711,6 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     );
   }
 
-
-
-
-
   Widget _buildNomeField() {
     return TextField(
       controller: _nomeController,
@@ -756,5 +749,4 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       ),
     );
   }
-
 }

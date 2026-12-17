@@ -133,10 +133,7 @@ void main() {
       await tester.pump();
 
       final aviso = tester.widget<Text>(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.byType(Text),
-        ),
+        find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)),
       );
       expect(aviso.data, ConviteEstufa.avisoIlegivel);
     });
@@ -193,15 +190,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpAndSettle();
 
-      // Na vista normal so aparecem nome e endereco: chave e id nao sao assunto
-      // do produtor e foram para "Opcoes avancadas".
-      expect(
-        tester
-            .widgetList<TextField>(find.byType(TextField))
-            .map((c) => c.controller?.text)
-            .toList(),
-        ['Estufa do Fundo', 'sentinela-215788.local'],
-      );
+      // O convite ja trouxe tudo: nao repete nome e endereco num segundo
+      // formulario, mas ainda oferece salvar o convite recebido.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Salvar'), findsOneWidget);
 
       // Chave e id nao tem campo nenhum nesta tela — nem escondido. O convite
       // preenche os dois por baixo, e e o que o cadastro grava.
@@ -209,7 +201,7 @@ void main() {
       expect(find.text('ID do aparelho'), findsNothing);
     });
 
-    testWidgets('sem convite continua o formulário em branco de sempre', (
+    testWidgets('sem convite pede escolher um caminho, sem nome e IP soltos', (
       tester,
     ) async {
       // A mesma tela serve aos tres caminhos (a mao, colar, QR). Este e o
@@ -222,14 +214,9 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpAndSettle();
 
-      expect(
-        tester
-            .widgetList<TextField>(find.byType(TextField))
-            .map((c) => c.controller?.text)
-            .toList(),
-        ['', ''],
-      );
-
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Salvar'), findsNothing);
+      expect(find.text('Conectar o aparelho ao Wi-Fi'), findsOneWidget);
       expect(find.text('Usar a estufa de demonstração'), findsOneWidget);
     });
   });

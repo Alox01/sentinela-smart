@@ -158,6 +158,17 @@ só entram quando temperatura/umidade passa para alta ou baixa, ou quando começ
 um alarme. Todo ponto desenhado tem bolinha e tooltip; hora sem leitura não cria
 ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 
+### Cadastro e edição da estufa
+
+- No primeiro cadastro, o nome da estufa fica na mesma tela da rede e da senha
+  do Wi-Fi. Ao concluir a configuração (ou pegar acesso de um aparelho já
+  configurado), o app cadastra a estufa automaticamente, sem voltar a pedir
+  nome, endereço e outro toque em `Salvar`.
+- Nome e `IP ou endereço` aparecem juntos somente em `Editar estufa`, aberto
+  pelos três pontinhos. Convites já trazem esses dados e a demonstração usa os
+  seus valores próprios, portanto nenhum desses caminhos expõe o formulário
+  antigo.
+
 ### Controles de alarme e ventoinha
 
 - Toque curto mantém a ação temporária: alarme pausado por 10 minutos e

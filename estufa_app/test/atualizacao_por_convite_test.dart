@@ -149,10 +149,7 @@ void main() {
 
     /// Abre o formulario como a home abre: numa rota propria, para o resultado
     /// devolvido ao fechar ser o mesmo que ela le.
-    Future<void> abrir(
-      WidgetTester tester, {
-      ConviteEstufa? comConvite,
-    }) async {
+    Future<void> abrir(WidgetTester tester, {ConviteEstufa? comConvite}) async {
       // O formulario tem ~1.000 px de conteudo; numa janela padrao o botao
       // "Salvar" ficaria fora da tela e o toque nao encontraria alvo.
       tester.view.physicalSize = const Size(1000, 2400);
@@ -201,10 +198,7 @@ void main() {
       // em qual esta prestes a mexer.
       expect(find.text('Atualizar "Estufa do Fundo"?'), findsOneWidget);
       // O QUE muda, e nao um "OK?" generico.
-      expect(
-        find.text('Atualizar a chave e o endereço'),
-        findsOneWidget,
-      );
+      expect(find.text('Atualizar a chave e o endereço'), findsOneWidget);
       expect(
         find.textContaining('para de responder até alguém ir até ele'),
         findsOneWidget,
@@ -281,41 +275,15 @@ void main() {
       expect(find.textContaining('Não há o que atualizar'), findsOneWidget);
     });
 
-
-    testWidgets('digitado à mão, sem convite, a recusa continua valendo', (
-      tester,
-    ) async {
-      // Sem convite nao ha autoridade para mexer numa estufa que funciona, e a
-      // recusa de sempre vale. O conflito alcancavel a mao e o de ENDERECO: o
-      // campo de id saiu da tela, entao apontar duas estufas ao mesmo aparelho
-      // por id digitado deixou de ser possivel — fechado por construcao, e nao
-      // por guarda.
+    testWidgets('cadastro não mostra nome, IP, chave nem id', (tester) async {
       await abrir(tester);
 
-      await tester.enterText(find.byType(TextField).at(0), 'Estufa Nova');
-      await tester.enterText(find.byType(TextField).at(1), '192.168.0.50');
-      await tester.pump();
-
-      await salvar(tester);
-
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(repositorio.atualizacoes, isEmpty);
-      expect(repositorio.salvamentos, isEmpty);
-      expect(
-        find.textContaining('já usa este endereço'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a tela de cadastro não pede chave nem id', (tester) async {
-      // O que substituiu a recusa por id: nao ha onde digitar um. Os tres
-      // caminhos de entrada preenchem os dois sozinhos.
-      await abrir(tester);
-
+      expect(find.text('Nome (ex: Estufa 01)'), findsNothing);
+      expect(find.text('IP ou endereço'), findsNothing);
       expect(find.text('Chave de acesso'), findsNothing);
       expect(find.text('ID do aparelho'), findsNothing);
       expect(find.text('Opções avançadas'), findsNothing);
-      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.byType(TextField), findsNothing);
     });
   });
 }
