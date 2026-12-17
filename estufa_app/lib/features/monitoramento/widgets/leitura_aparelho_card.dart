@@ -118,19 +118,6 @@ class LeituraAparelhoCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: _AlarmeStatus(
-                          sireneLigada: sireneLigada,
-                          pausado: alarmePausado,
-                          ativo: alarmeAtivo,
-                          onSilenciar: onSilenciarAlarme,
-                          onAlternar: onAlternarAlarme,
-                        ),
-                      ),
-                      const VerticalDivider(
-                        color: Colors.white10,
-                        thickness: 1,
-                      ),
-                      Expanded(
                         child: _IndicadoresGrandeza(
                           titulo: 'TEMPERATURA',
                           icone: Icons.thermostat,
@@ -159,28 +146,39 @@ class LeituraAparelhoCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (ventoinha != null) ...[
-                  const SizedBox(height: 16),
-                  const Divider(color: Colors.white10, thickness: 1),
-                  const SizedBox(height: 16),
-                  Row(
+                const SizedBox(height: 18),
+                const Divider(color: Colors.white10, thickness: 1),
+                const SizedBox(height: 18),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: _VentoinhaStatus(
-                          estado: ventoinha!,
-                          onTocar: onTocarVentoinha,
-                          onAlternar: onAlternarVentoinha,
+                        child: _AlarmeStatus(
+                          sireneLigada: sireneLigada,
+                          pausado: alarmePausado,
+                          ativo: alarmeAtivo,
+                          onSilenciar: onSilenciarAlarme,
+                          onAlternar: onAlternarAlarme,
                         ),
                       ),
-                      // Reserva o mesmo espaço das divisórias da faixa acima,
-                      // sem fazê-las descer ao lado da ventoinha.
-                      const SizedBox(width: 16),
-                      const Expanded(child: SizedBox.shrink()),
-                      const SizedBox(width: 16),
-                      const Expanded(child: SizedBox.shrink()),
+                      if (ventoinha != null) ...[
+                        const VerticalDivider(
+                          color: Colors.white10,
+                          thickness: 1,
+                        ),
+                        Expanded(
+                          child: _VentoinhaStatus(
+                            estado: ventoinha!,
+                            onTocar: onTocarVentoinha,
+                            onAlternar: onAlternarVentoinha,
+                          ),
+                        ),
+                      ] else
+                        const Expanded(child: SizedBox.shrink()),
                     ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -280,14 +278,14 @@ class _AlarmeStatus extends StatelessWidget {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               // Alto-falante (nao sino): este botao e da sirene/buzzer fisico. O
               // sino ficou reservado as notificacoes do app.
               child: Icon(
                 ativo && sireneLigada
                     ? Icons.campaign
                     : Icons.campaign_outlined,
-                size: 32,
+                size: 34,
                 color: !ativo
                     ? Colors.white24
                     : pausado
@@ -451,7 +449,7 @@ class _VentoinhaStatus extends StatelessWidget {
               child: IconeVentoinha(
                 cor: cor,
                 riscada: segurada || !estado.ativa,
-                tamanho: 36,
+                tamanho: 38,
               ),
             ),
           ),

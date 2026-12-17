@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Espera · 1 min'), findsOneWidget);
   });
 
-  testWidgets('a ventoinha fica embaixo do alarme, na mesma coluna', (
+  testWidgets('alarme e ventoinha ficam abaixo dos leds, lado a lado', (
     tester,
   ) async {
     _telaDeCelular(tester);
@@ -90,24 +90,22 @@ void main() {
     );
     final alarme = tester.getCenter(find.text('ALARME'));
     final ventoinha = tester.getCenter(find.text('VENTOINHA'));
-    expect(ventoinha.dy, greaterThan(alarme.dy));
-    expect(ventoinha.dx, moreOrLessEquals(alarme.dx, epsilon: 1));
+    final temperatura = tester.getCenter(find.text('TEMPERATURA'));
+    final umidade = tester.getCenter(find.text('UMIDADE'));
+    expect(alarme.dy, greaterThan(temperatura.dy));
+    expect(ventoinha.dy, greaterThan(umidade.dy));
+    expect(ventoinha.dy, moreOrLessEquals(alarme.dy, epsilon: 1));
+    expect(alarme.dx, lessThan(ventoinha.dx));
   });
 
-  testWidgets('divisorias verticais terminam antes da ventoinha', (
-    tester,
-  ) async {
+  testWidgets('cada faixa tem apenas a sua divisoria central', (tester) async {
     _telaDeCelular(tester);
     await tester.pumpWidget(
       _card(ventoinha: const EstadoVentoinha(ligada: true, travada: false)),
     );
 
-    final topoVentoinha = tester.getTopLeft(find.text('VENTOINHA')).dy;
     expect(find.byType(VerticalDivider), findsNWidgets(2));
-    for (final divisor in find.byType(VerticalDivider).evaluate()) {
-      final parteBaixa = tester.getBottomLeft(find.byWidget(divisor.widget)).dy;
-      expect(parteBaixa, lessThan(topoVentoinha));
-    }
+    expect(find.byType(Divider), findsNWidgets(2));
   });
 
   testWidgets('cabe numa tela estreita sem estourar', (tester) async {
