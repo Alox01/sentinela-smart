@@ -162,8 +162,9 @@ ponto. Um desvio que continua não repete bolinhas a cada 10 minutos.
 
 - Toque curto mantém a ação temporária: alarme pausado por 10 minutos e
   ventoinha travada por até 5 minutos. Outro toque no alarme pausado encerra o
-  silêncio imediatamente; enquanto o primeiro comando ainda está sendo
-  confirmado, o app apenas informa que o alarme já está travado.
+  silêncio imediatamente, inclusive quando o primeiro comando ainda está sendo
+  confirmado. O comando de destravar tem timestamp mais novo e vence o de
+  travar quando os dois chegam ao aparelho.
 - Segurar por 3 segundos alterna o estado permanente. O alarme usa
   `buzzerAtivo`; a ventoinha usa `ventoinhaAtiva`. Ambos sobrevivem ao reinício
   do aparelho e usam timestamp LWW.

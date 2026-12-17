@@ -782,13 +782,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   }
 
   Future<void> _silenciarAlarme() async {
-    if (_silencioPendente) {
-      _mostrarMensagemTopo(
-        'Alarme já está travado. Aguarde o aparelho confirmar.',
-      );
-      return;
-    }
-    if (_alarmePausado) {
+    // O segundo toque tambem precisa cancelar um silencio que ainda esta a
+    // caminho. Os comandos levam timestamp, portanto o `false` mais novo vence
+    // o `true` anterior mesmo se a nuvem entregar os dois quase juntos.
+    if (_silencioPendente || _alarmePausado) {
       await _destravarAlarme();
       return;
     }
@@ -825,8 +822,12 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   }
 
   Future<void> _destravarAlarme() async {
+    final pendenteAntes = _silencioPendente;
+    final solicitadoAntes = _silencioSolicitadoEmMs;
     final segundosAntes = _segundosAteReativarAlarme;
     setState(() {
+      _silencioPendente = false;
+      _silencioSolicitadoEmMs = null;
       _alarmePausado = false;
       _segundosAteReativarAlarme = 0;
     });
@@ -836,6 +837,8 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     }, mensagemSucesso: 'Alarme destravado.');
     if (!mounted || enviado) return;
     setState(() {
+      _silencioPendente = pendenteAntes;
+      _silencioSolicitadoEmMs = solicitadoAntes;
       _alarmePausado = true;
       _segundosAteReativarAlarme = segundosAntes;
     });
