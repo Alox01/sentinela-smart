@@ -36,6 +36,9 @@ struct EstadoEstufa {
   // Leitura chegou e ainda nao foi respondida. A resposta e o que faz a estufa
   // parar de trocar de canal; sai do laco, nao do callback do radio.
   bool respostaPendente = false;
+  // O SD divide o SPI com a tela; gravar do callback do radio (tarefa do
+  // Wi-Fi) disputava o barramento com o LVGL. Grava do laco.
+  bool gravarSdPendente = false;
   unsigned long recebidoEmMs = 0;
   unsigned long enviadoNuvemEmMs = 0;
 };
@@ -44,6 +47,11 @@ EstadoEstufa estufas[MAX_ESTUFAS];
 WebServer servidor(80);
 Preferences prefs;
 bool sdOk = false;
+uint32_t pacotesRecebidos = 0;
+uint32_t pacotesInvalidos = 0;
+int ultimoTamanho = 0;
+uint8_t ultimoMac[6]{};
+int ultimoRssi = 0;
 lv_obj_t* titulo = nullptr;
 lv_obj_t* resumo = nullptr;
 lv_obj_t* rodape = nullptr;
@@ -171,10 +179,24 @@ void aoReceber(const esp_now_recv_info_t* info, const uint8_t* dados,
 void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
   const int rssi = 0;
 #endif
+  // Diagnostico: conta TUDO que chega pelo radio, valido ou nao. Com "0
+  // estufas" e o que separa "nada chega" (canal, distancia, estufa sem o
+  // firmware) de "chega e e recusado" (protocolo).
+  portENTER_CRITICAL(&mux);
+  ++pacotesRecebidos;
+  ultimoTamanho = tamanho;
+  memcpy(ultimoMac, mac, 6);
+  ultimoRssi = rssi;
+  portEXIT_CRITICAL(&mux);
   if (tamanho == sizeof(Leitura)) {
     Leitura pacote{};
     memcpy(&pacote, dados, sizeof(pacote));
-    if (!valido(pacote, Tipo::leitura)) return;
+    if (!valido(pacote, Tipo::leitura)) {
+      portENTER_CRITICAL(&mux);
+      ++pacotesInvalidos;
+      portEXIT_CRITICAL(&mux);
+      return;
+    }
     portENTER_CRITICAL(&mux);
     EstadoEstufa* e = localizar(pacote.cabecalho.chipId, true);
     // Estufa que reiniciou volta a contar do 1. So comparar a sequencia fazia o
@@ -196,8 +218,8 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
       e->rssi = rssi;
       e->recebidoEmMs = millis();
     }
+    if (e != nullptr) e->gravarSdPendente = true;
     portEXIT_CRITICAL(&mux);
-    if (e != nullptr) anexarSd(*e);
   }
 }
 
@@ -416,6 +438,23 @@ void rotaEsquecerWifi() { salvarWifiEReiniciar("", ""); }
 // so uma leitura em treze chegava.
 void responderLeituras() {
   for (auto& e : estufas) {
+    portENTER_CRITICAL(&mux);
+    const bool gravar = e.usado && e.gravarSdPendente;
+    e.gravarSdPendente = false;
+    EstadoEstufa copia = e;
+    portEXIT_CRITICAL(&mux);
+    if (gravar) anexarSd(copia);
+  }
+  static uint32_t contadosAntes = 0;
+  if (pacotesRecebidos != contadosAntes) {
+    contadosAntes = pacotesRecebidos;
+    Serial.printf("[hub] radio: %u pacotes (%u invalidos), ultimo %d bytes "
+                  "de %02X:%02X:%02X:%02X:%02X:%02X, %d dBm\n",
+                  (unsigned)pacotesRecebidos, (unsigned)pacotesInvalidos,
+                  ultimoTamanho, ultimoMac[0], ultimoMac[1], ultimoMac[2],
+                  ultimoMac[3], ultimoMac[4], ultimoMac[5], ultimoRssi);
+  }
+  for (auto& e : estufas) {
     uint8_t mac[6];
     uint64_t chipId;
     portENTER_CRITICAL(&mux);
@@ -495,7 +534,8 @@ void atualizarTela() {
     ++total;
     if (millis() - e.recebidoEmMs <= SEM_SINAL_MS) ++online;
   }
-  lv_label_set_text_fmt(resumo, "%d estufa(s)  |  %d online", total, online);
+  lv_label_set_text_fmt(resumo, "%d estufa(s)  |  %d online\nradio: %u pacotes",
+                        total, online, (unsigned)pacotesRecebidos);
   const String ip = WiFi.status() == WL_CONNECTED
                         ? WiFi.localIP().toString()
                         : WiFi.softAPIP().toString();
