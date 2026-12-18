@@ -8,6 +8,7 @@ import '../models/preferencias_notificacao.dart';
 import '../services/controle_buzzer_global.dart';
 import '../services/preferencias_notificacao_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/monitor_local_service.dart';
 
 /// Preferencias de notificacao (o que avisar / tocar) — globais, valem para
 /// todas as estufas. O alarme fisico (buzzer de temperatura) tambem e global:
@@ -23,6 +24,7 @@ class NotificacoesScreen extends StatefulWidget {
 class _NotificacoesScreenState extends State<NotificacoesScreen> {
   final _servico = PreferenciasNotificacaoService.instance;
   final _buzzer = ControleBuzzerGlobal.instance;
+  final _monitorLocal = MonitorLocalService.instance;
 
   // O "Nao perturbe" so existe no Android; nas outras plataformas o cartao nem
   // aparece, em vez de mostrar um botao que nao faz nada.
@@ -161,6 +163,7 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
       if (confirma != true) return;
     }
     await _servico.atualizar(_servico.preferencias.comEvento(evento, nova));
+    if (_monitorLocal.ativo) await _monitorLocal.sincronizarEstufas();
   }
 
   Future<bool?> _confirmarDesligarIncendio() {
@@ -254,6 +257,54 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     );
   }
 
+  Widget _cartaoMonitorLocal() {
+    return AnimatedBuilder(
+      animation: _monitorLocal,
+      builder: (context, _) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C1C1E),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.lightGreenAccent.withValues(alpha: 0.3),
+          ),
+        ),
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(
+            Icons.shield_outlined,
+            color: Colors.lightGreenAccent,
+          ),
+          title: const Text(
+            'Monitoramento local em segundo plano',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          subtitle: const Text(
+            'Monitora somente alarmes pela rede local, direto do aparelho ou '
+            'do Hub. Fora dessa rede, não toca. O Android mantém uma '
+            'notificação fixa enquanto estiver ativo.',
+            style: TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+          value: _monitorLocal.ativo,
+          onChanged: (valor) async {
+            await _monitorLocal.definir(valor);
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  valor
+                      ? 'Monitoramento local ativado.'
+                      : 'Monitoramento local desativado.',
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -287,6 +338,7 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (_ehAndroid && _modoDeSom != 'normal') _cartaoModoDeSom(),
+                if (_ehAndroid) _cartaoMonitorLocal(),
                 // Sem o agendamento no escopo do TCC, o lembrete dele nunca
                 // toca — e um interruptor para um aviso que nao existe so
                 // confunde. Ver `escopo.dart`.

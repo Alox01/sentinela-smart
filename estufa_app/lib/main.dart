@@ -7,6 +7,7 @@ import 'escopo.dart';
 import 'features/agendamento/services/agendamento_service.dart';
 import 'features/notificacoes/services/preferencias_notificacao_service.dart';
 import 'features/notificacoes/services/push_notification_service.dart';
+import 'features/notificacoes/services/monitor_local_service.dart';
 import 'screens/home_screen.dart';
 import 'services/isar_service.dart';
 
@@ -81,6 +82,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen>
     // interruptores; nao bloqueia o boot se falhar.
     await PreferenciasNotificacaoService.instance.carregar();
     await IsarService.instance.init().timeout(const Duration(seconds: 20));
+    await MonitorLocalService.instance.carregarESincronizar();
     await PushNotificationService.instance.inicializar();
     // Reagenda os avisos de ajuste: reiniciar o celular apaga os alarmes do
     // sistema, e nem todo fabricante entrega o BOOT_COMPLETED que o plugin

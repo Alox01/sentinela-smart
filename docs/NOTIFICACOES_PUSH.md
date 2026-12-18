@@ -352,7 +352,30 @@ celular não tiver dados móveis, ninguém acorda o produtor remotamente — pus
 exige internet no celular, e o aparelho morreu junto. A saída real é um hub com
 bateria e canal fora da banda (GSM/SMS); ver `VIABILIDADE_COMERCIAL.md`.
 
-## Pós-TCC: aviso local de aparelho sem comunicação (não implementado)
+## Monitoramento local de alarmes em segundo plano (18/12/2026)
+
+Implementado na edição completa do aplicativo Android. Na tela **Notificações**,
+o produtor pode ativar `Monitoramento local em segundo plano`. Um serviço do
+Android consulta a cada 8 segundos o `/status` dos endereços cadastrados,
+diretamente no aparelho ou no Hub ESP-NOW, e mantém somente a detecção de:
+
+- incêndio/chama;
+- temperatura muito elevada;
+- alarme de temperatura do processo.
+
+O Hub não envia uma notificação Android por conta própria: ele recebe a leitura
+da estufa por ESP-NOW e a oferece no mesmo formato de `/status`; o celular
+consulta esse estado e gera a notificação local. Assim, o caminho funciona sem
+internet e sem Firebase, mas somente enquanto o celular consegue alcançar o Hub
+ou o aparelho pela rede local. Fora da propriedade, o serviço exibe que os
+alarmes locais estão pausados e não gera falso alarme.
+
+O serviço respeita os interruptores globais `Notificar` e `Tocar e vibrar`. É
+opt-in, usa uma notificação permanente exigida pelo Android e não reinicia
+sozinho após o celular ser reiniciado até o aplicativo ser aberto novamente.
+`Forçar parada` também encerra o serviço. A sirene física continua independente.
+
+### Aviso local de aparelho sem comunicação (ainda não implementado)
 
 > **FORA DO ESCOPO DO TCC.** Esta seção registra uma possibilidade de produto
 > para depois da apresentação. Ela não é requisito, entrega, pendência nem parte
@@ -541,10 +564,9 @@ configurações do sistema; o app não pode contornar essa escolha.
    o som longo em volume de alarme resolve a maior parte do problema.
 7. **Ajustes finos:** link para abrir a estufa certa no app, eventual exceção
    de preferência por estufa.
-8. **Pós-TCC — fora do escopo:** watchdog local em segundo plano. Não entra no
-   APK, na apresentação nem nos critérios de conclusão do TCC. Se for
-   implementado depois, fica apenas na edição completa do app. A especificação
-   está em "Pós-TCC: aviso local de aparelho sem comunicação".
+8. **Pós-TCC — parcial:** o monitor local dos alarmes de fogo e temperatura foi
+   implementado na edição completa em 18/12/2026. O watchdog de **ausência de
+   comunicação por 3 minutos** continua apenas especificado e não implementado.
 
 ## Como ligar o push (configuração)
 
@@ -578,9 +600,10 @@ registrou o token (abrir o app com internet e a estufa cadastrada).
 
 **A arquitetura push original está implementada** (24/07/2026), incluindo a
 tela de preferências, o som e a vibração e a camada FCM com o app fechado — esta
-última **confirmada em campo**. O plano posterior de watchdog local em segundo
-plano, acrescentado em 21/10/2026, ainda não está implementado e está
-explicitamente **fora do escopo do TCC**.
+última **confirmada em campo**. O monitor local dos alarmes de fogo e temperatura
+foi implementado em 18/12/2026 na edição completa. O plano posterior de watchdog
+de ausência de comunicação, acrescentado em 21/10/2026, continua não
+implementado e explicitamente fora do escopo do TCC.
 
 Além do proposto, foram acrescentados: som em **volume de alarme** com opção de
 furar o "Não perturbe" (canal `sentinela_critico_v3`), o **watchdog de silêncio**

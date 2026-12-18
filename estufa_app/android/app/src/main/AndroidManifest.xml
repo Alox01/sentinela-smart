@@ -3,6 +3,8 @@
          adiciona INTERNET automaticamente em debug/profile). -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <!-- Agendamento de ajuste ("erguer para 120 F as 14h"). O alarme exato e o
          que faz o aviso sair na hora marcada mesmo com o celular em repouso
          (Doze); sem ele o Android agrupa e pode atrasar bastante. USE_EXACT_ALARM
@@ -60,6 +62,14 @@
                 <data android:scheme="sentinela" android:host="convite"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".LocalAlarmMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitoramento local contínuo de alarmes de segurança da estufa" />
+        </service>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="sentinela_alertas" />

@@ -11,6 +11,7 @@ class MainActivity : FlutterActivity() {
     // app precisa saber se o celular esta mudo para avisar que nenhum alerta
     // vai tocar - inclusive o de incendio.
     private val canalSistema = "sentinela/nao_perturbe"
+    private val canalMonitorLocal = "sentinela/monitor_local"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,6 +38,27 @@ class MainActivity : FlutterActivity() {
                 }
             } else {
                 resultado.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            canalMonitorLocal,
+        ).setMethodCallHandler { call, resultado ->
+            try {
+                when (call.method) {
+                    "configurar" -> {
+                        val ativo = call.argument<Boolean>("ativo") == true
+                        val estufas = call.argument<String>("estufas") ?: "[]"
+                        LocalAlarmMonitorService.configurar(this, ativo, estufas)
+                        resultado.success(true)
+                    }
+                    "estado" -> resultado.success(
+                        LocalAlarmMonitorService.estaAtivo(this),
+                    )
+                    else -> resultado.notImplemented()
+                }
+            } catch (erro: Exception) {
+                resultado.error("monitor_local", erro.message, null)
             }
         }
     }
