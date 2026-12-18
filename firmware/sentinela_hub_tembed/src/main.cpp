@@ -19,7 +19,12 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.2.0";
+constexpr char VERSAO_HUB[] = "hub-0.2.1";
+// Canal de reserva da rede da propriedade. Quando o Hub ainda nao tem as
+// credenciais do roteador, precisa permanecer no mesmo canal da estufa para o
+// ESP-NOW funcionar. Ao conectar no Wi-Fi salvo, o ESP32 acompanha o canal do
+// roteador automaticamente.
+constexpr uint8_t CANAL_WIFI_RESERVA = 8;
 
 struct EstadoEstufa {
   bool usado = false;
@@ -563,7 +568,7 @@ void carregarConfig() {
 
 void iniciarWifi() {
   WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP("Sentinela-Hub", "sentinela123");
+  WiFi.softAP("Sentinela-Hub", "sentinela123", CANAL_WIFI_RESERVA);
   if (!wifiSsid.isEmpty()) {
     WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
     // Relogio para o timestampLeitura do /status. Pega sozinho quando a
@@ -580,6 +585,12 @@ void iniciarRadio() {
   const esp_err_t r = esp_now_init();
   Serial.printf("[hub] ESP-NOW: %s\n", r == ESP_OK ? "iniciado" : esp_err_to_name(r));
   if (r != ESP_OK) return;
+  if (wifiSsid.isEmpty()) {
+    const esp_err_t canal =
+        esp_wifi_set_channel(CANAL_WIFI_RESERVA, WIFI_SECOND_CHAN_NONE);
+    Serial.printf("[hub] canal ESP-NOW de reserva: %u (%s)\n",
+                  CANAL_WIFI_RESERVA, esp_err_to_name(canal));
+  }
   esp_now_register_recv_cb(aoReceber);
   esp_now_peer_info_t broadcast{};
   memset(broadcast.peer_addr, 0xFF, 6);
