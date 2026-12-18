@@ -202,3 +202,44 @@ test('remover sem idHardware apaga a inscricao inteira do celular', async () => 
   assert.equal(status, 200);
   assert.deepEqual(recebido, { tokenPush: 'fcm', idHardware: null });
 });
+
+test('sincronizar com a chave de um aparelho passa pela porteira real', async () => {
+  // 18/12/2026: o app mandava a chave sem dizer de qual aparelho ela era, e a
+  // porteira, sem idHardware no pedido, so aceitava o token universal - 401 em
+  // todos os pedidos, dias seguidos no log. Este teste usa a porteira de
+  // verdade: sem idHardware recusa, com o idHardware dono da chave aceita.
+  const { createAuthMiddleware } = require('../auth');
+  const authMiddleware = createAuthMiddleware('', {
+    chaveDoAparelho: async (id) => (id === 'ESP32_AAAAAAAAAAAA' ? 'chave-a' : null),
+  });
+  const app = express();
+  app.use(express.json());
+  app.use(
+    criarRotasPush({
+      db: { reconciliarDispositivosPush: async () => ({ removidas: 2 }) },
+      authMiddleware,
+      push: {},
+      alertas: {},
+    }),
+  );
+  const cabecalho = { authorization: 'Bearer chave-a' };
+
+  const semDono = await chamar(app, '/push/dispositivos/sincronizar', {
+    method: 'POST',
+    headers: cabecalho,
+    body: { tokenPush: 'fcm', idHardwares: ['ESP32_AAAAAAAAAAAA'] },
+  });
+  const comDono = await chamar(app, '/push/dispositivos/sincronizar', {
+    method: 'POST',
+    headers: cabecalho,
+    body: {
+      tokenPush: 'fcm',
+      idHardwares: ['ESP32_AAAAAAAAAAAA'],
+      idHardware: 'ESP32_AAAAAAAAAAAA',
+    },
+  });
+
+  assert.equal(semDono.status, 401);
+  assert.equal(comDono.status, 200);
+  assert.equal(comDono.corpo.removidas, 2);
+});

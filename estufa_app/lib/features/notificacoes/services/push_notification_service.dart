@@ -279,6 +279,43 @@ class PushNotificationService {
     }
   }
 
+  /// Monta o pedido de `/push/dispositivos/sincronizar`.
+  ///
+  /// A chave de qualquer estufa serve, porque a rota fala do CELULAR e nao de
+  /// um aparelho. Mas ela tem de ir junto com o `idHardware` DA MESMA estufa:
+  /// a nuvem confere a chave contra o aparelho citado no pedido, e sem
+  /// `idHardware` no corpo nao ha com o que conferir. Era assim ate 18/12/2026:
+  /// o pedido levava so a lista `idHardwares`, a nuvem respondia 401 a todos e
+  /// a limpeza nunca rodou - inscricoes de agosto continuavam no banco.
+  @visibleForTesting
+  static ({String? chave, Map<String, Object> corpo}) pedidoDeSincronizacao(
+    String tokenPush,
+    List<EstufaEntity> estufas,
+  ) {
+    final ids = estufas
+        .map((e) => e.idHardware?.trim())
+        .where((id) => id != null && id.isNotEmpty)
+        .cast<String>()
+        .toList();
+    EstufaEntity? dona;
+    for (final estufa in estufas) {
+      final chave = estufa.tokenAcesso?.trim();
+      final id = estufa.idHardware?.trim();
+      if (chave != null && chave.isNotEmpty && id != null && id.isNotEmpty) {
+        dona = estufa;
+        break;
+      }
+    }
+    return (
+      chave: dona?.tokenAcesso?.trim(),
+      corpo: {
+        'tokenPush': tokenPush,
+        'idHardwares': ids,
+        if (dona != null) 'idHardware': dona.idHardware!.trim(),
+      },
+    );
+  }
+
   /// Conta a nuvem quais estufas este celular acompanha, para ela descartar o
   /// resto. Apagar uma a uma nao bastava: o DELETE de uma estufa removida pode
   /// se perder, e nada tentava de novo — o vigia seguia olhando um aparelho que
@@ -288,23 +325,14 @@ class PushNotificationService {
     final uri = _uriPush('/push/dispositivos/sincronizar');
     if (token == null || uri == null) return;
 
-    final ids = estufas
-        .map((e) => e.idHardware?.trim())
-        .where((id) => id != null && id.isNotEmpty)
-        .cast<String>()
-        .toList();
-    // A chave de qualquer estufa serve: a rota fala do CELULAR, nao de um
-    // aparelho. Sem nenhuma estufa, so a lista vazia importa.
-    final chave = estufas
-        .map((e) => e.tokenAcesso)
-        .firstWhere((t) => t != null && t.isNotEmpty, orElse: () => null);
+    final pedido = pedidoDeSincronizacao(token, estufas);
 
     try {
       await http
           .post(
             uri,
-            headers: _headersJson(chave),
-            body: jsonEncode({'tokenPush': token, 'idHardwares': ids}),
+            headers: _headersJson(pedido.chave),
+            body: jsonEncode(pedido.corpo),
           )
           .timeout(const Duration(seconds: 8));
     } catch (erro) {
