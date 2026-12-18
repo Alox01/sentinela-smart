@@ -23,6 +23,17 @@ pio run
 
 O binário fica em `.pio/build/t_embed_cc1101_plus/firmware.bin`.
 
+Há dois alvos porque o fabricante possui revisões com pinos diferentes:
+
+```powershell
+pio run -e t_embed_cc1101_plus
+pio run -e t_embed_cc1101_plus_v2
+```
+
+O segundo gera
+`.pio/build/t_embed_cc1101_plus_v2/firmware.bin` e deve ser usado somente no
+T-Embed Plus V2.
+
 ## Primeira configuração
 
 Enquanto a tela completa de configuração não está pronta, as credenciais são
