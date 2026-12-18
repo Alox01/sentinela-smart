@@ -43,6 +43,7 @@ bool sdOk = false;
 lv_obj_t* titulo = nullptr;
 lv_obj_t* resumo = nullptr;
 lv_obj_t* rodape = nullptr;
+lv_obj_t* bateria = nullptr;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
 String wifiSsid;
@@ -281,7 +282,51 @@ void rotaPagina() {
   servidor.send(200, "text/html; charset=utf-8", pagina);
 }
 
+// Canto de cima, a direita: icone em 5 niveis, porcentagem e raio quando
+// carregando. Le o medidor BQ27220 e o carregador BQ25896 a cada 5 s; a
+// leitura e por I2C e nao precisa ser mais frequente que isso.
+void atualizarBateria() {
+  static unsigned long ultima = 0;
+  if (ultima != 0 && millis() - ultima < 5000) return;
+  ultima = millis();
+
+  LilyGoPowerSnapshot energia;
+  if (!instance.readPowerSnapshot(energia) || !energia.batteryPercent.valid ||
+      (energia.batteryPresentValid && !energia.batteryPresent)) {
+    // Sem bateria (so no USB) ou medidor fora: mostra so a tomada, se houver.
+    lv_label_set_text(bateria, energia.vbusPresent ? LV_SYMBOL_USB : "");
+    return;
+  }
+
+  int pct = (int)(energia.batteryPercent.value + 0.5f);
+  if (pct < 0) pct = 0;
+  if (pct > 100) pct = 100;
+  const char* icone = pct >= 90   ? LV_SYMBOL_BATTERY_FULL
+                      : pct >= 65 ? LV_SYMBOL_BATTERY_3
+                      : pct >= 40 ? LV_SYMBOL_BATTERY_2
+                      : pct >= 15 ? LV_SYMBOL_BATTERY_1
+                                  : LV_SYMBOL_BATTERY_EMPTY;
+  const char* raio = energia.charging ? LV_SYMBOL_CHARGE " " : "";
+  lv_label_set_text_fmt(bateria, "%s%s %d%%", raio, icone, pct);
+
+  static int pctAnterior = -1;
+  static bool carregandoAntes = false;
+  if (pct != pctAnterior || energia.charging != carregandoAntes) {
+    pctAnterior = pct;
+    carregandoAntes = energia.charging;
+    Serial.printf("[hub] bateria: %d%% %s (USB %s)\n", pct,
+                  energia.charging ? "carregando" : "sem carregar",
+                  energia.vbusPresent ? "ligado" : "desligado");
+  }
+
+  lv_color_t cor = energia.charging ? lv_palette_main(LV_PALETTE_GREEN)
+                   : pct < 15       ? lv_palette_main(LV_PALETTE_RED)
+                                    : lv_color_white();
+  lv_obj_set_style_text_color(bateria, cor, 0);
+}
+
 void atualizarTela() {
+  atualizarBateria();
   static unsigned long ultima = 0;
   if (millis() - ultima < 1000) return;
   ultima = millis();
@@ -342,6 +387,9 @@ void setup() {
   lv_obj_set_style_text_align(rodape, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(rodape, LV_ALIGN_BOTTOM_MID, 0, -12);
   lv_label_set_text(rodape, "Iniciando rede...");
+  bateria = lv_label_create(lv_screen_active());
+  lv_obj_align(bateria, LV_ALIGN_TOP_RIGHT, -6, 4);
+  lv_label_set_text(bateria, "");
 
   // Entrega a primeira tela antes de tocar no radio ou no microSD. No modelo
   // Plus, SD/CC1101/nRF24 compartilham o SPI; uma falha de montagem nao pode
@@ -354,6 +402,12 @@ void setup() {
   carregarConfig();
   iniciarWifi();
   iniciarRadio();
+
+  // O instance.begin() ja monta o microSD. A versao de diagnostico 0.1.1 tirou
+  // a linha que guardava o resultado, e o rodape dizia "SD: ausente" com o
+  // cartao funcionando (18/12/2026). Se o begin nao montou, tenta uma vez.
+  sdOk = instance.isCardReady() || instance.installSD();
+  Serial.printf("[hub] microSD: %s\n", sdOk ? "montado" : "ausente");
 
   servidor.on("/", HTTP_GET, rotaPagina);
   servidor.on("/estufas", HTTP_GET, rotaEstufas);
