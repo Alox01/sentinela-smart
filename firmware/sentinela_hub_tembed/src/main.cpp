@@ -565,8 +565,43 @@ void iniciarWifi() {
 }
 
 void iniciarRadio() {
-  if (esp_now_init() != ESP_OK) return;
+  // Sem economia de energia: conectado ao roteador, o ESP32 dorme entre os
+  // beacons e perde os pacotes ESP-NOW que chegam nesse intervalo. A estufa
+  // ja faz o mesmo (rede.ino); o hub nao fazia.
+  WiFi.setSleep(false);
+  const esp_err_t r = esp_now_init();
+  Serial.printf("[hub] ESP-NOW: %s\n", r == ESP_OK ? "iniciado" : esp_err_to_name(r));
+  if (r != ESP_OK) return;
   esp_now_register_recv_cb(aoReceber);
+  esp_now_peer_info_t broadcast{};
+  memset(broadcast.peer_addr, 0xFF, 6);
+  broadcast.channel = 0;
+  broadcast.encrypt = false;
+  esp_now_add_peer(&broadcast);
+}
+
+// "Estou aqui" a cada 5 s, em broadcast. A estufa que ouve fixa o canal no do
+// hub sem precisar que uma leitura dela chegue antes - e o log dela ("hub
+// encontrado") mostra que o caminho hub -> estufa funciona.
+void anunciarHub() {
+  static unsigned long ultimo = 0;
+  if (millis() - ultimo < 5000) return;
+  ultimo = millis();
+  Confirmacao aviso{};
+  aviso.cabecalho.tipo = Tipo::confirmacao;
+  aviso.cabecalho.sequencia = ++proximoIdComando;
+  aviso.idComando = 0;
+  aviso.aplicado = 1;
+  assinar(aviso);
+  static const uint8_t TODOS[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  const esp_err_t r =
+      esp_now_send(TODOS, reinterpret_cast<const uint8_t*>(&aviso), sizeof(aviso));
+  static esp_err_t ultimoErro = ESP_OK;
+  if (r != ultimoErro) {
+    ultimoErro = r;
+    Serial.printf("[hub] anuncio: %s (canal %d)\n", esp_err_to_name(r),
+                  WiFi.channel());
+  }
 }
 }  // namespace
 
@@ -622,6 +657,7 @@ void setup() {
 void loop() {
   servidor.handleClient();
   responderLeituras();
+  anunciarHub();
   atualizarTela();
   lv_timer_handler();
   delay(2);
