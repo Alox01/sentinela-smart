@@ -7,6 +7,7 @@
 #include <SD.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
 
@@ -652,6 +653,16 @@ void setup() {
   servidor.on("/wifi", HTTP_POST, rotaWifi);
   servidor.on("/wifi/esquecer", HTTP_POST, rotaEsquecerWifi);
   servidor.begin();
+
+  // Nome fixo na rede, como a estufa tem o dela (sentinela-xxxx.local): o IP
+  // que o roteador entrega muda, o nome nao. Vale na rede da casa e na
+  // Sentinela-Hub. O app ja resolve .local como sempre resolveu.
+  if (MDNS.begin("sentinela-hub")) {
+    MDNS.addService("http", "tcp", 80);
+    Serial.println("[hub] mDNS: sentinela-hub.local");
+  } else {
+    Serial.println("[hub] mDNS: falhou");
+  }
 }
 
 void loop() {
