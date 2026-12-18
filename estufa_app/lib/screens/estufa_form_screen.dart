@@ -8,6 +8,7 @@ import '../features/home/models/convite_estufa.dart';
 import '../features/home/models/modelo_estufa.dart';
 import '../features/home/services/atualizacao_estufa.dart';
 import '../features/home/services/estufas_repository.dart';
+import '../features/hub/screens/adicionar_por_hub_screen.dart';
 import '../services/isar_service.dart';
 
 /// O que o formulario fez, para quem o abriu poder anunciar a coisa certa.
@@ -118,6 +119,18 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
         return (estufa: outra, mesmoAparelho: true);
       }
       if (outra.ip.trim().toLowerCase() == ip.toLowerCase()) {
+        // Um Sentinela Hub representa varias estufas no mesmo endereco. Quando
+        // ambas possuem IDs diferentes, o ApiService envia o idHardware no
+        // /status e no /sincronizar, portanto o endereco compartilhado e
+        // intencional e seguro. Sem ID, a regra antiga continua protegendo
+        // contra duas estufas diretas apontando para o mesmo aparelho.
+        if (id != null &&
+            id.isNotEmpty &&
+            outroId != null &&
+            outroId.isNotEmpty &&
+            outroId != id) {
+          continue;
+        }
         return (estufa: outra, mesmoAparelho: false);
       }
     }
@@ -421,6 +434,8 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                     if (!_editando) ...[
                       _buildAtalhoConfigurar(),
                       const SizedBox(height: 12),
+                      _buildAtalhoHub(),
+                      const SizedBox(height: 12),
                       // O segundo celular da casa: o aparelho ja esta na rede e
                       // configurado, e ele so precisa da chave. Sem este atalho
                       // o caminho existia, mas passava pelo formulario de
@@ -498,6 +513,61 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       }
     });
     if (!_editando) await _salvar();
+  }
+
+  Future<void> _abrirHub() async {
+    final encontrada = await Navigator.of(context).push<EstufaEncontradaNoHub>(
+      MaterialPageRoute(builder: (_) => const AdicionarPorHubScreen()),
+    );
+    if (encontrada == null || !mounted) return;
+    setState(() {
+      _nomeController.text = encontrada.nome;
+      _ipController.text = encontrada.enderecoHub;
+      _idHardwareController.text = encontrada.idHardware;
+    });
+    await _salvar();
+  }
+
+  Widget _buildAtalhoHub() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => unawaited(_abrirHub()),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.035),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.hub_outlined, color: Colors.lightGreenAccent, size: 22),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Adicionar pelo Sentinela Hub',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Escolha uma estufa conectada ao LilyGO.',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 22),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Derrama o convite nos campos. Vale para os dois caminhos — o texto colado

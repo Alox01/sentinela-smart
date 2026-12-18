@@ -1,0 +1,31 @@
+SENTINELA SMART - HUB ESP-NOW (EXPERIMENTAL)
+
+Esta pasta é separada da versão Beta normal.
+
+ARQUIVOS
+- sentinela-smart-hub-arm64.apk: APK recomendado para celulares atuais.
+- sentinela-smart-hub-armeabi-v7a.apk: APK para Android 32 bits.
+- sentinela-hub-t-embed.bin: aplicativo do LilyGO para usar pelo Launcher.
+- sentinela-estufa-espnow-fontes.zip: firmware da estufa em código-fonte.
+
+IMPORTANTE SOBRE O LILYGO
+Instale somente sentinela-hub-t-embed.bin como aplicativo no Launcher.
+Não apague a flash e não use firmware.factory.bin, pois isso pode apagar o
+Bruce, Launcher e outros dados.
+
+REDE PROVISÓRIA DO HUB
+Nome: Sentinela-Hub
+Senha: sentinela123
+Endereço: http://192.168.4.1
+
+A senha é apenas provisória para teste de bancada.
+
+ESTADO DE VALIDAÇÃO
+O APK passou pela compilação e o firmware LilyGO foi compilado para a placa
+LilyGo T-Embed-Plus. A comunicação ainda precisa ser validada nos aparelhos
+físicos. Não use em uma estufa de produção antes desse teste.
+
+NUVEM
+Nesta primeira versão, o Hub atende o aplicativo na rede local e funciona sem
+alterar o roteador. A ponte do próprio Hub para a nuvem ainda não está ativa.
+A variante da estufa conserva o Wi-Fi/nuvem da Beta quando configurados.
