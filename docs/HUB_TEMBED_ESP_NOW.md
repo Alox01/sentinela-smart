@@ -1,7 +1,9 @@
 # Variante Hub ESP-NOW com LilyGO T-Embed CC1101 Plus
 
 Esta é uma variante experimental e separada. Ela não substitui o firmware
-normal, a versão Beta do aplicativo nem o Bruce/Launcher do LilyGO.
+normal da estufa nem a versão Beta do aplicativo. No LilyGO de testes, porém,
+ela substitui o Launcher e é gravada diretamente pela USB, conforme decisão de
+18/12/2026.
 
 ## Como a comunicação foi dividida
 
@@ -30,7 +32,9 @@ normal, a versão Beta do aplicativo nem o Bruce/Launcher do LilyGO.
 
 ## Limitações desta primeira versão
 
-- ainda não houve teste nos aparelhos físicos;
+- o Hub já teve boot, tela, microSD, ponto de acesso e ESP-NOW inicializados no
+  LilyGO físico; a troca completa de leituras e comandos com uma estufa ainda
+  precisa do teste de bancada;
 - o pareamento seguro e a chave LMK do ESP-NOW ainda precisam ser concluídos;
 - a senha provisória do ponto de acesso deve ser alterada antes de uso real;
 - a ponte do Hub para a API em nuvem ainda não está ativa. Nesta etapa, o Hub
@@ -39,12 +43,13 @@ normal, a versão Beta do aplicativo nem o Bruce/Launcher do LilyGO.
 - não instalar esta variante em uma estufa de produção antes do teste de
   bancada, especialmente comandos de alarme e ventoinha.
 
-## Bruce e Launcher
+## Gravação no LilyGO de testes
 
-Para alternar com o Bruce, instalar somente `sentinela-hub-t-embed.bin` como
-aplicativo pelo Launcher. Não usar a imagem `factory`, não apagar a flash e não
-gravar a partir do endereço zero, pois essas operações podem remover o
-Launcher, Bruce e dados existentes.
+O Launcher foi removido a pedido do produtor porque a execução por ele estava
+instável. Grave `firmware.factory.bin` pela USB no endereço `0x0`; essa imagem
+contém bootloader, a tabela `partitions_ffat.csv` e o aplicativo. Os arquivos do
+cartão SD não são apagados, mas o Bruce e o Launcher deixam de existir na flash
+interna até serem reinstalados.
 
 ## Pastas
 

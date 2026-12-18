@@ -200,6 +200,10 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     }
     portENTER_CRITICAL(&mux);
     EstadoEstufa* e = localizar(pacote.cabecalho.chipId, true);
+    // Confirme tambem uma repeticao valida. Ela normalmente significa que a
+    // leitura chegou, mas a confirmacao anterior se perdeu; sem responder de
+    // novo a estufa fica presa reenviando o mesmo pacote.
+    if (e != nullptr) e->respostaPendente = true;
     // Estufa que reiniciou volta a contar do 1. So comparar a sequencia fazia o
     // hub ignorar a estufa ate a contagem nova passar a antiga - horas.
     const bool reiniciou =
@@ -207,7 +211,6 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     if (e != nullptr &&
         (reiniciou || pacote.cabecalho.sequencia > e->sequencia)) {
       e->ligadoHaSegundos = pacote.ligadoHaSegundos;
-      e->respostaPendente = true;
       memcpy(e->mac, mac, 6);
       e->temperaturaF = pacote.temperaturaF;
       e->umidade = pacote.umidade;
@@ -218,8 +221,8 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
       e->configRevisao = pacote.configRevisao;
       e->rssi = rssi;
       e->recebidoEmMs = millis();
+      e->gravarSdPendente = true;
     }
-    if (e != nullptr) e->gravarSdPendente = true;
     portEXIT_CRITICAL(&mux);
   }
 }
@@ -546,11 +549,15 @@ void atualizarTela() {
 }
 
 void carregarConfig() {
-  prefs.begin("sent-hub", true);
-  wifiSsid = prefs.getString("ssid", "");
-  wifiSenha = prefs.getString("senha", "");
-  cloudUrl = prefs.getString("cloud", "https://estufa-server.onrender.com");
-  tokenHub = prefs.getString("token", "");
+  // Abra em leitura/escrita para criar o namespace no primeiro boot. Abrir
+  // somente para leitura quando ele ainda nao existe gera NOT_FOUND no log.
+  if (!prefs.begin("sent-hub", false)) return;
+  wifiSsid = prefs.isKey("ssid") ? prefs.getString("ssid") : "";
+  wifiSenha = prefs.isKey("senha") ? prefs.getString("senha") : "";
+  cloudUrl = prefs.isKey("cloud")
+                 ? prefs.getString("cloud")
+                 : "https://estufa-server.onrender.com";
+  tokenHub = prefs.isKey("token") ? prefs.getString("token") : "";
   prefs.end();
 }
 
