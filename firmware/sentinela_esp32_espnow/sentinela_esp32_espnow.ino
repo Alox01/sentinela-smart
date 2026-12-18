@@ -50,6 +50,11 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
+// Do transporte ESP-NOW (espnow.ino). Ficam aqui porque os prototipos que o
+// Arduino gera para as abas usam estes tipos e vem antes da primeira funcao.
+#include <esp_now.h>
+#include <esp_wifi.h>
+#include "../sentinela_radio_protocol.h"
 #include <esp_system.h>
 #include <Update.h>
 #include <DHT.h>

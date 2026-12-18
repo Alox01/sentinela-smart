@@ -18,7 +18,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO[] = "hub-0.1.1-diagnostico";
+constexpr char VERSAO_HUB[] = "hub-0.2.0";
 
 struct EstadoEstufa {
   bool usado = false;
@@ -32,6 +32,10 @@ struct EstadoEstufa {
   uint32_t sequencia = 0;
   uint32_t configRevisao = 0;
   int rssi = 0;
+  uint32_t ligadoHaSegundos = 0;
+  // Leitura chegou e ainda nao foi respondida. A resposta e o que faz a estufa
+  // parar de trocar de canal; sai do laco, nao do callback do radio.
+  bool respostaPendente = false;
   unsigned long recebidoEmMs = 0;
   unsigned long enviadoNuvemEmMs = 0;
 };
@@ -81,10 +85,26 @@ EstadoEstufa* localizarPorId(const String& id) {
 void jsonStatus(JsonDocument& doc, const EstadoEstufa& e) {
   JsonObject status = doc["status"].to<JsonObject>();
   status["idHardware"] = idHardware(e.chipId);
-  status["timestampLeitura"] = static_cast<uint64_t>(millis());
+  // Horario de verdade so quando o hub tem relogio (pegou NTP pelo Wi-Fi da
+  // casa). Antes ia o millis() do hub, que o app lia como 1970.
+  const time_t agora = time(nullptr);
+  if (agora > 1700000000) {
+    status["timestampLeitura"] =
+        static_cast<uint64_t>(agora) * 1000ULL - (millis() - e.recebidoEmMs);
+  }
   status["temperaturaAtual"] = e.temperaturaF;
   status["umidadeAtual"] = e.umidade;
-  status["alertaIncendio"] = (e.flags & FlagsLeitura::alertaIncendio) != 0;
+  const bool fogo = (e.flags & FlagsLeitura::alertaIncendio) != 0;
+  status["alertaIncendio"] = fogo;
+  // O app decide "fogo" por riscoIncendio/perigoChama, como no /status da
+  // estufa. O radio traz uma bandeira so (chama ou temperatura de incendio),
+  // entao vai nas duas: sem isto o fogo aparecia so como sirene.
+  status["riscoIncendio"] = fogo;
+  status["perigoChama"] = fogo;
+  status["alarmeAtivo"] =
+      fogo || ((e.flags & FlagsLeitura::alertaTemperatura) &&
+               (e.flags & FlagsLeitura::buzzerAtivo) &&
+               !(e.flags & FlagsLeitura::buzzerSilenciado));
   status["alertaTemperatura"] =
       (e.flags & FlagsLeitura::alertaTemperatura) != 0;
   status["sensorTemperaturaMudo"] =
@@ -112,7 +132,7 @@ void jsonStatus(JsonDocument& doc, const EstadoEstufa& e) {
   status["sinalWifi"] = e.rssi;
   status["ipLocal"] = WiFi.localIP().toString();
   status["viaHub"] = true;
-  status["versaoFirmware"] = VERSAO;
+  status["versaoFirmware"] = VERSAO_HUB;
 
   JsonObject config = doc["config"].to<JsonObject>();
   config["idHardware"] = idHardware(e.chipId);
@@ -157,7 +177,14 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     if (!valido(pacote, Tipo::leitura)) return;
     portENTER_CRITICAL(&mux);
     EstadoEstufa* e = localizar(pacote.cabecalho.chipId, true);
-    if (e != nullptr && pacote.cabecalho.sequencia >= e->sequencia) {
+    // Estufa que reiniciou volta a contar do 1. So comparar a sequencia fazia o
+    // hub ignorar a estufa ate a contagem nova passar a antiga - horas.
+    const bool reiniciou =
+        e != nullptr && pacote.ligadoHaSegundos < e->ligadoHaSegundos;
+    if (e != nullptr &&
+        (reiniciou || pacote.cabecalho.sequencia > e->sequencia)) {
+      e->ligadoHaSegundos = pacote.ligadoHaSegundos;
+      e->respostaPendente = true;
       memcpy(e->mac, mac, 6);
       e->temperaturaF = pacote.temperaturaF;
       e->umidade = pacote.umidade;
@@ -189,16 +216,25 @@ bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
   comando.cabecalho.sequencia = ++proximoIdComando;
   comando.cabecalho.chipId = e.chipId;
   comando.idComando = proximoIdComando;
-  comando.timestampMs = millis();
+  // Horario do app (epoch ms), o mais novo dos que vierem. Sem nenhum, 0: a
+  // estufa usa o relogio dela. Antes ia o millis() do hub, um "1970" que a
+  // estufa descartava como pedido velho - silenciar e travar a ventoinha
+  // pelo hub nunca funcionavam.
+  comando.timestampMs = 0;
+  for (const char* campo :
+       {"tempTimestamp", "umidTimestamp", "modoSilenciosoTimestamp",
+        "buzzerTimestamp", "ventoinhaBloqueadaTimestamp",
+        "ventoinhaAtivaTimestamp"}) {
+    const int64_t ts = entrada[campo] | static_cast<int64_t>(0);
+    if (ts > comando.timestampMs) comando.timestampMs = ts;
+  }
   if (!entrada["temperaturaMeta"].isNull()) {
     comando.mascara |= alterarTemperatura;
     comando.temperaturaAlvoF = entrada["temperaturaMeta"].as<int>();
-    comando.timestampMs = entrada["tempTimestamp"] | comando.timestampMs;
   }
   if (!entrada["umidadeMeta"].isNull()) {
     comando.mascara |= alterarUmidade;
     comando.umidadeAlvo = entrada["umidadeMeta"].as<int>();
-    comando.timestampMs = entrada["umidTimestamp"] | comando.timestampMs;
   }
   if (!entrada["modoSilencioso"].isNull()) {
     comando.mascara |= alterarSilencio;
@@ -271,15 +307,137 @@ void rotaSincronizar() {
                 "{\"sucesso\":true,\"estado\":\"enviado\"}");
 }
 
+String escaparHtml(const String& texto) {
+  String saida;
+  for (char c : texto) {
+    if (c == '<') saida += "&lt;";
+    else if (c == '>') saida += "&gt;";
+    else if (c == '&') saida += "&amp;";
+    else if (c == '\'') saida += "&#39;";
+    else if (c == '"') saida += "&quot;";
+    else saida += c;
+  }
+  return saida;
+}
+
+const char* ESTILO_PAGINA =
+    "<!doctype html><meta charset=utf-8>"
+    "<meta name=viewport content='width=device-width'>"
+    "<style>body{font-family:sans-serif;background:#101216;color:#eee;"
+    "padding:20px;max-width:480px;margin:auto}"
+    "a,button{display:block;width:100%;box-sizing:border-box;padding:14px;"
+    "margin:10px 0;background:#20242b;color:#9fe870;border:0;"
+    "border-radius:12px;text-decoration:none;font-size:16px;text-align:center}"
+    "select,input{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;"
+    "font-size:16px;border-radius:10px;border:1px solid #333;background:#181b20;"
+    "color:#eee}.ok{color:#9fe870}.aviso{color:#f0b45a}small{color:#888}</style>";
+
+// Pagina inicial: estado e o formulario do Wi-Fi da casa.
+//
+// O Wi-Fi da casa nao e so internet: o ESP-NOW so funciona com hub e estufa
+// no MESMO canal, e a estufa ligada ao roteador fica no canal dele. Sem o hub
+// entrar no mesmo roteador, ele fica no canal 1 da rede propria e nao ouve a
+// estufa (18/12/2026).
 void rotaPagina() {
-  String pagina =
-      "<!doctype html><meta name=viewport content='width=device-width'>"
-      "<style>body{font-family:sans-serif;background:#101216;color:#eee;padding:20px}"
-      "a{display:block;padding:16px;margin:10px 0;background:#20242b;color:#9fe870;"
-      "border-radius:12px;text-decoration:none}</style><h1>Sentinela Hub</h1>"
-      "<p>Central ESP-NOW ativa. Use o aplicativo para monitorar e comandar.</p>"
-      "<a href='/estufas'>Ver estufas em JSON</a>";
+  String pagina = ESTILO_PAGINA;
+  pagina += "<h1>Sentinela Hub</h1>";
+  int total = 0;
+  for (const auto& e : estufas) total += e.usado ? 1 : 0;
+  pagina += "<p>" + String(total) + " estufa(s) encontrada(s). ";
+  pagina += "<a href='/estufas'>Ver estufas (JSON)</a></p>";
+
+  pagina += "<h2>Wi-Fi da casa</h2>";
+  if (WiFi.status() == WL_CONNECTED) {
+    pagina += "<p class=ok>Conectado em <b>" + escaparHtml(WiFi.SSID()) +
+              "</b> (canal " + String(WiFi.channel()) + ", IP " +
+              WiFi.localIP().toString() + ").</p>";
+  } else if (!wifiSsid.isEmpty()) {
+    pagina += "<p class=aviso>Tentando entrar em <b>" + escaparHtml(wifiSsid) +
+              "</b>. Se a senha estiver errada, salve de novo.</p>";
+  } else {
+    pagina += "<p class=aviso>Nenhum configurado. Escolha a MESMA rede em que "
+              "as estufas estao.</p>";
+  }
+
+  // Busca bloqueia ~3 s; so a pagina espera, o radio segue recebendo.
+  const int achadas = WiFi.scanNetworks();
+  pagina += "<form method=post action='/wifi'><select name=ssid>";
+  for (int i = 0; i < achadas; ++i) {
+    const String nome = WiFi.SSID(i);
+    if (nome.isEmpty() || nome == "Sentinela-Hub") continue;
+    pagina += "<option value='" + escaparHtml(nome) + "'" +
+              (nome == wifiSsid ? " selected" : "") + ">" + escaparHtml(nome) +
+              " (" + String(WiFi.RSSI(i)) + " dBm, canal " +
+              String(WiFi.channel(i)) + ")</option>";
+  }
+  WiFi.scanDelete();
+  pagina += "</select><input name=senha type=password placeholder='Senha'>"
+            "<button>Salvar e reiniciar</button></form>";
+  if (!wifiSsid.isEmpty()) {
+    pagina += "<form method=post action='/wifi/esquecer'>"
+              "<button style='color:#f07070'>Esquecer Wi-Fi da casa</button>"
+              "</form>";
+  }
+  pagina += "<p><small>A rede Sentinela-Hub continua no ar depois de "
+            "conectar, no mesmo canal do roteador.</small></p>";
   servidor.send(200, "text/html; charset=utf-8", pagina);
+}
+
+void salvarWifiEReiniciar(const String& ssid, const String& senha) {
+  prefs.begin("sent-hub", false);
+  prefs.putString("ssid", ssid);
+  prefs.putString("senha", senha);
+  prefs.end();
+  String pagina = ESTILO_PAGINA;
+  pagina += ssid.isEmpty()
+                ? String("<h1>Wi-Fi esquecido</h1>")
+                : "<h1>Salvo</h1><p>Entrando em <b>" + escaparHtml(ssid) +
+                      "</b>.</p>";
+  pagina += "<p>O hub reinicia agora. Volte para a rede Sentinela-Hub e abra "
+            "192.168.4.1 em uns 20 segundos para conferir.</p>";
+  servidor.send(200, "text/html; charset=utf-8", pagina);
+  delay(800);
+  ESP.restart();
+}
+
+void rotaWifi() {
+  const String ssid = servidor.arg("ssid");
+  if (ssid.isEmpty()) {
+    servidor.send(400, "text/plain; charset=utf-8", "Escolha uma rede.");
+    return;
+  }
+  salvarWifiEReiniciar(ssid, servidor.arg("senha"));
+}
+
+void rotaEsquecerWifi() { salvarWifiEReiniciar("", ""); }
+
+// Responde cada leitura com uma confirmacao (idComando 0). E o que diz a
+// estufa "o hub esta neste canal": sem resposta, ela segue pulando de canal e
+// so uma leitura em treze chegava.
+void responderLeituras() {
+  for (auto& e : estufas) {
+    uint8_t mac[6];
+    uint64_t chipId;
+    portENTER_CRITICAL(&mux);
+    const bool pendente = e.usado && e.respostaPendente;
+    if (pendente) {
+      e.respostaPendente = false;
+      memcpy(mac, e.mac, 6);
+      chipId = e.chipId;
+    }
+    portEXIT_CRITICAL(&mux);
+    if (!pendente) continue;
+    Confirmacao resposta{};
+    resposta.cabecalho.tipo = Tipo::confirmacao;
+    resposta.cabecalho.sequencia = ++proximoIdComando;
+    resposta.cabecalho.chipId = chipId;
+    resposta.idComando = 0;
+    resposta.aplicado = 1;
+    assinar(resposta);
+    garantirPeer(mac);
+    esp_now_send(mac, reinterpret_cast<const uint8_t*>(&resposta),
+                 sizeof(resposta));
+  }
 }
 
 // Canto de cima, a direita: icone em 5 niveis, porcentagem e raio quando
@@ -360,6 +518,9 @@ void iniciarWifi() {
   WiFi.softAP("Sentinela-Hub", "sentinela123");
   if (!wifiSsid.isEmpty()) {
     WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
+    // Relogio para o timestampLeitura do /status. Pega sozinho quando a
+    // conexao sair; sem internet o hub so nao informa o horario.
+    configTime(0, 0, "pool.ntp.org", "a.st1.ntp.br");
   }
 }
 
@@ -371,7 +532,7 @@ void iniciarRadio() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("[hub] boot 0.1.1");
+  Serial.printf("[hub] boot %s\n", VERSAO_HUB);
   instance.begin();
   Serial.println("[hub] placa inicializada");
   beginLvglHelper(instance);
@@ -413,11 +574,14 @@ void setup() {
   servidor.on("/estufas", HTTP_GET, rotaEstufas);
   servidor.on("/status", HTTP_GET, rotaStatus);
   servidor.on("/sincronizar", HTTP_POST, rotaSincronizar);
+  servidor.on("/wifi", HTTP_POST, rotaWifi);
+  servidor.on("/wifi/esquecer", HTTP_POST, rotaEsquecerWifi);
   servidor.begin();
 }
 
 void loop() {
   servidor.handleClient();
+  responderLeituras();
   atualizarTela();
   lv_timer_handler();
   delay(2);

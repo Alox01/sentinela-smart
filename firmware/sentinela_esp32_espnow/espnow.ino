@@ -1,14 +1,19 @@
-#include <esp_now.h>
-#include <esp_wifi.h>
-#include "../sentinela_radio_protocol.h"
+// Transporte ESP-NOW para o Sentinela Hub (LilyGO T-Embed).
+//
+// Os includes do protocolo e do esp_now ficam no arquivo principal: o Arduino
+// gera os prototipos das funcoes de todas as abas antes da primeira funcao, e
+// os tipos (Comando, esp_now_recv_info_t) precisam existir ali.
+//
+// Sem `using namespace`: o protocolo tem nomes como leituraOk e
+// ventoinhaAtiva, iguais a variaveis globais do sketch, e o "using" vazava
+// para as outras abas e deixava 30 referencias ambiguas (18/12/2026).
+namespace sr = sentinela_radio;
 
-using namespace sentinela_radio;
-
-// O hub e descoberto por broadcast. Depois da primeira resposta, seu MAC fica
-// salvo em RAM. A busca percorre canais quando o roteador muda sem depender do
-// painel administrado pelo provedor.
+// O hub e descoberto por broadcast e responde a cada leitura. Na primeira
+// resposta o MAC dele fica guardado e a estufa para de trocar de canal.
 uint8_t macHub[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 bool hubConhecido = false;
+bool espNowIniciado = false;
 uint8_t canalEspNow = 1;
 uint32_t sequenciaRadio = 0;
 unsigned long ultimaLeituraRadioMs = 0;
@@ -17,57 +22,75 @@ unsigned long ultimaBuscaCanalMs = 0;
 const unsigned long INTERVALO_RADIO_MS = 10000;
 const unsigned long HUB_PERDIDO_MS = 45000;
 
+// O callback do ESP-NOW roda na tarefa do Wi-Fi. Ali so se copia; quem aplica
+// o comando e o laco, como acontece com o que vem da nuvem e do /sincronizar.
+portMUX_TYPE muxRadio = portMUX_INITIALIZER_UNLOCKED;
+sr::Comando comandoRecebido;
+bool haComandoRecebido = false;
+uint8_t macComandoRecebido[6];
+bool haRespostaDoHub = false;
+uint8_t macRespostaDoHub[6];
+
 void cadastrarPeerHub(const uint8_t* mac) {
-  memcpy(macHub, mac, 6);
-  esp_now_del_peer(macHub);
-  esp_now_peer_info_t peer{};
-  memcpy(peer.peer_addr, macHub, 6);
-  peer.channel = 0;
-  peer.encrypt = false;  // prototipo: ativar LMK no pareamento antes do campo
-  esp_now_add_peer(&peer);
-  hubConhecido = true;
+  if (!hubConhecido || memcmp(macHub, mac, 6) != 0) {
+    if (hubConhecido) esp_now_del_peer(macHub);
+    memcpy(macHub, mac, 6);
+    if (!esp_now_is_peer_exist(macHub)) {
+      esp_now_peer_info_t peer{};
+      memcpy(peer.peer_addr, macHub, 6);
+      peer.channel = 0;      // canal atual do radio
+      peer.encrypt = false;  // prototipo: ativar LMK no pareamento antes do campo
+      esp_now_add_peer(&peer);
+    }
+    hubConhecido = true;
+    registrar(F("ESP-NOW: hub encontrado"));
+  }
   ultimaRespostaHubMs = millis();
 }
 
 void confirmarComando(uint32_t idComando, bool aplicado, uint8_t codigo) {
   if (!hubConhecido) return;
-  Confirmacao resposta{};
-  resposta.cabecalho.tipo = Tipo::confirmacao;
+  sr::Confirmacao resposta{};
+  resposta.cabecalho.tipo = sr::Tipo::confirmacao;
   resposta.cabecalho.sequencia = ++sequenciaRadio;
   resposta.cabecalho.chipId = ESP.getEfuseMac() & 0xFFFFFFFFFFFFULL;
   resposta.idComando = idComando;
   resposta.aplicado = aplicado ? 1 : 0;
   resposta.codigo = codigo;
-  assinar(resposta);
+  sr::assinar(resposta);
   esp_now_send(macHub, reinterpret_cast<const uint8_t*>(&resposta),
                sizeof(resposta));
 }
 
-void aplicarComandoRadio(const Comando& comando) {
-  if (!valido(comando, Tipo::comando)) return;
-  JsonDocument entrada;
+// Nome completo no parametro: o prototipo gerado pelo Arduino fica antes do
+// apelido `sr`.
+void aplicarComandoRadio(const sentinela_radio::Comando& comando) {
+  // Sem horario do app, usa o relogio da propria estufa. O hub manda 0 quando
+  // nao recebeu horario; antes mandava o millis() dele, um "1970" que perdia
+  // para qualquer ajuste ja gravado e era descartado em silencio.
   const long long ts = comando.timestampMs > 0 ? comando.timestampMs : nowMs();
-  if (comando.mascara & alterarTemperatura) {
+  JsonDocument entrada;
+  if (comando.mascara & sr::alterarTemperatura) {
     entrada["temperaturaMeta"] = comando.temperaturaAlvoF;
     entrada["tempTimestamp"] = ts;
   }
-  if (comando.mascara & alterarUmidade) {
+  if (comando.mascara & sr::alterarUmidade) {
     entrada["umidadeMeta"] = comando.umidadeAlvo;
     entrada["umidTimestamp"] = ts;
   }
-  if (comando.mascara & alterarSilencio) {
+  if (comando.mascara & sr::alterarSilencio) {
     entrada["modoSilencioso"] = comando.silenciar != 0;
     entrada["modoSilenciosoTimestamp"] = ts;
   }
-  if (comando.mascara & alterarBuzzer) {
+  if (comando.mascara & sr::alterarBuzzer) {
     entrada["buzzerAtivo"] = comando.buzzerAtivo != 0;
     entrada["buzzerTimestamp"] = ts;
   }
-  if (comando.mascara & alterarTravaVentoinha) {
+  if (comando.mascara & sr::alterarTravaVentoinha) {
     entrada["ventoinhaBloqueada"] = comando.ventoinhaBloqueada != 0;
     entrada["ventoinhaBloqueadaTimestamp"] = ts;
   }
-  if (comando.mascara & alterarVentoinhaAtiva) {
+  if (comando.mascara & sr::alterarVentoinhaAtiva) {
     entrada["ventoinhaAtiva"] = comando.ventoinhaAtiva != 0;
     entrada["ventoinhaAtivaTimestamp"] = ts;
   }
@@ -77,7 +100,9 @@ void aplicarComandoRadio(const Comando& comando) {
   travarEstado();
   aplicarAjustes(entrada.as<JsonObjectConst>(), aplicadas, ignoradas);
   soltarEstado();
-  confirmarComando(comando.idComando, !aplicadas.isNull(), 0);
+  // Antes: !aplicadas.isNull(), sempre verdadeiro. Agora diz a verdade.
+  confirmarComando(comando.idComando, aplicadas.size() > 0,
+                   ignoradas.size() > 0 ? 1 : 0);
 }
 
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -87,16 +112,31 @@ void aoReceberEspNow(const esp_now_recv_info_t* info, const uint8_t* dados,
 #else
 void aoReceberEspNow(const uint8_t* mac, const uint8_t* dados, int tamanho) {
 #endif
-  if (tamanho == sizeof(Comando)) {
-    cadastrarPeerHub(mac);
-    Comando comando{};
+  if (tamanho == sizeof(sr::Comando)) {
+    sr::Comando comando;
     memcpy(&comando, dados, sizeof(comando));
-    aplicarComandoRadio(comando);
+    if (!sr::valido(comando, sr::Tipo::comando)) return;
+    portENTER_CRITICAL(&muxRadio);
+    comandoRecebido = comando;
+    memcpy(macComandoRecebido, mac, 6);
+    haComandoRecebido = true;
+    portEXIT_CRITICAL(&muxRadio);
+  } else if (tamanho == sizeof(sr::Confirmacao)) {
+    // Resposta do hub a uma leitura (idComando 0). E o que fixa o canal.
+    sr::Confirmacao resposta;
+    memcpy(&resposta, dados, sizeof(resposta));
+    if (!sr::valido(resposta, sr::Tipo::confirmacao)) return;
+    portENTER_CRITICAL(&muxRadio);
+    memcpy(macRespostaDoHub, mac, 6);
+    haRespostaDoHub = true;
+    portEXIT_CRITICAL(&muxRadio);
   }
 }
 
 void iniciarEspNow() {
-  WiFi.mode(WIFI_STA);
+  // Nao troca o modo do radio: no setup ele ja esta em STA (conectarWifi) e no
+  // modo de configuracao em AP. Forcar STA aqui derrubaria a rede de config.
+  if (WiFi.getMode() == WIFI_OFF) return;
   if (esp_now_init() != ESP_OK) {
     registrar(F("ESP-NOW falhou ao iniciar"));
     return;
@@ -107,38 +147,87 @@ void iniciarEspNow() {
   broadcast.channel = 0;
   broadcast.encrypt = false;
   esp_now_add_peer(&broadcast);
+  hubConhecido = false;
+  espNowIniciado = true;
   registrar(F("ESP-NOW iniciado"));
 }
 
 void enviarLeituraEspNow() {
-  Leitura pacote{};
-  pacote.cabecalho.tipo = Tipo::leitura;
+  sr::Leitura pacote{};
+  pacote.cabecalho.tipo = sr::Tipo::leitura;
   pacote.cabecalho.sequencia = ++sequenciaRadio;
   pacote.cabecalho.chipId = ESP.getEfuseMac() & 0xFFFFFFFFFFFFULL;
   pacote.temperaturaF = temperaturaF;
   pacote.umidade = umidade;
   pacote.temperaturaAlvoF = temperaturaAlvoF;
   pacote.umidadeAlvo = umidadeAlvo;
-  if (leituraOk) pacote.flags |= FlagsLeitura::leituraOk;
-  if (umidadeOk) pacote.flags |= FlagsLeitura::umidadeOk;
-  if (alertaTemperatura) pacote.flags |= FlagsLeitura::alertaTemperatura;
-  if (alertaLuz || temperaturaF >= limiteFogoF())
-    pacote.flags |= FlagsLeitura::alertaIncendio;
-  if (alertaSensorMudo) pacote.flags |= FlagsLeitura::sensorTemperaturaMudo;
-  if (ventoinhaLigada) pacote.flags |= FlagsLeitura::ventoinhaLigada;
-  if (ventoinhaBloqueada) pacote.flags |= FlagsLeitura::ventoinhaBloqueada;
-  if (ventoinhaAtiva) pacote.flags |= FlagsLeitura::ventoinhaAtiva;
-  if (buzzerTemperaturaAtivo) pacote.flags |= FlagsLeitura::buzzerAtivo;
-  if (estaSilenciado()) pacote.flags |= FlagsLeitura::buzzerSilenciado;
+  if (leituraOk) pacote.flags |= sr::FlagsLeitura::leituraOk;
+  if (umidadeOk) pacote.flags |= sr::FlagsLeitura::umidadeOk;
+  if (alertaTemperatura) pacote.flags |= sr::FlagsLeitura::alertaTemperatura;
+  if (alertaLuz || (leituraOk && temperaturaF > limiteFogoF()))
+    pacote.flags |= sr::FlagsLeitura::alertaIncendio;
+  if (alertaSensorMudo)
+    pacote.flags |= sr::FlagsLeitura::sensorTemperaturaMudo;
+  if (ventoinhaLigada) pacote.flags |= sr::FlagsLeitura::ventoinhaLigada;
+  if (ventoinhaBloqueada) pacote.flags |= sr::FlagsLeitura::ventoinhaBloqueada;
+  if (ventoinhaAtiva) pacote.flags |= sr::FlagsLeitura::ventoinhaAtiva;
+  if (buzzerTemperaturaAtivo) pacote.flags |= sr::FlagsLeitura::buzzerAtivo;
+  if (estaSilenciado()) pacote.flags |= sr::FlagsLeitura::buzzerSilenciado;
   pacote.ligadoHaSegundos = millis() / 1000;
   pacote.configRevisao = configRevisao;
-  assinar(pacote);
+  sr::assinar(pacote);
   const uint8_t* destino = hubConhecido ? macHub : nullptr;
   esp_now_send(destino, reinterpret_cast<const uint8_t*>(&pacote),
                sizeof(pacote));
 }
 
 void manterEspNow() {
+  // A remontagem do radio (rede.ino) passa por WIFI_OFF, que desfaz o
+  // ESP-NOW. Antes ele nao voltava mais ate reiniciar - justamente quando o
+  // roteador caiu, que e o caso para o qual o hub existe.
+  // Estufa sem Wi-Fi da casa configurado: conectarWifi() nem liga o radio, e o
+  // ESP-NOW nunca subia - logo na propriedade sem internet, onde o hub e a
+  // unica ponte. Liga em STA so para o ESP-NOW. Na remontagem, nao: ali o
+  // desligado e de proposito e rede.ino religa sozinho.
+  if (WiFi.getMode() == WIFI_OFF && wifiSsid.length() == 0 &&
+      !radioDesligadoParaRemontar && !modoConfig) {
+    WiFi.mode(WIFI_STA);
+  }
+  if (WiFi.getMode() == WIFI_OFF) {
+    if (espNowIniciado) {
+      espNowIniciado = false;
+      hubConhecido = false;
+      memset(macHub, 0xFF, sizeof(macHub));
+    }
+    return;
+  }
+  if (!espNowIniciado) iniciarEspNow();
+  if (!espNowIniciado) return;
+
+  bool temComando = false;
+  sr::Comando comando;
+  uint8_t macComando[6];
+  bool temResposta = false;
+  uint8_t macResposta[6];
+  portENTER_CRITICAL(&muxRadio);
+  if (haComandoRecebido) {
+    comando = comandoRecebido;
+    memcpy(macComando, macComandoRecebido, 6);
+    haComandoRecebido = false;
+    temComando = true;
+  }
+  if (haRespostaDoHub) {
+    memcpy(macResposta, macRespostaDoHub, 6);
+    haRespostaDoHub = false;
+    temResposta = true;
+  }
+  portEXIT_CRITICAL(&muxRadio);
+  if (temResposta) cadastrarPeerHub(macResposta);
+  if (temComando) {
+    cadastrarPeerHub(macComando);
+    aplicarComandoRadio(comando);
+  }
+
   const unsigned long agora = millis();
   if (agora - ultimaLeituraRadioMs >= INTERVALO_RADIO_MS) {
     ultimaLeituraRadioMs = agora;
@@ -146,11 +235,14 @@ void manterEspNow() {
   }
   if (hubConhecido && agora - ultimaRespostaHubMs > HUB_PERDIDO_MS) {
     hubConhecido = false;
+    esp_now_del_peer(macHub);
     memset(macHub, 0xFF, sizeof(macHub));
+    registrar(F("ESP-NOW: hub sem resposta, procurando de novo"));
   }
-  // Quando nao ha Wi-Fi normal, percorre canais. Se estiver conectado, o canal
-  // do roteador manda e a descoberta acontece nele.
-  if (!hubConhecido && WiFi.status() != WL_CONNECTED &&
+  // Sem Wi-Fi normal e sem hub, percorre os canais 1-13. Conectada, o canal do
+  // roteador manda. No modo de configuracao NUNCA: trocar o canal derruba o
+  // celular da rede Sentinela-Config e a atualizacao pelo Wi-Fi.
+  if (!hubConhecido && !modoConfig && WiFi.status() != WL_CONNECTED &&
       agora - ultimaBuscaCanalMs >= 1200) {
     ultimaBuscaCanalMs = agora;
     canalEspNow = canalEspNow >= 13 ? 1 : canalEspNow + 1;
