@@ -232,3 +232,14 @@ test('firmware sem o campo nao avisa sensor mudo', async () => {
 
   assert.equal(enviados.length, 0);
 });
+
+test('o push leva a marca da estufa e do evento', async () => {
+  // A mesma marca que o monitor local do app usa no aviso que gera sem
+  // internet (RegrasAlarmeLocal.marca). Com marca igual o Android mostra um
+  // aviso so, em vez do mesmo alarme duas vezes.
+  const { alertas, enviados } = montar();
+
+  await alertas.avaliarAlertas('ESP32_AAA', foraDaFaixa);
+
+  assert.equal(enviados[0].marca, 'sentinela:ESP32_AAA:alarmeProcesso');
+});

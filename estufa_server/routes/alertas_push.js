@@ -133,6 +133,7 @@ function criarAlertasPush({ db, push, estado }) {
           critico,
           validadeMs,
           comToque: grupo.toca,
+          marca: `sentinela:${idHardware}:${evento}`,
         });
         invalidos.push(...resultado.invalidos);
       }
