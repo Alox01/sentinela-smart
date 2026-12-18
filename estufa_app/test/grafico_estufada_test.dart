@@ -132,6 +132,24 @@ void main() {
     );
   });
 
+  testWidgets('no celular, o gráfico abre na leitura mais recente', (
+    tester,
+  ) async {
+    final dia = [
+      for (var i = 0; i <= 24; i++)
+        leitura(minuto: i * 10, temperatura: 130, umidade: 60),
+    ];
+
+    await desenhar(tester, temperatura: true, leituras: dia, largura: 400);
+
+    final rolagemHorizontal = tester
+        .widgetList<SingleChildScrollView>(find.byType(SingleChildScrollView))
+        .singleWhere((w) => w.scrollDirection == Axis.horizontal);
+    final posicao = rolagemHorizontal.controller!.position;
+    expect(posicao.pixels, greaterThan(0));
+    expect(posicao.pixels, posicao.maxScrollExtent);
+  });
+
   testWidgets('a linha da temperatura recebe um ponto por hora com leitura', (
     tester,
   ) async {

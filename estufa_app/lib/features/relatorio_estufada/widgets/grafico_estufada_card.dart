@@ -186,6 +186,25 @@ class _GraficoRolavelMobileState extends State<_GraficoRolavelMobile> {
   final ScrollController _controller = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    _irParaMaisRecente();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GraficoRolavelMobile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.largura != widget.largura) _irParaMaisRecente();
+  }
+
+  void _irParaMaisRecente() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.jumpTo(_controller.position.maxScrollExtent);
+    });
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

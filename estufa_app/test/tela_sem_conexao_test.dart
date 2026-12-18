@@ -151,5 +151,33 @@ void main() {
       expect(find.text('14/09'), findsNothing);
       expect(find.text('19:02'), findsOneWidget);
     });
+
+    testWidgets('lista abre embaixo, no evento mais recente', (tester) async {
+      await tester.pumpWidget(
+        emTela(
+          EventosEstufadaCard(
+            cicloSelecionado: ciclo,
+            tituloSecaoStyle: const TextStyle(),
+            eventos: [
+              for (var i = 0; i < 12; i++)
+                evento(
+                  DateTime(2026, 9, 14, 8).add(Duration(hours: i)),
+                  'Evento $i',
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rolagem = tester
+          .widgetList<SingleChildScrollView>(find.byType(SingleChildScrollView))
+          .singleWhere(
+            (w) => w.scrollDirection == Axis.vertical && w.controller != null,
+          );
+      final posicao = rolagem.controller!.position;
+      expect(posicao.pixels, greaterThan(0));
+      expect(posicao.pixels, posicao.maxScrollExtent);
+    });
   });
 }

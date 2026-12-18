@@ -63,23 +63,64 @@ class EventosEstufadaCard extends StatelessWidget {
   }
 }
 
-class _ListaEventos extends StatelessWidget {
+class _ListaEventos extends StatefulWidget {
   final List<EventoCicloEntity> eventos;
   final bool comRolagem;
 
   const _ListaEventos({required this.eventos, required this.comRolagem});
 
   @override
-  Widget build(BuildContext context) {
-    final lista = Column(children: _linhasComViradaDeDia(eventos));
+  State<_ListaEventos> createState() => _ListaEventosState();
+}
 
-    if (!comRolagem) return lista;
+class _ListaEventosState extends State<_ListaEventos> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _irParaMaisRecente();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ListaEventos oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final mudouPeriodo =
+        oldWidget.eventos.length != widget.eventos.length ||
+        (oldWidget.eventos.isNotEmpty &&
+            widget.eventos.isNotEmpty &&
+            (oldWidget.eventos.first.timestamp !=
+                    widget.eventos.first.timestamp ||
+                oldWidget.eventos.last.timestamp !=
+                    widget.eventos.last.timestamp));
+    if (mudouPeriodo) _irParaMaisRecente();
+  }
+
+  void _irParaMaisRecente() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.jumpTo(_controller.position.maxScrollExtent);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lista = Column(children: _linhasComViradaDeDia(widget.eventos));
+
+    if (!widget.comRolagem) return lista;
 
     return SizedBox(
       height: 260,
       child: Scrollbar(
+        controller: _controller,
         thumbVisibility: true,
-        child: SingleChildScrollView(child: lista),
+        child: SingleChildScrollView(controller: _controller, child: lista),
       ),
     );
   }
