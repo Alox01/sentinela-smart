@@ -4,6 +4,11 @@ Protótipo separado do firmware de produção. Recebe até oito aparelhos por
 ESP-NOW, publica a API local usada pelo app, cria a rede de emergência
 `Sentinela-Hub` e registra leituras no microSD.
 
+Na versão de diagnóstico `0.1.1`, a montagem do microSD está temporariamente
+desativada para isolar a tela preta observada ao iniciar pelo Launcher no
+modelo Plus. A tela e a rede são inicializadas antes de qualquer periférico
+compartilhado.
+
 ## Estado
 
 O código foi preparado para o T-Embed CC1101 Plus, mas **ainda não foi validado

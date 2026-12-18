@@ -18,7 +18,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO[] = "hub-0.1.0-prototipo";
+constexpr char VERSAO[] = "hub-0.1.1-diagnostico";
 
 struct EstadoEstufa {
   bool usado = false;
@@ -326,7 +326,9 @@ void iniciarRadio() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("[hub] boot 0.1.1");
   instance.begin();
+  Serial.println("[hub] placa inicializada");
   beginLvglHelper(instance);
   instance.setBrightness(DEVICE_MAX_BRIGHTNESS_LEVEL);
 
@@ -339,11 +341,19 @@ void setup() {
   rodape = lv_label_create(lv_screen_active());
   lv_obj_set_style_text_align(rodape, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(rodape, LV_ALIGN_BOTTOM_MID, 0, -12);
+  lv_label_set_text(rodape, "Iniciando rede...");
+
+  // Entrega a primeira tela antes de tocar no radio ou no microSD. No modelo
+  // Plus, SD/CC1101/nRF24 compartilham o SPI; uma falha de montagem nao pode
+  // deixar o usuario olhando para uma tela preta sem diagnostico.
+  for (int i = 0; i < 8; ++i) {
+    lv_timer_handler();
+    delay(5);
+  }
 
   carregarConfig();
   iniciarWifi();
   iniciarRadio();
-  sdOk = instance.installSD();
 
   servidor.on("/", HTTP_GET, rotaPagina);
   servidor.on("/estufas", HTTP_GET, rotaEstufas);
