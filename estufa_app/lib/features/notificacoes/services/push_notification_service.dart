@@ -558,9 +558,14 @@ class PushNotificationService {
     // fechado quem monta e o Android, so com o que esta no canal. Por isso o
     // som de alarme aparece nos dois lugares - senao o alerta seria forte de
     // madrugada e fraco com o app na mao.
+    // Marca que a nuvem poe no push (`sentinela:<id>:<evento>`), a mesma do
+    // monitor local sem internet. Com ela o Android troca um aviso pelo outro
+    // em vez de mostrar o mesmo alarme duas vezes.
+    final marca = mensagem.notification?.android?.tag;
     final detalhes = NotificationDetails(
       android: AndroidNotificationDetails(
         canalId,
+        tag: marca,
         acorda ? evento.titulo : _canalAlertas.name,
         channelDescription: acorda ? null : _canalAlertas.description,
         importance: acorda ? Importance.max : Importance.high,
@@ -579,9 +584,12 @@ class PushNotificationService {
       ),
     );
     await _notificacoesLocais.show(
-      id:
-          mensagem.messageId?.hashCode ??
-          DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
+      // Com marca, o id e 0: e o par (marca, 0) que o Android usa quando ele
+      // mesmo desenha o push com o app fechado.
+      id: marca != null
+          ? 0
+          : mensagem.messageId?.hashCode ??
+                DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
       title: titulo,
       body: corpo,
       notificationDetails: detalhes,
