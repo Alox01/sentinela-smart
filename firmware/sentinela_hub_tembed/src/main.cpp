@@ -19,7 +19,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.2.1";
+constexpr char VERSAO_HUB[] = "hub-0.2.2";
 // Canal de reserva da rede da propriedade. Quando o Hub ainda nao tem as
 // credenciais do roteador, precisa permanecer no mesmo canal da estufa para o
 // ESP-NOW funcionar. Ao conectar no Wi-Fi salvo, o ESP32 acompanha o canal do
@@ -493,18 +493,27 @@ void responderLeituras() {
 // leitura e por I2C e nao precisa ser mais frequente que isso.
 void atualizarBateria() {
   static unsigned long ultima = 0;
+  static int ultimoPctValido = -1;
   if (ultima != 0 && millis() - ultima < 5000) return;
   ultima = millis();
 
-  LilyGoPowerSnapshot energia;
-  if (!instance.readPowerSnapshot(energia) || !energia.batteryPercent.valid ||
-      (energia.batteryPresentValid && !energia.batteryPresent)) {
-    // Sem bateria (so no USB) ou medidor fora: mostra so a tomada, se houver.
-    lv_label_set_text(bateria, energia.vbusPresent ? LV_SYMBOL_USB : "");
+  LilyGoPowerSnapshot energia{};
+  const bool snapshotOk = instance.readPowerSnapshot(energia);
+  const bool bateriaValida =
+      snapshotOk && energia.batteryPercent.valid &&
+      (!energia.batteryPresentValid || energia.batteryPresent);
+  if (bateriaValida) {
+    ultimoPctValido = (int)(energia.batteryPercent.value + 0.5f);
+  } else if (ultimoPctValido < 0) {
+    // Nunca houve uma leitura valida: provavelmente esta ligado apenas no USB.
+    lv_label_set_text(bateria,
+                      snapshotOk && energia.vbusPresent ? LV_SYMBOL_USB : "");
     return;
   }
 
-  int pct = (int)(energia.batteryPercent.value + 0.5f);
+  // Ao retirar o USB, o BQ27220 pode devolver uma leitura invalida por um
+  // ciclo. Manter o ultimo valor evita que o indicador suma por 5 segundos.
+  int pct = ultimoPctValido;
   if (pct < 0) pct = 0;
   if (pct > 100) pct = 100;
   const char* icone = pct >= 90   ? LV_SYMBOL_BATTERY_FULL
