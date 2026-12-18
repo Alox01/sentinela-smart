@@ -9,11 +9,21 @@ desativada para isolar a tela preta observada ao iniciar pelo Launcher no
 modelo Plus. A tela e a rede são inicializadas antes de qualquer periférico
 compartilhado.
 
-## Estado
+## Estado (18/12/2026)
 
-O código foi preparado para o T-Embed CC1101 Plus, mas **ainda não foi validado
-no aparelho físico**. Não grave por cima do Bruce. Exporte `firmware.bin` e
-instale como aplicativo separado pelo Launcher.
+Gravado pelo USB no T-Embed CC1101 Plus **original** (a foto da placa não diz
+V2). O Launcher foi removido a pedido do produtor. O aparelho liga, passa de
+`placa inicializada` e a rede `Sentinela-Hub` aparece. A recepção das estufas
+por ESP-NOW e a API ainda não foram testadas.
+
+**A tela preta era a tabela de partições, não o Launcher.** A LilyGoLib monta
+uma partição `ffat` no `instance.begin()`. O `default_16MB.csv` não tem essa
+partição, e o aparelho parava logo depois de `boot 0.1.1`. O projeto usa
+agora `partitions_ffat.csv`, o mesmo mapa do exemplo oficial do LilyGo. A
+tabela gerada é idêntica, byte a byte, à que está gravada no aparelho.
+
+A mensagem `Preferences ... nvs_open failed: NOT_FOUND` no boot é normal: o
+namespace `sent-hub` ainda não foi gravado.
 
 ## Compilar
 
@@ -45,7 +55,16 @@ lidas do namespace NVS `sent-hub`. Mesmo sem Wi-Fi da casa, o hub cria:
 
 Trocar a senha provisória é obrigatório antes de uso fora da bancada.
 
-## Launcher/Bruce
+## Gravar pelo USB
 
-Use somente o binário de aplicativo gerado pelo PlatformIO. Imagem `factory`,
-`merged` ou comando de apagar a flash pode remover Launcher, Bruce e dados.
+Sem Launcher, grave tudo de uma vez (bootloader, partições e app):
+
+```powershell
+pio run -e t_embed_cc1101_plus -t upload
+```
+
+Ou, sem PlatformIO, a imagem completa em `0x0`:
+`.pio/build/t_embed_cc1101_plus/firmware.factory.bin`.
+
+Gravar por cima de outro firmware que use `default_16MB.csv` volta a tela
+preta. A tabela precisa ter a partição `ffat`.
