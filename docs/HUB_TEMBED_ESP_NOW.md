@@ -21,27 +21,98 @@ ela substitui o Launcher e é gravada diretamente pela USB, conforme decisão de
 
 - protocolo compacto versionado, com sequência e CRC32;
 - descoberta por broadcast e procura de canal quando a estufa perde o Hub;
+- anúncio do Hub em broadcast a cada 5 s, para a estufa achar o canal dele
+  antes de qualquer leitura chegar;
 - leitura de até oito aparelhos;
 - rotas locais `/estufas`, `/status` e `/sincronizar`;
+- nome na rede `sentinela-hub.local` (mDNS), além do IP;
+- página de configuração do Wi-Fi da casa em `/` (lista de redes e senha);
 - armazenamento de leituras em JSONL no microSD;
 - ponto de acesso de emergência do Hub;
-- tela básica no LilyGO com estado da rede, SD e quantidade de estufas;
+- tela no LilyGO com rede, SD, bateria, quantidade de estufas e contador de
+  pacotes recebidos pelo rádio;
 - fluxo “Adicionar pelo Sentinela Hub” no aplicativo;
+- o aplicativo usa o Hub sozinho como reserva da rede local (ver abaixo);
 - várias estufas podem usar o mesmo endereço do Hub, diferenciadas pelo
   `idHardware`.
 
-## Limitações desta primeira versão
+## Validado em bancada (18/12/2026)
 
-- o Hub já teve boot, tela, microSD, ponto de acesso e ESP-NOW inicializados no
-  LilyGO físico; a troca completa de leituras e comandos com uma estufa ainda
-  precisa do teste de bancada;
+Hub `hub-0.2.0` no Wi-Fi da casa (canal 8) e a estufa 215788 com a variante
+ESP-NOW, atrás do repetidor da varanda, também no canal 8:
+
+- o Hub recebe as leituras (46 bytes, a cada 10 s) e lista a estufa online,
+  com temperatura, umidade, ajuste e horário corretos (NTP pelo Hub);
+- o log da estufa registra `ESP-NOW: hub encontrado`;
+- comandos pelo Hub chegam e são aplicados: silenciar e reativar o alarme
+  foram enviados por `/sincronizar` do Hub e o `modoSilenciosoTimestamp` da
+  estufa passou a ser exatamente o enviado;
+- `sentinela-hub.local` resolve na rede da casa.
+
+Ajuste de temperatura e trava da ventoinha usam o mesmo caminho, mas ainda não
+foram testados pelo Hub.
+
+## Por que o Hub mostrava “0 estufas”
+
+Conectado ao roteador, o Wi-Fi do ESP32 entra em economia de energia: dorme
+entre os beacons e perde os quadros ESP-NOW que chegam nesse intervalo. Com o
+Hub ao lado da estufa e no mesmo canal, o contador ficava em zero, enquanto o
+log da estufa mostrava `ESP-NOW iniciado`. O Hub agora chama
+`WiFi.setSleep(false)` antes de `esp_now_init()`, como a estufa já fazia.
+
+Para diagnosticar, a tela mostra `radio: N pacotes`, e o log serial registra
+o último remetente e o RSSI:
+
+- contador parado com o Hub ao lado da estufa: a estufa não transmite (firmware
+  errado) ou o Hub não escuta;
+- contador subindo e lista vazia: pacotes recusados (versão ou CRC);
+- contador subindo só perto da estufa: alcance.
+
+O ESP-NOW exige o mesmo canal nos dois aparelhos. O Wi-Fi da casa não leva os
+dados; ele só fixa o canal. Um repetidor repete o canal do roteador, então
+estufa no repetidor e Hub no roteador ficam no mesmo canal.
+
+## Como o aplicativo escolhe o caminho
+
+Cada estufa continua cadastrada com o endereço dela. O aplicativo tenta, nesta
+ordem:
+
+1. os endereços da própria estufa (nome `.local`, IP aprendido);
+2. só se nenhum responder, o Hub: `sentinela-hub.local` e `192.168.4.1`
+   (celular na rede `Sentinela-Hub`);
+3. por último, a nuvem.
+
+O Hub é reserva e não concorre com a estufa: a leitura dele chega com até
+10 s de atraso e os comandos dão uma volta a mais pelo rádio. Pelo Hub, a
+conexão continua aparecendo como LOCAL, e `ApiService.viaHub` diz que passou
+por ele.
+
+Regras de segurança:
+
+- o Hub só é tentado para estufa com `idHardware` conhecido (cadastrado ou
+  tirado do nome `sentinela-XXXXXXXXXXXX`);
+- a conferência de `_respondeuOutroAparelho` recusa um Hub que só conhece
+  outra estufa;
+- o `ipLocal` que o Hub informa é o dele, então não é guardado como endereço
+  da estufa.
+
+Com o Hub desligado, tudo funciona como antes. Testes em
+`estufa_app/test/hub_como_reserva_test.dart`.
+
+## Limitações desta versão
+
 - o pareamento seguro e a chave LMK do ESP-NOW ainda precisam ser concluídos;
 - a senha provisória do ponto de acesso deve ser alterada antes de uso real;
 - a ponte do Hub para a API em nuvem ainda não está ativa. Nesta etapa, o Hub
   fornece acesso local; a variante da estufa preserva o Wi-Fi/nuvem próprios
   da Beta quando estiverem configurados;
-- não instalar esta variante em uma estufa de produção antes do teste de
-  bancada, especialmente comandos de alarme e ventoinha.
+- estufa cadastrada pelo “Adicionar pelo Sentinela Hub” fica sem a chave de
+  acesso, e por isso sem nuvem. Prefira manter o cadastro direto da estufa;
+- o IP que o roteador entrega ao Hub pode mudar. Use `sentinela-hub.local`;
+- o sinal medido na bancada, dentro de casa, ficou entre -88 e -94 dBm:
+  funciona, mas perto do limite. Instalar o Hub mais perto das estufas;
+- não instalar esta variante em uma estufa de produção sem testar antes os
+  comandos de ajuste e ventoinha pelo Hub.
 
 ## Gravação no LilyGO de testes
 

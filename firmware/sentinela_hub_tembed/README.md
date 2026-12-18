@@ -11,15 +11,28 @@ log serial.
 ## Estado (18/12/2026)
 
 Gravado pelo USB no T-Embed CC1101 Plus **original** (a foto da placa não diz
-V2). O Launcher foi removido a pedido do produtor. O aparelho liga, passa de
-`placa inicializada` e a rede `Sentinela-Hub` aparece. A recepção das estufas
-por ESP-NOW e a API ainda não foram testadas.
+V2). O Launcher foi removido a pedido do produtor. Funcionando em bancada:
+tela, microSD, bateria, rede `Sentinela-Hub`, Wi-Fi da casa, mDNS, recepção
+ESP-NOW de uma estufa real e comandos de volta para ela. Detalhes e
+diagnóstico em `docs/HUB_TEMBED_ESP_NOW.md`.
 
 **A tela preta era a tabela de partições, não o Launcher.** A LilyGoLib monta
 uma partição `ffat` no `instance.begin()`. O `default_16MB.csv` não tem essa
 partição, e o aparelho parava logo depois de `boot 0.1.1`. O projeto usa
 agora `partitions_ffat.csv`, o mesmo mapa do exemplo oficial do LilyGo. A
 tabela gerada é idêntica, byte a byte, à que está gravada no aparelho.
+
+**O “0 estufas” era a economia de energia do Wi-Fi.** Conectado ao roteador,
+o rádio dormia entre os beacons e perdia todos os pacotes ESP-NOW.
+`iniciarRadio()` chama `WiFi.setSleep(false)`. Não remover.
+
+**Gravação no SD fica fora do callback do rádio.** O cartão divide o
+barramento SPI com a tela; gravar na tarefa do Wi-Fi disputava com o LVGL. O
+callback só marca `gravarSdPendente`, e `responderLeituras()`, no loop, grava.
+
+**Log serial (115200):** `[hub] boot hub-0.2.0`, `ESP-NOW: iniciado`,
+`microSD: montado`, `mDNS: sentinela-hub.local`, `bateria: ...` e, a cada
+pacote novo, `radio: N pacotes (M invalidos), ultimo ... de MAC, RSSI`.
 
 O namespace NVS `sent-hub` é criado automaticamente no primeiro boot.
 
@@ -44,12 +57,19 @@ T-Embed Plus V2.
 
 ## Primeira configuração
 
-Enquanto a tela completa de configuração não está pronta, as credenciais são
-lidas do namespace NVS `sent-hub`. Mesmo sem Wi-Fi da casa, o hub cria:
+Mesmo sem Wi-Fi da casa, o hub cria:
 
 - rede: `Sentinela-Hub`
 - senha provisória: `sentinela123`
 - endereço: `http://192.168.4.1`
+
+Nessa rede, abra `http://192.168.4.1` no navegador, escolha o Wi-Fi da casa na
+lista e digite a senha. O hub grava no NVS `sent-hub` e reinicia. Depois disso
+ele atende também por `http://sentinela-hub.local` na rede da casa, e o IP
+aparece no rodapé da tela. O botão “Esquecer Wi-Fi da casa” da mesma página apaga a rede.
+
+Entrar no Wi-Fi da casa é o que coloca o hub no mesmo canal das estufas. Os
+dados das estufas continuam vindo pelo ESP-NOW, não pelo roteador.
 
 Trocar a senha provisória é obrigatório antes de uso fora da bancada.
 
