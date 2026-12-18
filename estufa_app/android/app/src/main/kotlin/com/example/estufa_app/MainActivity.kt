@@ -1,7 +1,11 @@
 package com.example.estufa_app
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -55,6 +59,20 @@ class MainActivity : FlutterActivity() {
                     "estado" -> resultado.success(
                         LocalAlarmMonitorService.estaAtivo(this),
                     )
+                    // A Samsung e outros fabricantes encerram servicos de app
+                    // "otimizado" mesmo em primeiro plano. Fora da otimizacao o
+                    // monitor sobrevive a tela apagada por horas.
+                    "semOtimizacaoBateria" -> {
+                        val power = getSystemService(PowerManager::class.java)
+                        resultado.success(power.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    "pedirSemOtimizacaoBateria" -> {
+                        startActivity(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                .setData(Uri.parse("package:$packageName")),
+                        )
+                        resultado.success(true)
+                    }
                     else -> resultado.notImplemented()
                 }
             } catch (erro: Exception) {

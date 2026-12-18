@@ -16,10 +16,30 @@ class MonitorLocalService extends ChangeNotifier {
   bool ativo = false;
   bool get compativel => defaultTargetPlatform == TargetPlatform.android;
 
+  /// O app esta fora da otimizacao de bateria do Android. Sem isso a Samsung
+  /// encerra o monitor algum tempo depois de a tela apagar.
+  bool semOtimizacaoBateria = true;
+
+  Future<void> atualizarBateria() async {
+    if (!compativel) return;
+    try {
+      semOtimizacaoBateria =
+          await _canal.invokeMethod<bool>('semOtimizacaoBateria') ?? true;
+    } on PlatformException {
+      semOtimizacaoBateria = true;
+    }
+    notifyListeners();
+  }
+
+  Future<void> pedirSemOtimizacaoBateria() async {
+    if (!compativel) return;
+    await _canal.invokeMethod<void>('pedirSemOtimizacaoBateria');
+  }
+
   Future<void> carregarESincronizar() async {
     if (!compativel) return;
     ativo = await _canal.invokeMethod<bool>('estado') ?? false;
-    notifyListeners();
+    await atualizarBateria();
     if (ativo) await sincronizarEstufas();
   }
 
@@ -28,6 +48,10 @@ class MonitorLocalService extends ChangeNotifier {
     ativo = valor;
     notifyListeners();
     await sincronizarEstufas();
+    if (valor) {
+      await atualizarBateria();
+      if (!semOtimizacaoBateria) await pedirSemOtimizacaoBateria();
+    }
   }
 
   Future<void> sincronizarEstufas() async {

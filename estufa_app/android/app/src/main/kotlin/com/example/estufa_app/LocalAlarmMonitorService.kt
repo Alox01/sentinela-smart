@@ -9,8 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
@@ -51,6 +53,14 @@ class LocalAlarmMonitorService : Service() {
     private var thread: Thread? = null
     private val estados = mutableMapOf<String, Set<String>>()
 
+    // Com a tela apagada o Android suspende o processador e deixa o Wi-Fi em
+    // economia: o servico em primeiro plano continua "vivo", mas o laco de 8 s
+    // para de rodar e as consultas nao saem. Sem estas duas travas o monitor so
+    // funcionava com a tela acesa - justamente quando o produtor menos precisa.
+    // Custo de bateria: e o preco do opt-in, e a tela de Notificacoes avisa.
+    private var travaCpu: PowerManager.WakeLock? = null
+    private var travaWifi: WifiManager.WifiLock? = null
+
     override fun onCreate() {
         super.onCreate()
         criarCanais()
@@ -62,6 +72,7 @@ class LocalAlarmMonitorService : Service() {
             return START_NOT_STICKY
         }
         startForeground(ID_SERVICO, notificacaoMonitor("Procurando estufas na rede local"))
+        segurarAcordado()
         iniciarLaco()
         return START_STICKY
     }
@@ -69,7 +80,35 @@ class LocalAlarmMonitorService : Service() {
     override fun onDestroy() {
         rodando.set(false)
         thread?.interrupt()
+        soltarTravas()
         super.onDestroy()
+    }
+
+    private fun segurarAcordado() {
+        if (travaCpu == null) {
+            val power = getSystemService(PowerManager::class.java)
+            travaCpu = power.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK, "sentinela:monitor_local",
+            ).apply { setReferenceCounted(false); acquire() }
+        }
+        if (travaWifi == null) {
+            val wifi = applicationContext.getSystemService(WifiManager::class.java)
+            val modo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            travaWifi = wifi.createWifiLock(modo, "sentinela:monitor_local")
+                .apply { setReferenceCounted(false); acquire() }
+        }
+    }
+
+    private fun soltarTravas() {
+        travaCpu?.let { if (it.isHeld) it.release() }
+        travaWifi?.let { if (it.isHeld) it.release() }
+        travaCpu = null
+        travaWifi = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -112,69 +151,90 @@ class LocalAlarmMonitorService : Service() {
         return alcancadas
     }
 
+    /**
+     * Pergunta no endereco cadastrado e, se ele nao responder, no Hub - so com
+     * o id conhecido. Vale a primeira resposta que for DESTA estufa: outro
+     * aparelho que pegou o IP, ou um Hub que so conhece outra estufa, nao
+     * conta (mesma regra de ApiService._respondeuOutroAparelho).
+     */
     private fun consultar(estufa: JSONObject): JSONObject? {
-        var base = estufa.optString("endereco").trim().trimEnd('/')
-        if (base.isEmpty()) return null
-        if (!base.startsWith("http://") && !base.startsWith("https://")) {
-            base = "http://$base"
+        val esperado = RegrasAlarmeLocal.idEsperado(
+            estufa.optString("idHardware"), estufa.optString("endereco"),
+        )
+        val sufixo = if (esperado == null) "" else
+            "?idHardware=${URLEncoder.encode(esperado, Charsets.UTF_8.name())}"
+        val token = estufa.optString("token").trim()
+        for (base in RegrasAlarmeLocal.enderecos(estufa.optString("endereco"), esperado)) {
+            val corpo = pedir("$base/status$sufixo", token) ?: continue
+            val status = corpo.optJSONObject("status") ?: continue
+            val lido = status.optString("idHardware").trim()
+            if (esperado != null && lido.isNotEmpty() &&
+                !RegrasAlarmeLocal.mesmoAparelho(esperado, lido)
+            ) continue
+            return corpo
         }
-        val id = estufa.optString("idHardware").trim()
-        val sufixo = if (id.isEmpty()) "" else
-            "?idHardware=${URLEncoder.encode(id, Charsets.UTF_8.name())}"
-        return try {
-            val conexao = URL("$base/status$sufixo").openConnection() as HttpURLConnection
-            conexao.connectTimeout = 2_500
-            conexao.readTimeout = 2_500
-            conexao.requestMethod = "GET"
-            val token = estufa.optString("token").trim()
-            if (token.isNotEmpty()) conexao.setRequestProperty("Authorization", "Bearer $token")
-            if (conexao.responseCode !in 200..299) return null
-            val corpo = conexao.inputStream.bufferedReader().use { it.readText() }
-            JSONObject(corpo)
-        } catch (_: Exception) {
-            null
-        }
+        return null
     }
+
+    private fun pedir(url: String, token: String): JSONObject? = try {
+        val conexao = URL(url).openConnection() as HttpURLConnection
+        conexao.connectTimeout = 2_500
+        conexao.readTimeout = 2_500
+        conexao.requestMethod = "GET"
+        if (token.isNotEmpty()) conexao.setRequestProperty("Authorization", "Bearer $token")
+        try {
+            if (conexao.responseCode !in 200..299) null
+            else JSONObject(conexao.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conexao.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun booleanoOuNulo(obj: JSONObject, campo: String): Boolean? =
+        if (obj.has(campo) && !obj.isNull(campo)) obj.optBoolean(campo) else null
 
     private fun avaliar(estufa: JSONObject, corpo: JSONObject, preferencias: JSONObject) {
         val status = corpo.optJSONObject("status") ?: corpo
+        val config = corpo.optJSONObject("config")
         val nome = estufa.optString("nome", "Estufa")
         val chave = estufa.optString("chave", nome)
-        val temperatura = status.optDouble("temperaturaAtual", Double.NaN)
-        val incendio = status.optBoolean("perigoChama") ||
-            status.optBoolean("riscoIncendio") || status.optBoolean("alertaIncendio")
-        val muitoAlta = temperatura.isFinite() && temperatura >= 175.0
-        val processo = status.optBoolean("alertaTemperatura") && !incendio && !muitoAlta
-        val atuais = buildSet {
-            if (incendio) add("incendio")
-            if (muitoAlta) add("muito_alta")
-            if (processo) add("processo")
+        val idAparelho = status.optString("idHardware").trim().ifEmpty {
+            estufa.optString("idHardware").trim().ifEmpty { chave }
         }
+        val temperatura = status.optDouble("temperaturaAtual", Double.NaN)
+        val ajuste = config?.optDouble("temperaturaMeta", Double.NaN)
+            ?.takeIf { it.isFinite() }
+        val atuais = RegrasAlarmeLocal.eventos(
+            perigoChama = booleanoOuNulo(status, "perigoChama"),
+            riscoIncendio = booleanoOuNulo(status, "riscoIncendio"),
+            alertaIncendio = status.optBoolean("alertaIncendio"),
+            alertaTemperatura = status.optBoolean("alertaTemperatura"),
+            temperaturaF = temperatura,
+            ajusteF = ajuste,
+        )
         val anteriores = estados[chave] ?: emptySet()
         for (evento in atuais - anteriores) {
-            val chavePreferencia = when (evento) {
-                "incendio" -> "incendio"
-                "muito_alta" -> "temperaturaMuitoAlta"
-                else -> "alarmeProcesso"
-            }
-            val opcao = preferencias.optJSONObject(chavePreferencia)
+            val opcao = preferencias.optJSONObject(evento)
             if (opcao?.optBoolean("notificar", true) == false) continue
             val tocar = opcao?.optBoolean("tocarVibrar", true) != false
+            val marca = RegrasAlarmeLocal.marca(idAparelho, evento)
             when (evento) {
                 "incendio" -> alertar(
-                    chave, nome, "Risco de incêndio",
-                    "O Hub ou aparelho detectou risco de incêndio em $nome.",
-                    if (tocar) CANAL_INCENDIO else CANAL_SILENCIOSO, 1,
+                    marca, chave, "$nome · Risco de incêndio",
+                    "O sensor de chama de $nome disparou.",
+                    if (tocar) CANAL_INCENDIO else CANAL_SILENCIOSO,
                 )
-                "muito_alta" -> alertar(
-                    chave, nome, "Temperatura muito elevada",
+                "temperaturaMuitoAlta" -> alertar(
+                    marca, chave, "$nome · Temperatura muito elevada",
                     "$nome está com ${temperatura.toInt()}°F.",
-                    if (tocar) CANAL_TEMP_ALTA else CANAL_SILENCIOSO, 2,
+                    if (tocar) CANAL_TEMP_ALTA else CANAL_SILENCIOSO,
                 )
-                "processo" -> alertar(
-                    chave, nome, "Alarme de temperatura",
+                else -> alertar(
+                    marca, chave, "$nome · Alarme de temperatura",
                     "A temperatura de $nome saiu da faixa do ajuste.",
-                    if (tocar) CANAL_TEMPERATURA else CANAL_SILENCIOSO, 3,
+                    if (tocar) CANAL_TEMPERATURA else CANAL_SILENCIOSO,
                 )
             }
         }
@@ -182,13 +242,17 @@ class LocalAlarmMonitorService : Service() {
     }
 
     private fun alertar(
+        marca: String,
         chave: String,
-        nome: String,
         titulo: String,
         mensagem: String,
         canal: String,
-        tipo: Int,
     ) {
+        val manager = getSystemService(NotificationManager::class.java)
+        // O mesmo aviso ja chegou pelo Firebase (mesma marca) e esta na tela:
+        // nao repete. Se o Firebase chegar depois, ele substitui este em vez de
+        // empilhar um segundo.
+        if (manager.activeNotifications.any { it.tag == marca }) return
         val abrir = packageManager.getLaunchIntentForPackage(packageName)
         val pending = PendingIntent.getActivity(
             this, chave.hashCode(), abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -203,8 +267,8 @@ class LocalAlarmMonitorService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .build()
-        val id = 8000 + (chave.hashCode() and 0x3fff) * 4 + tipo
-        getSystemService(NotificationManager::class.java).notify(id, notificacao)
+        // id 0 + marca: e o par que o Android usa para a notificacao do FCM.
+        manager.notify(marca, 0, notificacao)
     }
 
     private fun notificacaoMonitor(texto: String): Notification {

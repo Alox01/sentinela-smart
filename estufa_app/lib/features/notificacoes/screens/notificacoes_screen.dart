@@ -38,6 +38,7 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     unawaited(_buzzer.carregar());
     if (_ehAndroid) {
       unawaited(_conferirModoDeSom());
+      unawaited(_monitorLocal.atualizarBateria());
     }
   }
 
@@ -270,36 +271,60 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
             color: Colors.lightGreenAccent.withValues(alpha: 0.3),
           ),
         ),
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(
-            Icons.shield_outlined,
-            color: Colors.lightGreenAccent,
-          ),
-          title: const Text(
-            'Monitoramento local em segundo plano',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          subtitle: const Text(
-            'Monitora somente alarmes pela rede local, direto do aparelho ou '
-            'do Hub. Fora dessa rede, não toca. O Android mantém uma '
-            'notificação fixa enquanto estiver ativo.',
-            style: TextStyle(color: Colors.white54, fontSize: 12),
-          ),
-          value: _monitorLocal.ativo,
-          onChanged: (valor) async {
-            await _monitorLocal.definir(valor);
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  valor
-                      ? 'Monitoramento local ativado.'
-                      : 'Monitoramento local desativado.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(
+                Icons.shield_outlined,
+                color: Colors.lightGreenAccent,
+              ),
+              title: const Text(
+                'Monitoramento local em segundo plano',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            );
-          },
+              subtitle: const Text(
+                'Avisa incêndio e temperatura com a tela apagada e sem internet, '
+                'direto do aparelho ou pelo Hub. Fora da rede local, não toca. '
+                'Gasta mais bateria e o Android mantém uma notificação fixa '
+                'enquanto estiver ativo.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              value: _monitorLocal.ativo,
+              onChanged: (valor) async {
+                await _monitorLocal.definir(valor);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      valor
+                          ? 'Monitoramento local ativado.'
+                          : 'Monitoramento local desativado.',
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (_monitorLocal.ativo && !_monitorLocal.semOtimizacaoBateria)
+              TextButton.icon(
+                onPressed: () async {
+                  await _monitorLocal.pedirSemOtimizacaoBateria();
+                },
+                icon: const Icon(
+                  Icons.battery_alert,
+                  color: Colors.orangeAccent,
+                ),
+                label: const Text(
+                  'O Android pode desligar o monitor com a tela apagada. '
+                  'Toque para liberar o Sentinela da economia de bateria.',
+                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                ),
+              ),
+          ],
         ),
       ),
     );

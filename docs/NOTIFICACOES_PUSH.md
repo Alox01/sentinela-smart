@@ -375,6 +375,36 @@ opt-in, usa uma notificação permanente exigida pelo Android e não reinicia
 sozinho após o celular ser reiniciado até o aplicativo ser aberto novamente.
 `Forçar parada` também encerra o serviço. A sirene física continua independente.
 
+Correções de 18/12/2026 (noite), com as regras em
+`android/.../RegrasAlarmeLocal.kt` e testes em
+`android/app/src/test/.../RegrasAlarmeLocalTest.kt`
+(`gradlew :app:testDebugUnitTest`):
+
+- **Tela apagada.** O serviço em primeiro plano não impede o Android de
+  suspender o processador nem de pôr o Wi-Fi em economia: com a tela apagada o
+  laço de 8 s parava. Agora o serviço segura uma trava de processador
+  (`PARTIAL_WAKE_LOCK`) e uma de Wi-Fi enquanto está ligado. Ao ligar, o app
+  também pede para sair da otimização de bateria, porque a Samsung encerra
+  serviços de app otimizado; se o produtor recusar, a tela mostra o aviso.
+  Custo: mais bateria, e por isso continua opt-in.
+- **Hub como reserva.** Pergunta primeiro no endereço cadastrado e, se ele não
+  responder, em `sentinela-hub.local` e `192.168.4.1`, só com o id conhecido,
+  como o `ApiService`.
+- **Estufa certa.** Resposta com `idHardware` de outro aparelho é descartada
+  (a mesma regra de `_respondeuOutroAparelho`).
+- **Sem aviso em dobro.** A nuvem põe no push a marca
+  `sentinela:<idHardware>:<evento>` e o monitor usa a mesma. Com a mesma marca o
+  Android troca um aviso pelo outro, e o monitor não publica se o do Firebase
+  já está na tela. Com o app aberto, o código Dart também usa a marca.
+- **Limite de fogo do aparelho.** “Temperatura muito elevada” vem do
+  `riscoIncendio` que o aparelho e o Hub calculam com o ajuste deles, e não
+  mais de 175 °F fixo: na versão de ajuste até 200 °F, 185 °F não é alarme.
+  Firmware antigo sem o campo usa o mesmo limite (ajuste + 5 acima de 170).
+- Os eventos têm os mesmos nomes da nuvem: chama (`incendio`), temperatura
+  muito elevada (`temperaturaMuitoAlta`) e fora da faixa (`alarmeProcesso`).
+
+Ainda não testado num celular real com a tela apagada por horas.
+
 ### Aviso local de aparelho sem comunicação (ainda não implementado)
 
 > **FORA DO ESCOPO DO TCC.** Esta seção registra uma possibilidade de produto
