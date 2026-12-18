@@ -173,9 +173,11 @@ void main() {
     // Uma requisição por candidata, não duas: a rota raiz só é tentada quando a
     // primeira RESPONDEU algo que não parece um Sentinela. Endereço com porta
     // explícita para haver uma única candidata local.
+    // Conta so os pedidos a ESTE endereco: o Sentinela Hub tambem e sondado
+    // como reserva, e cada endereco dele segue a mesma regra.
     var pedidos = 0;
-    final cliente = MockClient((_) async {
-      pedidos++;
+    final cliente = MockClient((requisicao) async {
+      if (requisicao.url.host == '192.168.0.92') pedidos++;
       throw http.ClientException('fora de alcance');
     });
 

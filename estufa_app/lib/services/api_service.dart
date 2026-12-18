@@ -139,6 +139,21 @@ class ApiService {
   // Endereco por IP nao paga esse pedagio e continua com o prazo curto.
   static bool _ehNomeMdns(String base) => base.contains('.local');
 
+  /// Onde o Sentinela Hub atende: pelo nome na rede da casa e pelo IP fixo da
+  /// rede propria dele (Sentinela-Hub).
+  static const List<String> enderecosDoHub = [
+    'http://sentinela-hub.local',
+    'http://192.168.4.1',
+  ];
+
+  static bool _ehHub(String base) => enderecosDoHub.contains(base);
+
+  /// A conexao ativa passa pelo hub (leitura repassada por ESP-NOW).
+  bool get viaHub {
+    final ativa = _baseUrlAtiva;
+    return ativa != null && _ehHub(ativa);
+  }
+
   Duration _timeoutSonda(String base) {
     if (_ehNuvem(base)) return const Duration(seconds: 6);
     return _ehNomeMdns(base)
@@ -266,6 +281,9 @@ class ApiService {
   /// outra faixa (o do ponto de acesso, por exemplo) nao ajuda e e ignorado.
   void _capturarIpReportado(Map<String, dynamic> dados) {
     final status = dados['status'];
+    // Pelo hub, ipLocal e o endereco DO HUB: guardado como se fosse o da
+    // estufa, viraria uma "segunda porta" que aponta para outro aparelho.
+    if (status is Map && status['viaHub'] == true) return;
     final ip = status is Map ? status['ipLocal'] : null;
     if (ip is! String || ip.isEmpty || ip == '0.0.0.0') return;
     final base = _normalizarEnderecoReportado(ip);
@@ -785,8 +803,16 @@ class ApiService {
     // vira o da mais lenta, em vez da soma dos timeouts.
     // Prioridade: local primeiro; nuvem so quando nenhuma local responde.
     String? escolhida;
-    if (locais.isNotEmpty) {
-      escolhida = await _primeiraLocalQueResponde(locais);
+    // O hub e reserva, nao concorrente: a leitura dele chega com ate 10 s de
+    // atraso e os comandos dao uma volta a mais pelo radio. So e sondado
+    // quando nenhum endereco do proprio aparelho respondeu.
+    final diretas = locais.where((base) => !_ehHub(base)).toList();
+    final pelosHubs = locais.where(_ehHub).toList();
+    if (diretas.isNotEmpty) {
+      escolhida = await _primeiraLocalQueResponde(diretas);
+    }
+    if (escolhida == null && pelosHubs.isNotEmpty) {
+      escolhida = await _primeiraLocalQueResponde(pelosHubs);
     }
 
     if (escolhida != null) {
@@ -971,6 +997,17 @@ class ApiService {
     final reportado = _enderecoReportado;
     if (reportado != null && !lista.contains(reportado)) {
       lista.add(reportado);
+    }
+    // O Sentinela Hub repassa por ESP-NOW a leitura de qualquer estufa que ouve
+    // e responde /status?idHardware=... no mesmo formato do aparelho. Entra
+    // como mais uma porta local: com o roteador da varanda fora do ar, o app
+    // continua LOCAL pelo hub sem o produtor editar o endereco. So vale com o
+    // id conhecido - sem ele o hub nao sabe de qual estufa se fala, e a
+    // conferencia de _respondeuOutroAparelho nao teria com o que comparar.
+    if (_idEsperado != null) {
+      for (final hub in enderecosDoHub) {
+        if (!lista.contains(hub)) lista.add(hub);
+      }
     }
     if (cloudBaseUrl != null &&
         cloudBaseUrl != localBaseUrl &&
