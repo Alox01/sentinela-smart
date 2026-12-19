@@ -155,6 +155,11 @@ function criarAlertasPush({ db, push, estado }) {
   const avisosLocais = new Map();
 
   function registrarAvisoLocal({ idHardware, evento, tokenPush, agoraMs = Date.now() }) {
+    // Aviso que nenhum push veio consumir (o alarme acabou antes) ficaria
+    // para sempre; limpa os vencidos a cada registro novo.
+    for (const [chave, quando] of avisosLocais) {
+      if (agoraMs - quando > AVISO_LOCAL_VALIDADE_MS) avisosLocais.delete(chave);
+    }
     avisosLocais.set(`${idHardware}|${evento}|${tokenPush}`, agoraMs);
   }
 
