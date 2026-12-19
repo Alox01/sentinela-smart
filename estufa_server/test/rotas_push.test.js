@@ -243,3 +243,32 @@ test('sincronizar com a chave de um aparelho passa pela porteira real', async ()
   assert.equal(comDono.status, 200);
   assert.equal(comDono.corpo.removidas, 2);
 });
+
+test('avisado-localmente registra o celular, e recusa evento desconhecido', async () => {
+  const registrados = [];
+  const app = express();
+  app.use(express.json());
+  app.use(
+    criarRotasPush({
+      db: {},
+      authMiddleware: (_req, _res, next) => next(),
+      push: {},
+      alertas: { registrarAvisoLocal: (a) => registrados.push(a) },
+    }),
+  );
+
+  const ok = await chamar(app, '/push/avisado-localmente', {
+    method: 'POST',
+    body: { tokenPush: 'fcm', idHardware: 'ESP32_AAA', evento: 'incendio' },
+  });
+  const ruim = await chamar(app, '/push/avisado-localmente', {
+    method: 'POST',
+    body: { tokenPush: 'fcm', idHardware: 'ESP32_AAA', evento: 'semComunicacao' },
+  });
+
+  assert.equal(ok.status, 200);
+  assert.equal(ruim.status, 400);
+  assert.deepEqual(registrados, [
+    { idHardware: 'ESP32_AAA', evento: 'incendio', tokenPush: 'fcm' },
+  ]);
+});

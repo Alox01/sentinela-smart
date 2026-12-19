@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../services/isar_service.dart';
 import '../models/preferencias_notificacao.dart';
 import 'preferencias_notificacao_service.dart';
+import 'push_notification_service.dart';
 
 class MonitorLocalService extends ChangeNotifier {
   MonitorLocalService._();
@@ -58,7 +59,13 @@ class MonitorLocalService extends ChangeNotifier {
     if (!compativel) return;
     final estufas = await IsarService.instance.listarEstufas();
     final preferencias = PreferenciasNotificacaoService.instance.preferencias;
+    final push = PushNotificationService.instance;
     final configuracao = {
+      // Para o monitor dizer a nuvem "ja mostrei este alarme aqui" e o push
+      // do Firebase nao tocar de novo pelo mesmo alarme. Vazios, o monitor so
+      // nao avisa a nuvem: o alarme local sai igual.
+      'tokenPush': push.tokenPush ?? '',
+      'nuvem': push.urlNuvem ?? '',
       'estufas': [
         for (final estufa in estufas)
           {

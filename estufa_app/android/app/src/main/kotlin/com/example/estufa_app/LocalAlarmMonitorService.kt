@@ -146,7 +146,7 @@ class LocalAlarmMonitorService : Service() {
             val estufa = lista.optJSONObject(i) ?: continue
             val resposta = consultar(estufa) ?: continue
             alcancadas++
-            avaliar(estufa, resposta, preferencias)
+            avaliar(estufa, resposta, preferencias, raiz)
         }
         return alcancadas
     }
@@ -192,10 +192,50 @@ class LocalAlarmMonitorService : Service() {
         null
     }
 
+    /**
+     * "Ja mostrei este alarme aqui": a nuvem pula este celular no proximo push
+     * do mesmo alarme, para o Firebase nao chegar depois e tocar de novo.
+     * Melhor esforco - sem internet, sem token ou sem chave, o push sai normal
+     * e o pior que acontece e tocar duas vezes.
+     */
+    private fun avisarNuvem(raiz: JSONObject, estufa: JSONObject, idAparelho: String, evento: String) {
+        val nuvem = raiz.optString("nuvem").trim().trimEnd('/')
+        val tokenPush = raiz.optString("tokenPush").trim()
+        val chave = estufa.optString("token").trim()
+        if (nuvem.isEmpty() || tokenPush.isEmpty() || chave.isEmpty()) return
+        val corpo = JSONObject()
+            .put("tokenPush", tokenPush)
+            .put("idHardware", idAparelho)
+            .put("evento", evento)
+            .toString()
+        try {
+            val conexao = URL("$nuvem/push/avisado-localmente").openConnection() as HttpURLConnection
+            try {
+                conexao.connectTimeout = 5_000
+                conexao.readTimeout = 5_000
+                conexao.requestMethod = "POST"
+                conexao.doOutput = true
+                conexao.setRequestProperty("Content-Type", "application/json")
+                conexao.setRequestProperty("Authorization", "Bearer $chave")
+                conexao.outputStream.use { it.write(corpo.toByteArray(Charsets.UTF_8)) }
+                conexao.responseCode
+            } finally {
+                conexao.disconnect()
+            }
+        } catch (_: Exception) {
+            // Sem internet: o push, se vier, vem normal.
+        }
+    }
+
     private fun booleanoOuNulo(obj: JSONObject, campo: String): Boolean? =
         if (obj.has(campo) && !obj.isNull(campo)) obj.optBoolean(campo) else null
 
-    private fun avaliar(estufa: JSONObject, corpo: JSONObject, preferencias: JSONObject) {
+    private fun avaliar(
+        estufa: JSONObject,
+        corpo: JSONObject,
+        preferencias: JSONObject,
+        raiz: JSONObject,
+    ) {
         val status = corpo.optJSONObject("status") ?: corpo
         val config = corpo.optJSONObject("config")
         val nome = estufa.optString("nome", "Estufa")
@@ -220,7 +260,7 @@ class LocalAlarmMonitorService : Service() {
             if (opcao?.optBoolean("notificar", true) == false) continue
             val tocar = opcao?.optBoolean("tocarVibrar", true) != false
             val marca = RegrasAlarmeLocal.marca(idAparelho, evento)
-            when (evento) {
+            val mostrou = when (evento) {
                 "incendio" -> alertar(
                     marca, chave, "$nome · Risco de incêndio",
                     "O sensor de chama de $nome disparou.",
@@ -237,6 +277,7 @@ class LocalAlarmMonitorService : Service() {
                     if (tocar) CANAL_TEMPERATURA else CANAL_SILENCIOSO,
                 )
             }
+            if (mostrou) avisarNuvem(raiz, estufa, idAparelho, evento)
         }
         estados[chave] = atuais
     }
@@ -247,12 +288,12 @@ class LocalAlarmMonitorService : Service() {
         titulo: String,
         mensagem: String,
         canal: String,
-    ) {
+    ): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
         // O mesmo aviso ja chegou pelo Firebase (mesma marca) e esta na tela:
         // nao repete. Se o Firebase chegar depois, ele substitui este em vez de
         // empilhar um segundo.
-        if (manager.activeNotifications.any { it.tag == marca }) return
+        if (manager.activeNotifications.any { it.tag == marca }) return false
         val abrir = packageManager.getLaunchIntentForPackage(packageName)
         val pending = PendingIntent.getActivity(
             this, chave.hashCode(), abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -269,6 +310,7 @@ class LocalAlarmMonitorService : Service() {
             .build()
         // id 0 + marca: e o par que o Android usa para a notificacao do FCM.
         manager.notify(marca, 0, notificacao)
+        return true
     }
 
     private fun notificacaoMonitor(texto: String): Notification {

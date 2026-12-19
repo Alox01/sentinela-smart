@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import '../../../models/estufa_entity.dart';
 import '../../../services/isar_service.dart';
 import '../models/preferencias_notificacao.dart';
+import 'monitor_local_service.dart';
 import 'preferencias_notificacao_service.dart';
 import 'silenciamento_estufas.dart';
 
@@ -198,9 +199,14 @@ class PushNotificationService {
       await messaging.requestPermission(alert: true, badge: true, sound: true);
 
       _tokenPush = await messaging.getToken();
+      // O monitor local usa o token para dizer a nuvem "ja mostrei este
+      // alarme aqui" (ver MonitorLocalService); ele foi configurado antes de o
+      // token existir.
+      unawaited(_atualizarMonitorLocal());
       _tokenSubscription = messaging.onTokenRefresh.listen((token) {
         _tokenPush = token;
         unawaited(sincronizarEstufas());
+        unawaited(_atualizarMonitorLocal());
       });
       _mensagemSubscription = FirebaseMessaging.onMessage.listen((mensagem) {
         unawaited(_mostrarMensagemEmPrimeiroPlano(mensagem));
@@ -462,6 +468,20 @@ class PushNotificationService {
     } catch (erro) {
       debugPrint('Remoção do push adiada: $erro');
     }
+  }
+
+  /// Token deste celular no Firebase; nulo antes de [inicializar].
+  String? get tokenPush => _tokenPush;
+
+  /// Endereco da nuvem sem a barra final; nulo sem `CLOUD_API_URL`.
+  String? get urlNuvem {
+    final base = _cloudApiUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    return base.isEmpty ? null : base;
+  }
+
+  Future<void> _atualizarMonitorLocal() async {
+    final monitor = MonitorLocalService.instance;
+    if (monitor.ativo) await monitor.sincronizarEstufas();
   }
 
   Uri? _uriPush(String caminho) {
