@@ -199,3 +199,14 @@ test('"voltou a se comunicar" nao apaga o estado', async () => {
   const alarmes = enviados.filter((m) => m.evento === 'alarmeProcesso');
   assert.equal(alarmes.length, 1);
 });
+
+test('o push leva a marca da estufa e do evento', async () => {
+  // A mesma marca que o monitor local do app usa no aviso que gera sem
+  // internet (RegrasAlarmeLocal.marca). Com marca igual o Android mostra um
+  // aviso so, em vez do mesmo alarme duas vezes.
+  const { alertas, enviados } = montar();
+
+  await alertas.avaliarAlertas('ESP32_AAA', foraDaFaixa);
+
+  assert.equal(enviados[0].marca, 'sentinela:ESP32_AAA:alarmeProcesso');
+});

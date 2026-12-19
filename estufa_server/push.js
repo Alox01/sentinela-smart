@@ -152,6 +152,7 @@ function criarEnviadorPush({
       critico = false,
       validadeMs,
       comToque = true,
+      marca,
     }) {
       const destinos = [...new Set((tokens ?? []).filter(Boolean))];
       if (destinos.length === 0) return { enviados: 0, invalidos: [] };
@@ -185,6 +186,11 @@ function criarEnviadorPush({
             // o canal antigo tocava o bipe curto padrao, e o Android nao deixa
             // reconfigurar um canal ja criado.
             channelId: canalDoEvento(evento, critico, comToque),
+            // Mesma marca que o monitor local do app (RegrasAlarmeLocal.marca)
+            // poe no aviso que ele mesmo gera sem internet. Com marca igual o
+            // Android troca um pelo outro em vez de mostrar o mesmo incendio
+            // duas vezes. Sem marca, cada push vira uma notificacao nova.
+            ...(marca ? { tag: marca } : {}),
           },
         },
       });

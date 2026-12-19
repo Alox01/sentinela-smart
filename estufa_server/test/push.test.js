@@ -138,6 +138,19 @@ describe('criarEnviadorPush com credencial', () => {
     assert.equal(r.enviados, 2);
   });
 
+  it('passa a marca como tag do Android, e sem marca nao inventa uma', async () => {
+    const sdk = sdkFalso();
+    const enviador = criarEnviadorPush({ env, logger: silencioso, sdk });
+    await enviador.enviar({
+      tokens: ['a'], titulo: 'Fogo', corpo: 'x', evento: 'incendio',
+      marca: 'sentinela:ESP32_AAA:incendio',
+    });
+    await enviador.enviar({ tokens: ['a'], titulo: 'Fogo', corpo: 'x', evento: 'incendio' });
+    const [com, sem] = sdk.chamadas.enviadas;
+    assert.equal(com.android.notification.tag, 'sentinela:ESP32_AAA:incendio');
+    assert.equal('tag' in sem.android.notification, false);
+  });
+
   it('devolve os tokens que o FCM diz nao existirem mais', async () => {
     const sdk = sdkFalso({
       respostaEnvio: {
