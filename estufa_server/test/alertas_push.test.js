@@ -244,6 +244,36 @@ test('o push leva a marca da estufa e do evento', async () => {
   assert.equal(enviados[0].marca, 'sentinela:ESP32_AAA:alarmeProcesso');
 });
 
+test('so o celular que avisou saber montar o alarme recebe como dados', async () => {
+  // App antigo nao sabe montar: se recebesse so os dados, nada apareceria.
+  const enviados = [];
+  const push = {
+    habilitado: true,
+    async enviar(m) {
+      enviados.push(m);
+      return { enviados: m.tokens.length, invalidos: [] };
+    },
+  };
+  const db = {
+    async listarDispositivosPush() {
+      return [
+        { tokenPush: 'app-novo', nome: 'Estufa', preferencias: { alarmeComoDados: true } },
+        { tokenPush: 'app-antigo', nome: 'Estufa', preferencias: null },
+      ];
+    },
+    async listarAparelhosComPush() {
+      return [];
+    },
+  };
+  const alertas = criarAlertasPush({ db, push, estado: { ultimoContatoAoVivoMs: () => 0 } });
+  await alertas.avaliarAlertas('ESP32_AAA', foraDaFaixa);
+
+  const porToken = Object.fromEntries(
+    enviados.flatMap((m) => m.tokens.map((t) => [t, m.comoDados])),
+  );
+  assert.deepEqual(porToken, { 'app-novo': true, 'app-antigo': false });
+});
+
 test('celular que ja mostrou o alarme pelo monitor local nao recebe o push dele', async () => {
   // O Firebase chegava depois do aviso local, substituia a notificacao e o
   // celular tocava duas vezes pelo mesmo alarme.

@@ -167,8 +167,11 @@ function criarAlertasPush({ db, push, estado }) {
       for (const inscrito of inscritos) {
         const toca = preferenciaToca(inscrito.preferencias, evento);
         const nome = inscrito.nome || '';
-        const chave = `${toca ? 'toca' : 'mudo'}|${nome}`;
-        const grupo = grupos.get(chave) || { toca, nome, tokens: [] };
+        // App que sabe montar o alarme sozinho recebe alarme como dados (ver
+        // push.js). Grupo a parte: a mensagem muda de forma.
+        const dados = inscrito.preferencias?.alarmeComoDados === true;
+        const chave = `${toca ? 'toca' : 'mudo'}|${dados ? 'dados' : 'pronto'}|${nome}`;
+        const grupo = grupos.get(chave) || { toca, dados, nome, tokens: [] };
         grupo.tokens.push(inscrito.tokenPush);
         grupos.set(chave, grupo);
       }
@@ -186,6 +189,7 @@ function criarAlertasPush({ db, push, estado }) {
           critico,
           validadeMs,
           comToque: grupo.toca,
+          comoDados: grupo.dados,
           marca: `sentinela:${idHardware}:${evento}`,
         });
         invalidos.push(...resultado.invalidos);

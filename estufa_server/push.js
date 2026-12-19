@@ -153,9 +153,38 @@ function criarEnviadorPush({
       validadeMs,
       comToque = true,
       marca,
+      comoDados = false,
     }) {
       const destinos = [...new Set((tokens ?? []).filter(Boolean))];
       if (destinos.length === 0) return { enviados: 0, invalidos: [] };
+
+      const acorda = comToque && acordaDeMadrugada(evento, critico);
+      const validade = Number.isFinite(validadeMs)
+        ? { ttl: Math.max(0, Math.floor(validadeMs)) }
+        : {};
+
+      // Alarme como DADOS, so para o celular que avisou saber montar
+      // (`alarmeComoDados` nas preferencias). Sem bloco `notification` o
+      // Android nao desenha nada: o app recebe a mensagem mesmo fechado e monta
+      // o aviso com a categoria alarme. Desde o Android 16 so essa categoria
+      // toca no volume de ALARME; o push pronto, desenhado pelo sistema, nao
+      // tem como leva-la (o FCM nao tem o campo) e tocava no volume de
+      // notificacao, quase mudo. Medido no S25 em 19/12/2026.
+      // So alarme: aviso comum segue como push pronto, que nao depende do app.
+      if (comoDados && acorda) {
+        const resposta = await messaging.sendEachForMulticast({
+          tokens: destinos,
+          data: {
+            evento: String(evento ?? ''),
+            acorda: 'true',
+            titulo: String(titulo ?? ''),
+            corpo: String(corpo ?? ''),
+            ...(marca ? { marca: String(marca) } : {}),
+          },
+          android: { priority: 'high', ...validade },
+        });
+        return resultadoDoEnvio(resposta, destinos);
+      }
 
       const resposta = await messaging.sendEachForMulticast({
         tokens: destinos,
@@ -195,20 +224,25 @@ function criarEnviadorPush({
         },
       });
 
-      const invalidos = [];
-      resposta.responses.forEach((r, i) => {
-        const codigo = r.error?.code ?? '';
-        if (
-          codigo.includes('registration-token-not-registered') ||
-          codigo.includes('invalid-argument')
-        ) {
-          invalidos.push(destinos[i]);
-        }
-      });
-
-      return { enviados: resposta.successCount, invalidos };
+      return resultadoDoEnvio(resposta, destinos);
     },
   };
+
+  // Tokens que o FCM recusou por nao existirem mais, para o chamador limpar o
+  // cadastro - sem isso a lista so cresce com aparelhos que desinstalaram o app.
+  function resultadoDoEnvio(resposta, destinos) {
+    const invalidos = [];
+    resposta.responses.forEach((r, i) => {
+      const codigo = r.error?.code ?? '';
+      if (
+        codigo.includes('registration-token-not-registered') ||
+        codigo.includes('invalid-argument')
+      ) {
+        invalidos.push(destinos[i]);
+      }
+    });
+    return { enviados: resposta.successCount, invalidos };
+  }
 }
 
 module.exports = {

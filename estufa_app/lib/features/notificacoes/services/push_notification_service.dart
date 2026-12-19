@@ -21,6 +21,15 @@ bool get _androidCompativel => defaultTargetPlatform == TargetPlatform.android;
 Future<void> tratarPushEmSegundoPlano(RemoteMessage mensagem) async {
   if (!_androidCompativel) return;
   await Firebase.initializeApp();
+  // Alarme que a nuvem mandou como DADOS, sem bloco `notification`: o Android
+  // nao desenha nada sozinho, e quem monta o aviso e este codigo. E o que deixa
+  // marcar a categoria alarme - sem ela o Android 16+ toca no volume de
+  // notificacao (ver `mostrarAlarmeEmSegundoPlano`).
+  if (PushNotificationService.ehAlarmeEmDados(mensagem)) {
+    await PushNotificationService.instance.mostrarAlarmeEmSegundoPlano(
+      mensagem,
+    );
+  }
 }
 
 void registrarTratamentoPushEmSegundoPlano() {
@@ -238,7 +247,11 @@ class PushNotificationService {
     // `bypassDnd: true` sem a permissao concedida nasce sem o bypass, calado,
     // e o Android nao deixa corrigir depois sem recriar o canal.
     await android?.requestNotificationsPermission();
+    await _criarCanais();
+  }
 
+  Future<void> _criarCanais() async {
+    final android = _android;
     await android?.createNotificationChannel(_canalAlertas);
     await android?.createNotificationChannel(_canalCritico());
     await android?.createNotificationChannel(_canalTemperatura());
@@ -443,7 +456,43 @@ class PushNotificationService {
         }
       }
     }
+    // Diz a nuvem que este app monta o alarme sozinho a partir de uma mensagem
+    // de dados. So com este aviso ela deixa de mandar o push pronto - app
+    // antigo, que nao sabe montar, continua recebendo o push de sempre.
+    base[chaveAlarmeComoDados] = true;
     return base;
+  }
+
+  /// Nome do aviso acima. **Tem que casar com `alarmeComoDados` em
+  /// `estufa_server/routes/alertas_push.js`.**
+  static const String chaveAlarmeComoDados = 'alarmeComoDados';
+
+  /// A mensagem e um alarme mandado como dados (titulo no `data`, sem bloco
+  /// `notification`)?
+  static bool ehAlarmeEmDados(RemoteMessage mensagem) =>
+      mensagem.notification == null &&
+      (mensagem.data['titulo']?.toString().isNotEmpty ?? false);
+
+  /// Monta o alarme com o app fechado. Roda num isolate proprio, sem a tela:
+  /// nada do que o app carrega na abertura existe aqui, entao inicializa o
+  /// plugin e garante os canais. As preferencias (avisar, tocar) a nuvem ja
+  /// aplicou antes de mandar; `acorda` vem resolvido na mensagem.
+  Future<void> mostrarAlarmeEmSegundoPlano(RemoteMessage mensagem) async {
+    try {
+      await _notificacoesLocais.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      await _criarCanais();
+      await _exibir(
+        mensagem,
+        evento: _eventoDaMensagem(mensagem),
+        acorda: mensagem.data['acorda'] == 'true',
+      );
+    } catch (erro) {
+      debugPrint('Nao foi possivel montar o alarme em segundo plano: $erro');
+    }
   }
 
   Future<void> removerEstufa(EstufaEntity estufa) async {
@@ -551,11 +600,6 @@ class PushNotificationService {
     );
     if (!opcao.notificar) return;
 
-    final titulo = mensagem.notification?.title ?? evento.titulo;
-    final corpo =
-        mensagem.notification?.body ??
-        mensagem.data['mensagem']?.toString() ??
-        evento.descricao;
     final critico = evento.critico;
     // Quem acorda: fogo, temperatura fora da faixa e aparelho mudo. O servidor
     // manda isso resolvido porque "sem comunicacao" e "voltou a se comunicar"
@@ -570,6 +614,26 @@ class PushNotificationService {
         (mensagem.data['acorda'] == 'true' ||
             critico ||
             evento == EventoNotificacao.alarmeProcesso);
+    await _exibir(mensagem, evento: evento, acorda: acorda);
+  }
+
+  /// Desenha o aviso. Serve ao push pronto (app aberto) e ao alarme mandado
+  /// como dados (app aberto ou fechado): titulo, corpo e marca vem do bloco
+  /// `notification` no primeiro caso e do `data` no segundo.
+  Future<void> _exibir(
+    RemoteMessage mensagem, {
+    required EventoNotificacao evento,
+    required bool acorda,
+  }) async {
+    final titulo =
+        mensagem.notification?.title ??
+        mensagem.data['titulo']?.toString() ??
+        evento.titulo;
+    final corpo =
+        mensagem.notification?.body ??
+        mensagem.data['corpo']?.toString() ??
+        mensagem.data['mensagem']?.toString() ??
+        evento.descricao;
     // Um canal por assunto, para o produtor silenciar um sem perder os outros
     // nas configuracoes do Android.
     final canalId = !acorda ? _canalAlertas.id : _canalDoEvento(evento);
@@ -581,7 +645,9 @@ class PushNotificationService {
     // Marca que a nuvem poe no push (`sentinela:<id>:<evento>`), a mesma do
     // monitor local sem internet. Com ela o Android troca um aviso pelo outro
     // em vez de mostrar o mesmo alarme duas vezes.
-    final marca = mensagem.notification?.android?.tag;
+    final marca =
+        mensagem.notification?.android?.tag ??
+        mensagem.data['marca']?.toString();
     final detalhes = NotificationDetails(
       android: AndroidNotificationDetails(
         canalId,

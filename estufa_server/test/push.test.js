@@ -151,6 +151,47 @@ describe('criarEnviadorPush com credencial', () => {
     assert.equal('tag' in sem.android.notification, false);
   });
 
+  it('alarme para app que monta sozinho vai como dados, sem push pronto', async () => {
+    // Desde o Android 16 so notificacao com categoria alarme toca no volume de
+    // alarme, e o push pronto nao tem como leva-la: o app tem de montar.
+    const sdk = sdkFalso();
+    const enviador = criarEnviadorPush({ env, logger: silencioso, sdk });
+    await enviador.enviar({
+      tokens: ['a'], titulo: 'Estufa · Fogo', corpo: 'Verifique', evento: 'incendio',
+      critico: true, comoDados: true, marca: 'sentinela:ESP32_AAA:incendio',
+    });
+    const msg = sdk.chamadas.enviadas[0];
+    assert.equal('notification' in msg, false);
+    assert.equal('notification' in msg.android, false);
+    assert.equal(msg.android.priority, 'high');
+    assert.deepEqual(msg.data, {
+      evento: 'incendio',
+      acorda: 'true',
+      titulo: 'Estufa · Fogo',
+      corpo: 'Verifique',
+      marca: 'sentinela:ESP32_AAA:incendio',
+    });
+  });
+
+  it('aviso que nao acorda segue como push pronto mesmo para app novo', async () => {
+    // "Voltou a se comunicar" e toque desligado nao sao alarme: o push pronto
+    // aparece mesmo se o app nao rodar, entao nao ha razao para trocar.
+    const sdk = sdkFalso();
+    const enviador = criarEnviadorPush({ env, logger: silencioso, sdk });
+    await enviador.enviar({
+      tokens: ['a'], titulo: 't', corpo: 'c', evento: 'semComunicacao',
+      critico: false, comoDados: true,
+    });
+    await enviador.enviar({
+      tokens: ['a'], titulo: 't', corpo: 'c', evento: 'incendio',
+      critico: true, comToque: false, comoDados: true,
+    });
+    for (const msg of sdk.chamadas.enviadas) {
+      assert.equal(msg.notification.title, 't');
+      assert.equal(msg.android.notification.channelId, 'sentinela_alertas');
+    }
+  });
+
   it('devolve os tokens que o FCM diz nao existirem mais', async () => {
     const sdk = sdkFalso({
       respostaEnvio: {
