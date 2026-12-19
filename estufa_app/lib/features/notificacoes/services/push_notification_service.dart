@@ -600,6 +600,11 @@ class PushNotificationService {
         audioAttributesUsage: acorda
             ? AudioAttributesUsage.alarm
             : AudioAttributesUsage.notification,
+        // Desde o Android 16 o sistema so toca no volume de ALARME a notificacao
+        // marcada como categoria alarme; sem isso ele troca o volume pelo de
+        // notificacao, sem aviso. Medido no S25 em 19/12/2026: o canal pedia
+        // alarme e o som saiu a 5/15 do volume de notificacao, quase mudo.
+        category: acorda ? AndroidNotificationCategory.alarm : null,
         enableVibration: true,
       ),
     );

@@ -81,6 +81,12 @@ class AgendamentoService extends ChangeNotifier {
         enableVibration: true,
       );
 
+  static AndroidNotificationCategory? _categoriaDo(
+    AndroidNotificationChannel canal,
+  ) => canal.audioAttributesUsage == AudioAttributesUsage.alarm
+      ? AndroidNotificationCategory.alarm
+      : null;
+
   static OpcaoEvento get _preferencia => PreferenciasNotificacaoService
       .instance
       .preferencias
@@ -295,6 +301,9 @@ class AgendamentoService extends ChangeNotifier {
             priority: Priority.high,
             sound: canalUsado.sound,
             audioAttributesUsage: canalUsado.audioAttributesUsage,
+            // Android 16+: sem categoria alarme, o volume de alarme do canal e
+            // trocado pelo de notificacao (ver push_notification_service).
+            category: _categoriaDo(canalUsado),
           ),
         ),
         // Atravessa o repouso do Android. Sem isto o aviso pode atrasar bastante,
@@ -321,6 +330,7 @@ class AgendamentoService extends ChangeNotifier {
               priority: Priority.high,
               sound: canalUsado.sound,
               audioAttributesUsage: canalUsado.audioAttributesUsage,
+              category: _categoriaDo(canalUsado),
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
