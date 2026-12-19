@@ -1,4 +1,6 @@
-// Transporte ESP-NOW para o Sentinela Hub (LilyGO T-Embed).
+// Transporte ESP-NOW para o Sentinela Hub. So entra no binario compilado com
+// -DSENTINELA_ESPNOW; sem a marca este arquivo fica vazio para o compilador.
+#ifdef SENTINELA_ESPNOW
 //
 // Os includes do protocolo e do esp_now ficam no arquivo principal: o Arduino
 // gera os prototipos das funcoes de todas as abas antes da primeira funcao, e
@@ -250,3 +252,5 @@ void manterEspNow() {
     enviarLeituraEspNow();
   }
 }
+
+#endif  // SENTINELA_ESPNOW

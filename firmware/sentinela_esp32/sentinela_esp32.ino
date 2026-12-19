@@ -28,6 +28,7 @@
     http.ino             rotas /status, /dados, /sincronizar
     controle.ino         botoes, sensores, termostato, ventoinha, saidas
     visor.ino            TM1637
+    espnow.ino           radio para o Sentinela Hub, so com -DSENTINELA_ESPNOW
     logica_controle.h    regras puras, testadas no PC (firmware/testes/)
 
   ATENCAO:
@@ -50,6 +51,15 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
+// Variante com o Sentinela Hub: compilar com -DSENTINELA_ESPNOW (ver
+// firmware/README.md). Sem a marca, o binario e o de sempre, sem radio.
+// Os includes ficam aqui porque os prototipos que o Arduino gera para as abas
+// usam estes tipos e vem antes da primeira funcao.
+#ifdef SENTINELA_ESPNOW
+#include <esp_now.h>
+#include <esp_wifi.h>
+#include "../sentinela_radio_protocol.h"
+#endif
 #include <esp_system.h>
 #include <Update.h>
 #include <DHT.h>
@@ -803,6 +813,9 @@ void setup() {
 
   WiFi.onEvent(aoPerderWifi, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   conectarWifi();
+#ifdef SENTINELA_ESPNOW
+  iniciarEspNow();
+#endif
 
   // Coleta os cabecalhos de autenticacao (o WebServer so guarda os listados).
   const char* cabecalhos[] = {"Authorization", "X-Device-Token", "X-API-Token"};
@@ -908,6 +921,9 @@ void loop() {
   server.handleClient();
   if (modoConfig) dnsServer.processNextRequest();
   manterWifi();
+#ifdef SENTINELA_ESPNOW
+  manterEspNow();
+#endif
 
   verificarModoConfig();
 

@@ -67,6 +67,32 @@ com a última leitura, em vez de fingir que está tudo ativo.
 A lógica local continua funcionando **sem Wi-Fi** (edge-first): botões, display,
 LEDs e buzzer operam offline; a rede é uma camada adicional.
 
+## Variante com o Sentinela Hub (ESP-NOW)
+
+O mesmo sketch, compilado com a marca `SENTINELA_ESPNOW`, também conversa com o
+Hub por ESP-NOW (`espnow.ino`). Sem a marca o binário é o de sempre, sem rádio:
+antes era uma pasta copiada inteira (`sentinela_esp32_espnow`), e toda mudança
+precisava ser feita duas vezes.
+
+```
+arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DSENTINELA_ESPNOW" firmware/sentinela_esp32
+```
+
+Para juntar com o fogo alto, as duas marcas no mesmo `extra_flags`
+(`-DSENTINELA_ESPNOW -DSENTINELA_TETO_AJUSTE_F=200`).
+
+- Validado em bancada em 18/12/2026 com o Hub `hub-0.2.0`: as leituras chegam
+  ao Hub, e silenciar/reativar o alarme pelo Hub é aplicado.
+- Pacotes com versão, sequência e CRC. A criptografia ESP-NOW/LMK ainda deve
+  ser ativada no pareamento.
+- Sem o Hub e sem Wi-Fi, percorre os canais 1–13. Conectada ao Wi-Fi, fica no
+  canal do roteador, e o Hub precisa estar no mesmo canal.
+- O callback do rádio só copia o comando; quem aplica é o laço, com as mesmas
+  regras de timestamp (LWW) do `/sincronizar`. O controle local nunca depende
+  do rádio.
+- Para conferir: o `/log` mostra `ESP-NOW iniciado` no boot e
+  `ESP-NOW: hub encontrado` quando o Hub responde.
+
 ## Mapeamentos e limites (v1)
 
 - **Fahrenheit:** lido direto com `dht.readTemperature(true)`.
