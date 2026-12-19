@@ -204,8 +204,12 @@ void verificarBotoes() {
 void entrarModoAjuste() {
   modoAjuste = true;
   ultimoTempoAjuste = millis();
-  ultimoPiscaAjuste = millis();
-  displayAjusteLigado = true;
+  // Comeca APAGADO e acende logo depois. Comecar aceso deixava o primeiro
+  // lampejo inteiro (400 ms) igual ao que ja estava no visor - o ajuste costuma
+  // estar a um ou dois graus da leitura - e o toque parecia nao ter pegado. O
+  // apagao curto responde na hora; dai em diante o ritmo e o de sempre.
+  displayAjusteLigado = false;
+  ultimoPiscaAjuste = millis() - (intervaloPiscaAjuste - APAGADO_AO_ENTRAR_AJUSTE_MS);
   Serial.println("Modo ajuste ativado");
 }
 

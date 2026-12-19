@@ -385,6 +385,9 @@ unsigned long ultimaRepeticaoVerde = 0;
 // levava o ajuste junto.
 const unsigned long ESPERA_APOS_ALTERACAO_MS = 1500;
 const unsigned long intervaloPiscaAjuste = 400;
+// Quanto o visor fica apagado logo ao entrar no ajuste: curto o bastante para
+// o numero aparecer em seguida, longo o bastante para o olho pegar a resposta.
+const unsigned long APAGADO_AO_ENTRAR_AJUSTE_MS = 120;
 const unsigned long intervaloBuzzer = 1000;
 const unsigned long duracaoBuzzer = 180;
 
