@@ -306,6 +306,9 @@ class _BotaoContinuoState extends State<BotaoContinuo> {
 
   void _iniciarLoop() {
     if (!widget.habilitado) return;
+    // Um segundo toque sem soltar o primeiro (dois dedos) criava outro timer e
+    // perdia a referencia do anterior: o ajuste seguia andando sozinho.
+    _timer?.cancel();
     setState(() => _isPressed = true);
     widget.onAction();
     _timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
@@ -314,8 +317,26 @@ class _BotaoContinuoState extends State<BotaoContinuo> {
   }
 
   void _pararLoop() {
-    setState(() => _isPressed = false);
     _timer?.cancel();
+    _timer = null;
+    if (mounted) setState(() => _isPressed = false);
+  }
+
+  @override
+  void didUpdateWidget(covariant BotaoContinuo antigo) {
+    super.didUpdateWidget(antigo);
+    // Desabilitado com o dedo ainda em cima (chegou ao limite, comando em
+    // andamento): para de repetir em vez de esperar o dedo sair.
+    if (!widget.habilitado && _timer != null) _pararLoop();
+  }
+
+  @override
+  void dispose() {
+    // A tela pode fechar com o dedo ainda apertado (alarme abrindo outra tela,
+    // voltar do sistema). Sem isto o timer seguia mudando o ajuste de uma tela
+    // que nem existe mais.
+    _timer?.cancel();
+    super.dispose();
   }
 
   @override
