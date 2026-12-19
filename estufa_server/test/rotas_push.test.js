@@ -202,3 +202,31 @@ test('remover sem idHardware apaga a inscricao inteira do celular', async () => 
   assert.equal(status, 200);
   assert.deepEqual(recebido, { tokenPush: 'fcm', idHardware: null });
 });
+test('avisado-localmente registra o celular, e recusa evento desconhecido', async () => {
+  const registrados = [];
+  const app = express();
+  app.use(express.json());
+  app.use(
+    criarRotasPush({
+      db: {},
+      authMiddleware: (_req, _res, next) => next(),
+      push: {},
+      alertas: { registrarAvisoLocal: (a) => registrados.push(a) },
+    }),
+  );
+
+  const ok = await chamar(app, '/push/avisado-localmente', {
+    method: 'POST',
+    body: { tokenPush: 'fcm', idHardware: 'ESP32_AAA', evento: 'incendio' },
+  });
+  const ruim = await chamar(app, '/push/avisado-localmente', {
+    method: 'POST',
+    body: { tokenPush: 'fcm', idHardware: 'ESP32_AAA', evento: 'semComunicacao' },
+  });
+
+  assert.equal(ok.status, 200);
+  assert.equal(ruim.status, 400);
+  assert.deepEqual(registrados, [
+    { idHardware: 'ESP32_AAA', evento: 'incendio', tokenPush: 'fcm' },
+  ]);
+});

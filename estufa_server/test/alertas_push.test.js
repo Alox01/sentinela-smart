@@ -210,3 +210,74 @@ test('o push leva a marca da estufa e do evento', async () => {
 
   assert.equal(enviados[0].marca, 'sentinela:ESP32_AAA:alarmeProcesso');
 });
+
+test('celular que ja mostrou o alarme pelo monitor local nao recebe o push dele', async () => {
+  // O Firebase chegava depois do aviso local, substituia a notificacao e o
+  // celular tocava duas vezes pelo mesmo alarme.
+  const enviados = [];
+  const push = {
+    habilitado: true,
+    async enviar(m) {
+      enviados.push(m);
+      return { enviados: m.tokens.length, invalidos: [] };
+    },
+  };
+  const db = {
+    async listarDispositivosPush() {
+      return [
+        { tokenPush: 'celular-local', nome: 'Estufa', preferencias: null },
+        { tokenPush: 'outro-celular', nome: 'Estufa', preferencias: null },
+      ];
+    },
+    async listarAparelhosComPush() {
+      return [];
+    },
+  };
+  const alertas = criarAlertasPush({ db, push, estado: { ultimoContatoAoVivoMs: () => 0 } });
+
+  alertas.registrarAvisoLocal({
+    idHardware: 'ESP32_AAA', evento: 'alarmeProcesso', tokenPush: 'celular-local',
+  });
+  await alertas.avaliarAlertas('ESP32_AAA', foraDaFaixa);
+
+  assert.deepEqual(enviados.flatMap((m) => m.tokens), ['outro-celular']);
+});
+
+test('o "ja avisei" vale uma vez so e expira', async (t) => {
+  const enviados = [];
+  const push = {
+    habilitado: true,
+    async enviar(m) {
+      enviados.push(m);
+      return { enviados: m.tokens.length, invalidos: [] };
+    },
+  };
+  const db = {
+    async listarDispositivosPush() {
+      return [{ tokenPush: 'tok', nome: 'Estufa', preferencias: null }];
+    },
+    async listarAparelhosComPush() {
+      return [];
+    },
+  };
+  const alertas = criarAlertasPush({ db, push, estado: { ultimoContatoAoVivoMs: () => 0 } });
+
+  // Aviso de 6 min atras: velho demais para calar este episodio.
+  alertas.registrarAvisoLocal({
+    idHardware: 'ESP32_BBB', evento: 'alarmeProcesso', tokenPush: 'tok',
+    agoraMs: Date.now() - 6 * 60 * 1000,
+  });
+  await alertas.notificarEvento({
+    idHardware: 'ESP32_BBB', evento: 'alarmeProcesso', titulo: 't', corpo: 'c',
+  });
+  // Aviso novo: segura um push, e o seguinte (lembrete) sai normal.
+  alertas.registrarAvisoLocal({ idHardware: 'ESP32_BBB', evento: 'alarmeProcesso', tokenPush: 'tok' });
+  await alertas.notificarEvento({
+    idHardware: 'ESP32_BBB', evento: 'alarmeProcesso', titulo: 't', corpo: 'c',
+  });
+  await alertas.notificarEvento({
+    idHardware: 'ESP32_BBB', evento: 'alarmeProcesso', titulo: 't', corpo: 'c',
+  });
+
+  assert.equal(enviados.length, 2);
+});
