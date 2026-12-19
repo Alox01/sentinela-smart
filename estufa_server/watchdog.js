@@ -21,6 +21,12 @@ const INTERVALO_VERIFICACAO_PADRAO_MS = 60 * 1000;
 // ressuscitar um susto de ontem. O aviso de incendio NAO usa validade.
 const VALIDADE_AVISO_COMUNICACAO_MS = 30 * 60 * 1000;
 
+// De quanto em quanto tempo o aviso de silencio REPETE enquanto o aparelho
+// segue mudo. Antes saia uma vez so: queda de energia de madrugada com um toque
+// que ninguem ouviu, e mais nada a noite inteira. A cada minuto, como todo
+// alarme, ate o produtor abrir a estufa no app (`jaReconhecido`).
+const REPETICAO_SILENCIO_PADRAO_MS = 60 * 1000;
+
 /// Decide o que avisar sobre um aparelho. Puro: sem relogio, sem rede.
 /// Devolve 'silencio' na entrada do silencio, 'retorno' quando volta a
 /// reportar, e null quando nada mudou (para nao repetir aviso a cada rodada).
@@ -54,6 +60,8 @@ function iniciarWatchdog({
   notificar,
   intervaloMs = INTERVALO_VERIFICACAO_PADRAO_MS,
   limiteMs = LIMITE_SILENCIO_PADRAO_MS,
+  repeticaoMs = REPETICAO_SILENCIO_PADRAO_MS,
+  jaReconhecido = () => false,
   setIntervalFn = setInterval,
   agora = () => Date.now(),
   logger = console,
@@ -62,8 +70,27 @@ function iniciarWatchdog({
     return null;
   }
 
-  // Quem ja foi avisado, para o aviso sair na borda e nao a cada rodada.
-  const silenciosos = new Set();
+  // Quem ja foi avisado, e quando foi o ultimo aviso: sai na borda e depois so
+  // a cada `repeticaoMs`, nao a cada rodada.
+  const silenciosos = new Map();
+
+  const avisarSilencio = (idHardware, ultimoContatoMs, agoraMs, repeticao) => {
+    silenciosos.set(idHardware, agoraMs);
+    const desde = formatarTempo(agoraMs - ultimoContatoMs);
+    return notificar({
+      idHardware,
+      evento: 'semComunicacao',
+      titulo: 'Estufa sem comunicação',
+      // Honesto sobre a duvida: melhor um "va conferir" a toa do que
+      // perder a estufada por achar que estava tudo bem.
+      corpo:
+        `Parei de receber dados há ${desde}. Pode ser falta de energia ` +
+        'ou de internet no local. Verifique.',
+      critico: true,
+      validadeMs: VALIDADE_AVISO_COMUNICACAO_MS,
+      repeticao,
+    });
+  };
 
   const verificar = async () => {
     try {
@@ -78,23 +105,23 @@ function iniciarWatchdog({
           limiteMs,
           estavaSilencioso: silenciosos.has(idHardware),
         });
-        if (!decisao) continue;
+        if (!decisao) {
+          const ultimoAvisoMs = silenciosos.get(idHardware);
+          if (
+            ultimoAvisoMs !== undefined &&
+            // Meia rodada de folga: com a verificacao de minuto em minuto, uma
+            // rodada que caia milissegundos antes do prazo empurraria o aviso
+            // para a rodada seguinte, e "a cada minuto" viraria a cada dois.
+            agoraMs - ultimoAvisoMs >= repeticaoMs - intervaloMs / 2 &&
+            !jaReconhecido(idHardware)
+          ) {
+            await avisarSilencio(idHardware, ultimoContatoMs, agoraMs, true);
+          }
+          continue;
+        }
 
         if (decisao === 'silencio') {
-          silenciosos.add(idHardware);
-          const desde = formatarTempo(agoraMs - ultimoContatoMs);
-          await notificar({
-            idHardware,
-            evento: 'semComunicacao',
-            titulo: 'Estufa sem comunicação',
-            // Honesto sobre a duvida: melhor um "va conferir" a toa do que
-            // perder a estufada por achar que estava tudo bem.
-            corpo:
-              `Parei de receber dados há ${desde}. Pode ser falta de energia ` +
-              'ou de internet no local. Verifique.',
-            critico: true,
-            validadeMs: VALIDADE_AVISO_COMUNICACAO_MS,
-          });
+          await avisarSilencio(idHardware, ultimoContatoMs, agoraMs, false);
         } else {
           silenciosos.delete(idHardware);
           await notificar({
@@ -121,6 +148,7 @@ function iniciarWatchdog({
 module.exports = {
   INTERVALO_VERIFICACAO_PADRAO_MS,
   LIMITE_SILENCIO_PADRAO_MS,
+  REPETICAO_SILENCIO_PADRAO_MS,
   decidirAviso,
   iniciarWatchdog,
 };

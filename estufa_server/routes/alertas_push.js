@@ -26,8 +26,23 @@ const REPETICAO_MS = {
   temperaturaMuitoAlta: 60 * 1000,
   // Risco de fogo sem causa declarada: mesma urgencia, chave propria.
   fogoAgregado: 60 * 1000,
-  alarmeProcesso: 30 * 60 * 1000,
+  // Fora da faixa: a cada 1 min 30 s, com toque de 1 min no app - fica 30 s
+  // quieto entre um e outro. Tem pausa propria (ver `deveAvisarForaDaFaixa`).
+  alarmeProcesso: 90 * 1000,
 };
+
+// Depois da pausa do "fora da faixa" (botao preto, ou silenciar / travar a
+// ventoinha pelo app, ou abrir a estufa no app), quanto tempo a ventoinha tem de
+// ficar LIGADA com a temperatura ainda fora da faixa para o alarme voltar.
+const RETOMADA_FORA_DA_FAIXA_MS = 10 * 60 * 1000;
+
+// Com que frequencia a nuvem reconfere a ultima leitura de cada estufa, para a
+// repeticao sair no ritmo certo e nao so quando a proxima leitura chega (a
+// estufa manda uma por minuto). Leitura mais velha que LEITURA_RECENTE_MS nao
+// conta: estufa muda e caso do vigia de silencio, nao de repetir o que ela
+// disse ha minutos.
+const REAVALIACAO_MS = 15 * 1000;
+const LEITURA_RECENTE_MS = 150 * 1000;
 
 function criarAlertasPush({ db, push, estado }) {
   // Ultimo estado notificado por aparelho, para avisar na BORDA (quando o
@@ -79,8 +94,53 @@ function criarAlertasPush({ db, push, estado }) {
   /// Nao apaga o estado — se o problema passar e voltar, avisa de novo.
   function reconhecer(idHardware) {
     for (const [chave, valor] of repeticoes) {
-      if (chave.startsWith(`${idHardware}|`)) valor.reconhecido = true;
+      if (chave.startsWith(`${idHardware}|`)) {
+        valor.reconhecido = true;
+        // O relogio da retomada do "fora da faixa" comeca do "eu vi".
+        valor.ventoinhaLigadaDesdeMs = null;
+      }
     }
+  }
+
+  /// "Fora da faixa" tem pausa propria, pedida pelo produtor: depois do "eu vi"
+  /// (abrir a estufa, botao preto, silenciar ou travar a ventoinha pelo app) so
+  /// volta a tocar se a temperatura sair da faixa DE NOVO (subida) ou se a
+  /// ventoinha ficar ligada RETOMADA_FORA_DA_FAIXA_MS e a temperatura seguir
+  /// fora. Ventoinha parada (travada ou desligada) tambem vale como "eu vi": e o
+  /// produtor mexendo na estufa por causa do alarme.
+  function deveAvisarForaDaFaixa({ idHardware, ativo, subida, agoraMs, ventoinhaParada }) {
+    const chave = `${idHardware}|alarmeProcesso`;
+    if (!ativo) {
+      repeticoes.delete(chave);
+      return false;
+    }
+    const anterior = repeticoes.get(chave);
+    if (subida || !anterior) {
+      repeticoes.set(chave, {
+        ultimoAvisoMs: agoraMs,
+        reconhecido: false,
+        ventoinhaLigadaDesdeMs: null,
+      });
+      return true;
+    }
+    if (ventoinhaParada) anterior.reconhecido = true;
+    if (anterior.reconhecido) {
+      if (ventoinhaParada) {
+        anterior.ventoinhaLigadaDesdeMs = null;
+        return false;
+      }
+      anterior.ventoinhaLigadaDesdeMs ??= agoraMs;
+      if (agoraMs - anterior.ventoinhaLigadaDesdeMs < RETOMADA_FORA_DA_FAIXA_MS) {
+        return false;
+      }
+      anterior.reconhecido = false;
+      anterior.ventoinhaLigadaDesdeMs = null;
+      anterior.ultimoAvisoMs = agoraMs;
+      return true;
+    }
+    if (agoraMs - anterior.ultimoAvisoMs < REPETICAO_MS.alarmeProcesso) return false;
+    anterior.ultimoAvisoMs = agoraMs;
+    return true;
   }
 
   // Celulares que JA mostraram este alarme pelo monitor local (sem internet,
@@ -225,15 +285,61 @@ function criarAlertasPush({ db, push, estado }) {
     return Number.isFinite(minutos) && minutos > 0 ? minutos * 60 * 1000 : undefined;
   }
 
+  // O episodio de silencio entra em `repeticoes` como os outros alarmes: assim
+  // abrir a estufa no app (`reconhecer`) tambem para a repeticao dele.
+  const chaveSilencio = (idHardware) => `${idHardware}|semComunicacao`;
   const vigia = iniciarWatchdog({
     listarAparelhos: listarAparelhosVigiados,
-    notificar: (aviso) => notificarEvento(aviso),
+    notificar: (aviso) => {
+      if (aviso.evento === 'semComunicacao') {
+        if (aviso.critico !== true) {
+          repeticoes.delete(chaveSilencio(aviso.idHardware));
+        } else if (!aviso.repeticao) {
+          repeticoes.set(chaveSilencio(aviso.idHardware), {
+            ultimoAvisoMs: Date.now(),
+            reconhecido: false,
+          });
+        }
+      }
+      return notificarEvento(aviso);
+    },
+    jaReconhecido: (idHardware) =>
+      repeticoes.get(chaveSilencio(idHardware))?.reconhecido === true,
     limiteMs: minutosDoAmbiente('WATCHDOG_SILENCIO_MIN'),
     intervaloMs: minutosDoAmbiente('WATCHDOG_VERIFICACAO_MIN'),
+    repeticaoMs: minutosDoAmbiente('WATCHDOG_REPETICAO_MIN'),
   });
 
-  // Compara a leitura nova com o ultimo estado avisado e dispara so na subida.
+  // Ultima leitura de cada estufa, reconferida a cada REAVALIACAO_MS para a
+  // repeticao sair na hora (ver REAVALIACAO_MS).
+  const ultimasLeituras = new Map();
+  function reavaliarRecentes(agoraMs = Date.now()) {
+    const pendentes = [];
+    for (const [idHardware, leitura] of ultimasLeituras) {
+      if (agoraMs - leitura.recebidaMs > LEITURA_RECENTE_MS) {
+        ultimasLeituras.delete(idHardware);
+        continue;
+      }
+      pendentes.push(avaliar(idHardware, leitura.status, leitura.config));
+    }
+    return Promise.all(pendentes);
+  }
+  const reavaliacao = setInterval(() => {
+    reavaliarRecentes().catch((erro) =>
+      log.erro('Falha ao reavaliar alertas:', erro.message),
+    );
+  }, REAVALIACAO_MS);
+  reavaliacao.unref?.();
+
   async function avaliarAlertas(idHardware, status, config) {
+    if (!idHardware || idHardware === ID_SIMULADOR) return;
+    ultimasLeituras.set(idHardware, { status, config, recebidaMs: Date.now() });
+    return avaliar(idHardware, status, config);
+  }
+
+  // Compara a leitura com o ultimo estado avisado: dispara na subida e repete
+  // enquanto durar sem o produtor dar sinal.
+  async function avaliar(idHardware, status, config) {
     if (!idHardware || idHardware === ID_SIMULADOR) return;
 
     // Silencio momentaneo apertado no aparelho vale como "eu vi": ninguem aperta
@@ -243,7 +349,16 @@ function criarAlertasPush({ db, push, estado }) {
     // Diferente de DESLIGAR o buzzer (`buzzerAtivo`), que e preferencia e pode
     // ter sido decidida semanas atras — nao diz nada sobre este alarme. Um vale
     // como reacao; o outro, nao.
-    if (config?.modoSilencioso === true) reconhecer(idHardware);
+    //
+    // Na BORDA (silencio comecando), nao a cada leitura: o silencio dura 10 min,
+    // e repetir o "eu vi" todo esse tempo zeraria o relogio da retomada do
+    // "fora da faixa" sem o produtor ter feito nada de novo.
+    const silenciado = config?.modoSilencioso === true;
+    const ventoinhaParada =
+      status.ventoinhaBloqueada === true || status.ventoinhaAtiva === false;
+    if (silenciado && !ultimoEstadoNotificado.get(idHardware)?.silenciado) {
+      reconhecer(idHardware);
+    }
 
     const fogoSensor = status.perigoChama === true;
     const tempMuitoAlta = status.riscoIncendio === true;
@@ -268,6 +383,7 @@ function criarAlertasPush({ db, push, estado }) {
       alarme,
       fogoSensor,
       tempMuitoAlta,
+      silenciado,
     });
 
     // Duas causas, dois eventos: chama no sensor e temperatura de incendio sao
@@ -332,7 +448,13 @@ function criarAlertasPush({ db, push, estado }) {
     // achando que este o cobria. Volta quando existir o sensor de tensao.
     const foraDaFaixa = alarme && !fogo;
     if (
-      avisar('alarmeProcesso', foraDaFaixa, foraDaFaixa && !anterior.alarme)
+      deveAvisarForaDaFaixa({
+        idHardware,
+        ativo: foraDaFaixa,
+        subida: foraDaFaixa && !anterior.alarme,
+        agoraMs,
+        ventoinhaParada,
+      })
     ) {
       await notificarEvento({
         idHardware,
@@ -344,7 +466,14 @@ function criarAlertasPush({ db, push, estado }) {
     }
   }
 
-  return { notificarEvento, avaliarAlertas, reconhecer, registrarAvisoLocal, vigia };
+  return {
+    notificarEvento,
+    avaliarAlertas,
+    reconhecer,
+    registrarAvisoLocal,
+    reavaliarRecentes,
+    vigia,
+  };
 }
 
 module.exports = {
