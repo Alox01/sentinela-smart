@@ -12,6 +12,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -141,22 +142,33 @@ class LocalAlarmMonitorService : Service() {
     private fun iniciarLaco() {
         if (!rodando.compareAndSet(false, true)) return
         thread = Thread {
-            while (rodando.get() && estaAtivo(this)) {
-                val alcancadas = consultarTodas()
-                val texto = if (alcancadas > 0) {
-                    "$alcancadas estufa(s) monitorada(s) localmente"
-                } else {
-                    "Fora da rede local — alarmes locais pausados"
+            try {
+                while (rodando.get() && estaAtivo(this)) {
+                    // Uma volta que falha (resposta estranha, notificacao
+                    // recusada) nao pode matar o laco: a notificacao fixa
+                    // seguiria dizendo "monitorando" sem ninguem vigiar.
+                    try {
+                        val alcancadas = consultarTodas()
+                        val texto = if (alcancadas > 0) {
+                            "$alcancadas estufa(s) monitorada(s) localmente"
+                        } else {
+                            "Fora da rede local — alarmes locais pausados"
+                        }
+                        val manager = getSystemService(NotificationManager::class.java)
+                        manager.notify(ID_SERVICO, notificacaoMonitor(texto))
+                    } catch (erro: Exception) {
+                        Log.w("SentinelaMonitor", "Volta do monitor falhou", erro)
+                    }
+                    try {
+                        Thread.sleep(8_000)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
                 }
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.notify(ID_SERVICO, notificacaoMonitor(texto))
-                try {
-                    Thread.sleep(8_000)
-                } catch (_: InterruptedException) {
-                    break
-                }
+            } finally {
+                // Sempre: com a trava presa, iniciarLaco recusaria religar.
+                rodando.set(false)
             }
-            rodando.set(false)
         }.apply { name = "sentinela-monitor-local"; start() }
     }
 
