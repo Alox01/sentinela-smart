@@ -47,6 +47,11 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _atualizarPorPedido() async {
+    await _carregarEstufas();
+    await MonitorEstufas.instance.atualizarTodasPorPedido();
+  }
+
   @override
   Widget build(BuildContext context) {
     // O ouvinte fica aqui, e nao acima do `MaterialApp`, para reusar este
@@ -154,31 +159,42 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: carregando
                     ? const Center(child: CircularProgressIndicator())
-                    : GridView.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 280,
-                              crossAxisSpacing: 15,
-                              mainAxisSpacing: 15,
-                              childAspectRatio: 1.0,
-                            ),
-                        itemCount: minhasEstufas.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == minhasEstufas.length) {
-                            return AdicionarEstufaCard(
-                              onTap: () => _abrirFormularioEstufa(),
-                            );
-                          }
-                          return EstufaResumoCard(
-                            estufa: minhasEstufas[index],
-                            onEditar: () => _abrirFormularioEstufa(
+                    // Puxar a lista para baixo recarrega as estufas cadastradas
+                    // e busca o estado de cada uma na hora, como no
+                    // monitoramento.
+                    : RefreshIndicator(
+                        onRefresh: _atualizarPorPedido,
+                        color: Cores.texto,
+                        backgroundColor: Cores.cartao,
+                        child: GridView.builder(
+                          // Sempre rolavel: com poucas estufas a grade cabe
+                          // inteira na tela, e sem rolagem nao ha como puxar.
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 280,
+                                crossAxisSpacing: 15,
+                                mainAxisSpacing: 15,
+                                childAspectRatio: 1.0,
+                              ),
+                          itemCount: minhasEstufas.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == minhasEstufas.length) {
+                              return AdicionarEstufaCard(
+                                onTap: () => _abrirFormularioEstufa(),
+                              );
+                            }
+                            return EstufaResumoCard(
                               estufa: minhasEstufas[index],
-                            ),
-                            onRemover: () =>
-                                _confirmarRemocaoEstufa(minhasEstufas[index]),
-                            aoVoltar: () => unawaited(_carregarEstufas()),
-                          );
-                        },
+                              onEditar: () => _abrirFormularioEstufa(
+                                estufa: minhasEstufas[index],
+                              ),
+                              onRemover: () =>
+                                  _confirmarRemocaoEstufa(minhasEstufas[index]),
+                              aoVoltar: () => unawaited(_carregarEstufas()),
+                            );
+                          },
+                        ),
                       ),
               ),
             ],

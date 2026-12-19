@@ -117,23 +117,78 @@ void main() {
     monitor.assinar(ouvinte);
     expect(busca.chamadas, 1);
 
-    // Uma leitura lenta: as tentativas seguintes precisam ser descartadas, e
-    // nao enfileiradas em cima dela.
-    unawaited(monitor.atualizarAgora());
-    unawaited(monitor.atualizarAgora());
+    // Uma leitura lenta: nada sai em paralelo a ela.
+    var concluidas = 0;
+    unawaited(monitor.atualizarAgora().then((_) => concluidas++));
+    unawaited(monitor.atualizarAgora().then((_) => concluidas++));
+    await Future<void>.delayed(Duration.zero);
     expect(busca.chamadas, 1);
+    expect(concluidas, 0);
 
+    // Terminada a lenta, os dois pedidos ganham UMA busca nova, dividida.
     busca.responder();
     await Future<void>.delayed(Duration.zero);
-
-    // Com a anterior concluida, a proxima passa.
-    unawaited(monitor.atualizarAgora());
     expect(busca.chamadas, 2);
+    expect(concluidas, 0, reason: 'so termina com a busca nova');
+
     busca.responder();
     await Future<void>.delayed(Duration.zero);
+    expect(busca.chamadas, 2);
+    expect(concluidas, 2);
 
     monitor.desassinar(ouvinte);
     monitor.dispose();
+  });
+
+  test('atualizar no meio de uma busca traz a leitura de depois', () async {
+    // O puxar-para-atualizar caia justo no meio da leitura do timer, voltava na
+    // hora sem dado novo, e a roda sumia com o estado velho na tela.
+    final busca = BuscaFalsa();
+    final monitor = criarMonitor(busca);
+    void ouvinte() {}
+    monitor.assinar(ouvinte);
+
+    final pedido = monitor.atualizarAgora();
+    busca.responder({
+      'status': {'temperaturaAtual': 90},
+    });
+    await Future<void>.delayed(Duration.zero);
+    busca.responder({
+      'status': {'temperaturaAtual': 120},
+    });
+    await pedido;
+
+    expect(monitor.ultima?.dados?['status']['temperaturaAtual'], 120);
+
+    monitor.desassinar(ouvinte);
+    monitor.dispose();
+  });
+
+  test('atualizar por pedido procura o aparelho de novo', () async {
+    var sondas = 0;
+    final api = ApiService(
+      '192.168.0.10',
+      idHardware: 'ESP32_ABC',
+      cliente: MockClient((_) async {
+        sondas++;
+        return http.Response(
+          '{"status":{"idHardware":"ESP32_ABC"}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await api.resolverConexao();
+    final depoisDaPrimeira = sondas;
+
+    // Dentro da validade do caminho escolhido, nao sonda de novo...
+    await api.resolverConexao();
+    expect(sondas, depoisDaPrimeira);
+
+    // ...a nao ser que o produtor peca.
+    api.procurarConexaoDeNovo();
+    await api.resolverConexao();
+    expect(sondas, greaterThan(depoisDaPrimeira));
   });
 
   test('guarda a ultima leitura para quem assinar depois', () async {

@@ -56,7 +56,11 @@ class EstufaMonitor extends ChangeNotifier {
   LeituraAoVivo? _ultima;
   Timer? _timer;
   int _assinantes = 0;
-  bool _buscando = false;
+
+  /// A busca em curso, se houver. Antes era so um `bool`: quem chegava com uma
+  /// busca no meio saia na hora, sem esperar e sem dado novo - e o
+  /// puxar-para-atualizar sumia com a roda girando a toa.
+  Future<void>? _emCurso;
   bool _pausado = false;
   int _ultimoRepasseMs = 0;
   int _falhasSeguidas = 0;
@@ -96,7 +100,25 @@ class EstufaMonitor extends ChangeNotifier {
 
   /// Busca fora do ritmo do timer. Usado logo apos um comando ser aceito, para
   /// a tela e o card refletirem a mudanca sem esperar o proximo tique.
-  Future<void> atualizarAgora() => _atualizar();
+  ///
+  /// Se ja havia uma busca no meio, espera ela e faz OUTRA: a que estava em
+  /// curso saiu antes do comando (ou do pedido do produtor) e pode trazer o
+  /// estado velho.
+  Future<void> atualizarAgora() async {
+    final emCurso = _emCurso;
+    if (emCurso != null) await emCurso;
+    await _atualizar();
+  }
+
+  /// O puxar-para-atualizar. Alem de buscar de novo, esquece o caminho que a
+  /// ultima leitura usou e volta a procurar o aparelho do zero (direto, Hub,
+  /// nuvem). Sem isso, uma estufa que caiu para a nuvem ficava nela pelos
+  /// segundos seguintes mesmo com a rede local de volta, e puxar a tela nao
+  /// mudava nada.
+  Future<void> atualizarPorPedido() {
+    api.procurarConexaoDeNovo();
+    return atualizarAgora();
+  }
 
   void _iniciar() {
     if (_pausado || _timer != null) return;
@@ -121,17 +143,15 @@ class EstufaMonitor extends ChangeNotifier {
     if (_assinantes > 0) _iniciar();
   }
 
-  Future<void> _atualizar() async {
+  Future<void> _atualizar() {
     // Uma leitura pela nuvem pode demorar mais que o intervalo; sem esta trava
-    // as requisicoes se acumulam e as respostas chegam fora de ordem.
-    if (_buscando) return;
-    _buscando = true;
-    Map<String, dynamic>? dados;
-    try {
-      dados = await _buscar();
-    } finally {
-      _buscando = false;
-    }
+    // as requisicoes se acumulam e as respostas chegam fora de ordem. Quem
+    // chega no meio recebe a mesma busca, em vez de voltar sem nada.
+    return _emCurso ??= _buscarEPublicar().whenComplete(() => _emCurso = null);
+  }
+
+  Future<void> _buscarEPublicar() async {
+    final dados = await _buscar();
 
     final agoraMs = DateTime.now().millisecondsSinceEpoch;
     _falhasSeguidas = dados == null ? _falhasSeguidas + 1 : 0;
@@ -247,6 +267,14 @@ class MonitorEstufas with WidgetsBindingObserver {
       }
     }
   }
+
+  /// O puxar-para-atualizar da lista de estufas: todas buscam de novo ao mesmo
+  /// tempo, cada uma procurando o proprio aparelho do zero. Termina quando a
+  /// mais lenta termina, para a roda so sumir com os cartoes ja atualizados.
+  Future<void> atualizarTodasPorPedido() => Future.wait([
+    for (final entrada in _monitores.values)
+      entrada.monitor.atualizarPorPedido(),
+  ]);
 
   /// Solta o monitor de uma estufa que saiu da lista.
   void remover(int idEstufa) {

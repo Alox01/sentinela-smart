@@ -316,6 +316,16 @@ class ApiService {
     }
   }
 
+  /// Faz a proxima leitura procurar o aparelho de novo (direto, Hub, nuvem) em
+  /// vez de reusar o caminho escolhido ha poucos segundos. E o que o produtor
+  /// espera ao puxar a tela para atualizar.
+  ///
+  /// Nao solta a conexao local em uso: se ela continuar respondendo, segue; se
+  /// a procura falhar uma vez, ela e mantida pela mesma regra de sempre.
+  void procurarConexaoDeNovo() {
+    _ultimaResolucao = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
   // Descarta a conexao local em curso e a lembranca compartilhada dela. Usado
   // quando o aparelho que atendeu no endereco nao e o desta estufa.
   void _abandonarConexaoLocal() {
