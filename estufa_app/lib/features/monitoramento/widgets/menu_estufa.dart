@@ -434,7 +434,7 @@ class _ItemSilenciarAvisos extends StatelessWidget {
   /// demais. Quando o global ja desligou um deles, a legenda diz isso em vez de
   /// prometer um aviso que nao vira.
   String _legenda() {
-    final prefs = PreferenciasNotificacaoService.instance.preferencias;
+    final prefs = PreferenciasNotificacaoService.instance.efetivas;
     // Os dois avisos de risco de fogo (chama no sensor e temperatura acima do
     // limite) contam como um so aqui: a legenda diz o que o produtor precisa
     // saber - se sobra algum aviso de fogo -, sem virar uma lista.

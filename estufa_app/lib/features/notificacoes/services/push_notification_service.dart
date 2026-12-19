@@ -53,6 +53,20 @@ class PushNotificationService {
     'sentinela/nao_perturbe',
   );
 
+  /// Chave geral em "Silencioso": sem som nenhum, so a mensagem. Vibra se o
+  /// celular estiver para vibrar. **O id tem que casar com o da nuvem
+  /// (push.js, CANAL_QUIETO) e o do monitor local (CANAL_QUIETO).**
+  static const String canalQuietoId = 'sentinela_quieto_v1';
+  static const AndroidNotificationChannel _canalQuieto =
+      AndroidNotificationChannel(
+        canalQuietoId,
+        'Avisos em silêncio',
+        description: 'Avisos com a chave geral em Silencioso: sem som',
+        importance: Importance.high,
+        playSound: false,
+        enableVibration: true,
+      );
+
   static const AndroidNotificationChannel _canalAlertas =
       AndroidNotificationChannel(
         'sentinela_alertas',
@@ -258,6 +272,7 @@ class PushNotificationService {
   Future<void> _criarCanais() async {
     final android = _android;
     await android?.createNotificationChannel(_canalAlertas);
+    await android?.createNotificationChannel(_canalQuieto);
     await android?.createNotificationChannel(_canalCritico());
     await android?.createNotificationChannel(_canalTemperatura());
     await android?.createNotificationChannel(_canalSemComunicacao());
@@ -446,7 +461,8 @@ class PushNotificationService {
   /// estiver silenciada, mantem so os avisos que nunca calam (incendio e sem
   /// comunicacao) e desliga o resto — sem tocar nas preferencias globais.
   Map<String, dynamic> _prefsParaDispositivo(String idHardware) {
-    final base = PreferenciasNotificacaoService.instance.preferencias.toJson();
+    final servico = PreferenciasNotificacaoService.instance;
+    final base = servico.efetivas.toJson();
     if (SilenciamentoEstufas.instance.silenciada(idHardware)) {
       // Os dois avisos de risco de fogo e o de aparelho mudo atravessam o
       // silenciamento: sao os que valem uma ida a estufa mesmo de madrugada.
@@ -465,6 +481,9 @@ class PushNotificationService {
     // de dados. So com este aviso ela deixa de mandar o push pronto - app
     // antigo, que nao sabe montar, continua recebendo o push de sempre.
     base[chaveAlarmeComoDados] = true;
+    // Chave geral em "silencioso": a nuvem manda pelo canal quieto (sem som
+    // nenhum), e nao pelo comum, que bipa.
+    base['modoAvisos'] = servico.modo.chave;
     return base;
   }
 
@@ -490,10 +509,17 @@ class PushNotificationService {
         ),
       );
       await _criarCanais();
+      // A chave geral pode ter mudado depois que a nuvem soube: vale a do
+      // celular.
+      final servico = PreferenciasNotificacaoService.instance;
+      await servico.recarregar();
+      if (servico.modo == ModoAvisos.desligado) return;
+      final quieto = servico.modo == ModoAvisos.silencioso;
       await _exibir(
         mensagem,
         evento: _eventoDaMensagem(mensagem),
-        acorda: mensagem.data['acorda'] == 'true',
+        acorda: !quieto && mensagem.data['acorda'] == 'true',
+        quieto: quieto,
       );
     } catch (erro) {
       debugPrint('Nao foi possivel montar o alarme em segundo plano: $erro');
@@ -600,9 +626,8 @@ class PushNotificationService {
 
   Future<void> _mostrarMensagemEmPrimeiroPlano(RemoteMessage mensagem) async {
     final evento = _eventoDaMensagem(mensagem);
-    final opcao = PreferenciasNotificacaoService.instance.preferencias.opcao(
-      evento,
-    );
+    final servico = PreferenciasNotificacaoService.instance;
+    final opcao = servico.efetivas.opcao(evento);
     if (!opcao.notificar) return;
 
     final critico = evento.critico;
@@ -619,7 +644,12 @@ class PushNotificationService {
         (mensagem.data['acorda'] == 'true' ||
             critico ||
             evento == EventoNotificacao.alarmeProcesso);
-    await _exibir(mensagem, evento: evento, acorda: acorda);
+    await _exibir(
+      mensagem,
+      evento: evento,
+      acorda: acorda,
+      quieto: servico.modo == ModoAvisos.silencioso,
+    );
   }
 
   /// Desenha o aviso. Serve ao push pronto (app aberto) e ao alarme mandado
@@ -629,6 +659,7 @@ class PushNotificationService {
     RemoteMessage mensagem, {
     required EventoNotificacao evento,
     required bool acorda,
+    bool quieto = false,
   }) async {
     final titulo =
         mensagem.notification?.title ??
@@ -641,7 +672,11 @@ class PushNotificationService {
         evento.descricao;
     // Um canal por assunto, para o produtor silenciar um sem perder os outros
     // nas configuracoes do Android.
-    final canalId = !acorda ? _canalAlertas.id : _canalDoEvento(evento);
+    final canalId = quieto
+        ? canalQuietoId
+        : !acorda
+        ? _canalAlertas.id
+        : _canalDoEvento(evento);
 
     // Com o app aberto quem monta a notificacao e este codigo; com o app
     // fechado quem monta e o Android, so com o que esta no canal. Por isso o
@@ -657,14 +692,22 @@ class PushNotificationService {
       android: AndroidNotificationDetails(
         canalId,
         tag: marca,
-        acorda ? evento.titulo : _canalAlertas.name,
-        channelDescription: acorda ? null : _canalAlertas.description,
+        quieto
+            ? _canalQuieto.name
+            : acorda
+            ? evento.titulo
+            : _canalAlertas.name,
+        channelDescription: quieto
+            ? _canalQuieto.description
+            : acorda
+            ? null
+            : _canalAlertas.description,
         importance: acorda ? Importance.max : Importance.high,
         priority: acorda ? Priority.max : Priority.high,
         // Sem `silent`: mesmo com o toque desligado o aviso continua sendo uma
         // notificacao comum. Quem decide se ela bipa, vibra ou so aparece na
         // tela e a configuracao do celular, nao o app.
-        playSound: true,
+        playSound: !quieto,
         sound: acorda
             ? const RawResourceAndroidNotificationSound('alarme_estufa')
             : null,

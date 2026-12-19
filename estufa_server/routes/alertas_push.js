@@ -232,8 +232,10 @@ function criarAlertasPush({ db, push, estado }) {
         // App que sabe montar o alarme sozinho recebe alarme como dados (ver
         // push.js). Grupo a parte: a mensagem muda de forma.
         const dados = inscrito.preferencias?.alarmeComoDados === true;
-        const chave = `${toca ? 'toca' : 'mudo'}|${dados ? 'dados' : 'pronto'}|${nome}`;
-        const grupo = grupos.get(chave) || { toca, dados, nome, tokens: [] };
+        // Chave geral do app em "Silencioso": canal sem som nenhum.
+        const quieto = inscrito.preferencias?.modoAvisos === 'silencioso';
+        const chave = `${toca ? 'toca' : 'mudo'}|${dados ? 'dados' : 'pronto'}|${quieto ? 'quieto' : ''}|${nome}`;
+        const grupo = grupos.get(chave) || { toca, dados, quieto, nome, tokens: [] };
         grupo.tokens.push(inscrito.tokenPush);
         grupos.set(chave, grupo);
       }
@@ -252,6 +254,7 @@ function criarAlertasPush({ db, push, estado }) {
           validadeMs,
           comToque: grupo.toca,
           comoDados: grupo.dados,
+          quieto: grupo.quieto,
           marca: `sentinela:${idHardware}:${evento}`,
         });
         invalidos.push(...resultado.invalidos);

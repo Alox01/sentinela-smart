@@ -166,6 +166,114 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     if (_monitorLocal.ativo) await _monitorLocal.sincronizarEstufas();
   }
 
+  Future<void> _mudarModo(ModoAvisos modo) async {
+    if (modo == ModoAvisos.desligado) {
+      final confirma = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: Cores.cartao,
+          title: Text(
+            'Desligar todos os avisos?',
+            style: TextStyle(color: Cores.texto),
+          ),
+          content: Text(
+            'Nenhum aviso vai chegar no celular, nem o de incêndio, até você '
+            'voltar para Normal. A sirene da estufa continua tocando.',
+            style: TextStyle(color: Cores.texto70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(
+                'Desligar',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirma != true) return;
+    }
+    await _servico.definirModo(modo);
+    if (_monitorLocal.ativo) await _monitorLocal.sincronizarEstufas();
+  }
+
+  /// Chave geral, por cima das escolhas de cada aviso abaixo: um toque cala
+  /// tudo sem desfazer o que o produtor escolheu evento por evento.
+  Widget _cartaoModoAvisos() {
+    final modo = _servico.modo;
+    return Card(
+      color: Cores.cartao,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Todos os avisos',
+              style: TextStyle(
+                color: Cores.texto,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<ModoAvisos>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: ModoAvisos.normal,
+                  label: Text('Normal'),
+                  icon: Icon(Icons.notifications_active_outlined),
+                ),
+                ButtonSegment(
+                  value: ModoAvisos.silencioso,
+                  label: Text('Silencioso'),
+                  icon: Icon(Icons.notifications_paused_outlined),
+                ),
+                ButtonSegment(
+                  value: ModoAvisos.desligado,
+                  label: Text('Desligado'),
+                  icon: Icon(Icons.notifications_off_outlined),
+                ),
+              ],
+              selected: {modo},
+              onSelectionChanged: (escolha) => _mudarModo(escolha.first),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              switch (modo) {
+                ModoAvisos.normal =>
+                  'Para lugares onde o celular não pode tocar, como reunião, '
+                      'igreja ou consulta. Silencioso: chega só a mensagem, '
+                      'sem toque de alarme e sem som (vibra se o celular '
+                      'estiver para vibrar). Desligado: não chega nada.',
+                ModoAvisos.silencioso =>
+                  'Os avisos chegam só com a mensagem, sem toque e sem som. '
+                      'Lembre de voltar para Normal depois.',
+                ModoAvisos.desligado =>
+                  'Nenhum aviso chega no celular, nem o de incêndio. Lembre '
+                      'de voltar para Normal depois.',
+              },
+              style: TextStyle(
+                color: modo == ModoAvisos.normal
+                    ? Cores.texto54
+                    : Colors.amberAccent,
+                fontSize: 12,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<bool?> _confirmarDesligarIncendio() {
     return showDialog<bool>(
       context: context,
@@ -362,6 +470,7 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                _cartaoModoAvisos(),
                 if (_ehAndroid && _modoDeSom != 'normal') _cartaoModoDeSom(),
                 if (_ehAndroid) _cartaoMonitorLocal(),
                 // Sem o agendamento no escopo do TCC, o lembrete dele nunca

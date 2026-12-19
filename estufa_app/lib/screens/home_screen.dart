@@ -1,3 +1,5 @@
+import '../features/notificacoes/services/preferencias_notificacao_service.dart';
+import '../features/notificacoes/models/preferencias_notificacao.dart';
 import 'configuracoes_screen.dart';
 import 'dart:async';
 
@@ -80,12 +82,32 @@ class _HomeScreenState extends State<HomeScreen> {
           // Ajustes que valem para todas as estufas (notificacoes, conexao
           // local, tema) ficam juntos na engrenagem, e nao no menu de uma
           // estufa, onde o produtor esperaria que valessem so para ela.
-          IconButton(
-            icon: Icon(Icons.settings_outlined, color: Cores.texto70),
-            tooltip: 'Configurações',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ConfiguracoesScreen()),
-            ),
+          // Com a chave geral dos avisos fora do Normal, a engrenagem vira um
+          // sino riscado amarelo: a chave nao volta sozinha, e esquece-la
+          // ligada e dormir sem alarme de incendio.
+          ListenableBuilder(
+            listenable: PreferenciasNotificacaoService.instance,
+            builder: (context, _) {
+              final calado =
+                  PreferenciasNotificacaoService.instance.modo !=
+                  ModoAvisos.normal;
+              return IconButton(
+                icon: Icon(
+                  calado
+                      ? Icons.notifications_off_outlined
+                      : Icons.settings_outlined,
+                  color: calado ? Colors.amberAccent : Cores.texto70,
+                ),
+                tooltip: calado
+                    ? 'Configurações (avisos calados)'
+                    : 'Configurações',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ConfiguracoesScreen(),
+                  ),
+                ),
+              );
+            },
           ),
         ],
         title: Column(

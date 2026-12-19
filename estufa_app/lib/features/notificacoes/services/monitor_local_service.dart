@@ -71,7 +71,8 @@ class MonitorLocalService extends ChangeNotifier {
   Future<void> sincronizarEstufas() async {
     if (!compativel) return;
     final estufas = await IsarService.instance.listarEstufas();
-    final preferencias = PreferenciasNotificacaoService.instance.preferencias;
+    final servicoPrefs = PreferenciasNotificacaoService.instance;
+    final preferencias = servicoPrefs.efetivas;
     final push = PushNotificationService.instance;
     final configuracao = {
       // Para o monitor dizer a nuvem "ja mostrei este alarme aqui" e o push
@@ -81,6 +82,8 @@ class MonitorLocalService extends ChangeNotifier {
       'nuvem': push.urlNuvem ?? '',
       // Por onde procurar as estufas (tela Conexao local), igual ao app.
       'modoConexao': PreferenciaConexaoLocal.instance.modo.chave,
+      // Chave geral dos avisos: em silencioso o monitor usa o canal quieto.
+      'modoAvisos': servicoPrefs.modo.chave,
       'estufas': [
         for (final estufa in estufas)
           {

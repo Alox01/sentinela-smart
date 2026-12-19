@@ -144,3 +144,45 @@ class PreferenciasNotificacao {
     }
   }
 }
+
+/// Chave geral dos avisos, por cima das escolhas de cada evento. Para lugares
+/// onde o celular nao pode tocar (reuniao, igreja, consulta): um toque cala
+/// tudo, sem desfazer o que o produtor escolheu evento por evento.
+///
+/// Nao volta sozinho: o produtor pediu uma chave, e quem a liga ve o aviso na
+/// tela inicial ate desligar.
+enum ModoAvisos {
+  normal('normal'),
+
+  /// So a mensagem: sem alarme e sem som de notificacao. Vibra se o celular
+  /// estiver configurado para vibrar.
+  silencioso('silencioso'),
+
+  /// Nada chega no celular. A sirene da estufa continua.
+  desligado('desligado');
+
+  const ModoAvisos(this.chave);
+
+  /// Vai para a nuvem e para o monitor local em `modoAvisos`.
+  final String chave;
+
+  static ModoAvisos daChave(String? chave) => values.firstWhere(
+    (modo) => modo.chave == chave,
+    orElse: () => ModoAvisos.normal,
+  );
+}
+
+extension PreferenciasComModo on PreferenciasNotificacao {
+  /// O que de fato vale com a chave geral aplicada.
+  PreferenciasNotificacao comModo(ModoAvisos modo) => switch (modo) {
+    ModoAvisos.normal => this,
+    ModoAvisos.silencioso => PreferenciasNotificacao({
+      for (final evento in EventoNotificacao.values)
+        evento: opcao(evento).copyWith(tocarVibrar: false),
+    }),
+    ModoAvisos.desligado => PreferenciasNotificacao({
+      for (final evento in EventoNotificacao.values)
+        evento: const OpcaoEvento(notificar: false, tocarVibrar: false),
+    }),
+  };
+}

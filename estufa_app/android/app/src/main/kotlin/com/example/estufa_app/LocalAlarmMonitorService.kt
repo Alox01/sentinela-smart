@@ -34,6 +34,9 @@ class LocalAlarmMonitorService : Service() {
         // entao som novo pede id novo.
         private const val CANAL_TEMPERATURA = "sentinela_temperatura_v2"
         private const val CANAL_SILENCIOSO = "sentinela_local_silencioso_v1"
+        // Chave geral em "Silencioso" (app, tela Notificacoes): so a mensagem,
+        // vibrando se o celular vibrar. Mesmo id do app e da nuvem.
+        private const val CANAL_QUIETO = "sentinela_quieto_v1"
         // Mesmo canal do push de "sem comunicacao" (PushNotificationService).
         private const val CANAL_SEM_COMUNICACAO = "sentinela_sem_comunicacao_v1"
         private const val PREFIXO_CONTATO = "contato:"
@@ -68,6 +71,9 @@ class LocalAlarmMonitorService : Service() {
 
     /** Alarme em curso, por estufa e evento. */
     private val episodios = mutableMapOf<String, RegrasAlarmeLocal.Episodio>()
+
+    /** Canal do aviso com "Tocar" desligado; quieto com a chave geral em Silencioso. */
+    private var canalSemToque = CANAL_SILENCIOSO
 
     /** Ultima consulta a nuvem por estufa sem contato local: (quando, leitura la). */
     private val consultasNuvem = mutableMapOf<String, Pair<Long, Long?>>()
@@ -160,6 +166,7 @@ class LocalAlarmMonitorService : Service() {
         val raiz = try { JSONObject(texto) } catch (_: Exception) { JSONObject() }
         val lista = raiz.optJSONArray("estufas") ?: JSONArray()
         val preferencias = raiz.optJSONObject("preferencias") ?: JSONObject()
+        canalSemToque = if (raiz.optString("modoAvisos") == "silencioso") CANAL_QUIETO else CANAL_SILENCIOSO
         var alcancadas = 0
         for (i in 0 until lista.length()) {
             val estufa = lista.optJSONObject(i) ?: continue
@@ -318,17 +325,17 @@ class LocalAlarmMonitorService : Service() {
                 "incendio" -> alertar(
                     marca, chave, "$nome · Risco de incêndio",
                     "O sensor de chama de $nome disparou.",
-                    if (tocar) CANAL_INCENDIO else CANAL_SILENCIOSO,
+                    if (tocar) CANAL_INCENDIO else canalSemToque,
                 )
                 "temperaturaMuitoAlta" -> alertar(
                     marca, chave, "$nome · Temperatura muito elevada",
                     "$nome está com ${temperatura.toInt()}°F.",
-                    if (tocar) CANAL_TEMP_ALTA else CANAL_SILENCIOSO,
+                    if (tocar) CANAL_TEMP_ALTA else canalSemToque,
                 )
                 else -> alertar(
                     marca, chave, "$nome · Alarme de temperatura",
                     "A temperatura de $nome saiu da faixa do ajuste.",
-                    if (tocar) CANAL_TEMPERATURA else CANAL_SILENCIOSO,
+                    if (tocar) CANAL_TEMPERATURA else canalSemToque,
                 )
             }
             if (mostrou) {
@@ -406,7 +413,7 @@ class LocalAlarmMonitorService : Service() {
             marca, chave, "$nome · Sem comunicação",
             "O celular perdeu contato com $nome há $minutos min. Pode ser falta de " +
                 "energia na propriedade, o roteador desligado ou você longe do Wi-Fi.",
-            if (tocar) CANAL_SEM_COMUNICACAO else CANAL_SILENCIOSO,
+            if (tocar) CANAL_SEM_COMUNICACAO else canalSemToque,
             estouForaId = idCadastrado,
         )
         if (episodio == null) {
@@ -515,6 +522,9 @@ class LocalAlarmMonitorService : Service() {
         manager.createNotificationChannel(NotificationChannel(
             CANAL_SILENCIOSO, "Avisos locais sem alarme", NotificationManager.IMPORTANCE_DEFAULT,
         ).apply { setSound(null, null); enableVibration(false) })
+        manager.createNotificationChannel(NotificationChannel(
+            CANAL_QUIETO, "Avisos em silêncio", NotificationManager.IMPORTANCE_HIGH,
+        ).apply { setSound(null, null); enableVibration(true) })
         criarCanalAlarme(manager, CANAL_INCENDIO, "Incêndio", "sirene_incendio")
         criarCanalAlarme(manager, CANAL_TEMP_ALTA, "Temperatura muito elevada", "sirene_incendio")
         criarCanalAlarme(manager, CANAL_TEMPERATURA, "Temperatura fora da faixa", "alarme_estufa_1min")

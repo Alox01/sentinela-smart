@@ -387,6 +387,35 @@ test('so o celular que avisou saber montar o alarme recebe como dados', async ()
   assert.deepEqual(porToken, { 'app-novo': true, 'app-antigo': false });
 });
 
+test('celular com a chave geral em silencioso recebe pelo canal quieto', async () => {
+  const enviados = [];
+  const push = {
+    habilitado: true,
+    async enviar(m) {
+      enviados.push(m);
+      return { enviados: m.tokens.length, invalidos: [] };
+    },
+  };
+  const db = {
+    async listarDispositivosPush() {
+      return [
+        { tokenPush: 'na-reuniao', nome: 'Estufa', preferencias: { alarmeComoDados: true, modoAvisos: 'silencioso' } },
+        { tokenPush: 'normal', nome: 'Estufa', preferencias: { alarmeComoDados: true, modoAvisos: 'normal' } },
+      ];
+    },
+    async listarAparelhosComPush() {
+      return [];
+    },
+  };
+  const alertas = criarAlertasPush({ db, push, estado: { ultimoContatoAoVivoMs: () => 0 } });
+  await alertas.avaliarAlertas('ESP32_AAA', foraDaFaixa);
+
+  const porToken = Object.fromEntries(
+    enviados.flatMap((m) => m.tokens.map((t) => [t, m.quieto])),
+  );
+  assert.deepEqual(porToken, { 'na-reuniao': true, normal: false });
+});
+
 test('celular que ja mostrou o alarme pelo monitor local nao recebe o push dele', async () => {
   // O Firebase chegava depois do aviso local, substituia a notificacao e o
   // celular tocava duas vezes pelo mesmo alarme.
