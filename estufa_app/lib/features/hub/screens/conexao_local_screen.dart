@@ -32,7 +32,7 @@ class ConexaoLocalScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             const Text(
-              'Por onde o app procura as estufas quando você está na '
+              'Caminho pelo qual o app busca as estufas quando você está na '
               'propriedade. Vale para todas as estufas.',
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
@@ -52,9 +52,7 @@ class ConexaoLocalScreen extends StatelessWidget {
                         : Colors.white38,
                   ),
                   title: Text(
-                    modo == ModoConexaoLocal.automatico
-                        ? '${modo.titulo} (recomendado)'
-                        : modo.titulo,
+                    modo.titulo,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -66,13 +64,6 @@ class ConexaoLocalScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: 8),
-            const Text(
-              'Se o caminho escolhido não responder, o app tenta o outro e, '
-              'por último, a nuvem. Assim, um Hub desligado não deixa você '
-              'sem aviso.',
-              style: TextStyle(color: Colors.white54, fontSize: 13),
-            ),
           ],
         ),
       ),
