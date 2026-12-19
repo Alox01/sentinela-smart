@@ -558,7 +558,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Escolha uma estufa conectada ao LilyGO.',
+                    'Escolha uma estufa conectada ao Hub.',
                     style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ],

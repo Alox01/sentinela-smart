@@ -104,7 +104,7 @@ class _AdicionarPorHubScreenState extends State<AdicionarPorHubScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            'Encontre as estufas que já estão conversando com o LilyGO.',
+            'Encontre as estufas que já estão conversando com o Hub.',
             style: TextStyle(color: Cores.texto70, fontSize: 16),
           ),
           const SizedBox(height: 18),
