@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../margem_ajuste.dart';
 
 /// Evento de oscilacao detectado (a leitura ficou fora do ajuste por tempo
@@ -116,6 +118,7 @@ class DetectorOscilacao {
 
   /// Tolerancia extra vigente agora (0 fora da janela). O widget usa isto para
   /// decidir o limiar do LED, em vez de um valor fixo.
+  @visibleForTesting
   double folgaTemperatura(int nowMs) =>
       temperaturaEmAcomodacao(nowMs) ? _temperatura.folgaAcomodacao : 0;
 

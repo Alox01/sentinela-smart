@@ -185,14 +185,7 @@ class ApiService {
     return _ehNuvem(ativa) ? 'NUVEM' : 'LOCAL';
   }
 
-  String? get baseUrlAtiva => _baseUrlAtiva;
-
-  bool get temTokenConfigurado => authToken != null && authToken!.isNotEmpty;
-
   ApiCommandFailure get ultimaFalhaComando => _ultimaFalhaComando;
-
-  bool get temNuvemConfigurada =>
-      cloudBaseUrl != null && cloudBaseUrl!.isNotEmpty;
 
   Future<Map<String, dynamic>?> buscarStatus() async {
     final base = await _resolverBaseAtiva();
@@ -515,13 +508,6 @@ class ApiService {
     return false;
   }
 
-  Future<void> silenciarAlarme() async {
-    await enviarSincronizacao({
-      'modoSilencioso': true,
-      'modoSilenciosoTimestamp': DateTime.now().millisecondsSinceEpoch,
-    });
-  }
-
   /// Resultado do ultimo teste de alcance, com o instante em que foi feito.
   /// Nulo enquanto ninguem tiver testado nesta estufa.
   ResultadoAlcance? get ultimoAlcance => _ultimoAlcance;
@@ -775,6 +761,7 @@ class ApiService {
   /// banco local. Existe para o teste poder afirmar QUAL conexao foi escolhida e
   /// em quanto tempo: `buscarStatus()` sincroniza as pendencias e abre o Isar,
   /// que nao existe em teste de unidade.
+  @visibleForTesting
   @visibleForTesting
   Future<String?> resolverConexao({bool force = false}) =>
       _resolverBaseAtiva(force: force);

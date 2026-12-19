@@ -20,8 +20,6 @@ class SilenciamentoEstufas extends ChangeNotifier {
   final Set<String> _silenciadas = {};
   bool _carregado = false;
 
-  bool get carregado => _carregado;
-
   Future<void> carregar() async {
     if (_carregado) return;
     try {

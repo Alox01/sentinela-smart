@@ -31,8 +31,6 @@ class PreferenciasNotificacaoService extends ChangeNotifier {
   /// nuvem, para o monitor local e para o aviso com o app aberto.
   PreferenciasNotificacao get efetivas => _preferencias.comModo(_modo);
 
-  bool get carregado => _carregado;
-
   /// Relido do disco: o alarme com o app fechado roda num isolate separado,
   /// que nao ve a memoria do app.
   Future<void> recarregar() async {

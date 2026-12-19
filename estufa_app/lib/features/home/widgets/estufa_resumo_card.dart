@@ -252,24 +252,7 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
                 // Nome pode ocupar duas linhas; o led acompanha a primeira.
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: corLed,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: corLed.withValues(alpha: 0.5),
-                            blurRadius: 6,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _Led(cor: corLed),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Padding(
@@ -406,24 +389,7 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: cor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: cor.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              _Led(cor: cor, brilho: 0.4),
               const SizedBox(width: 8),
               Expanded(
                 child: Padding(
@@ -484,4 +450,33 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
       ),
     );
   }
+}
+
+/// A bolinha de estado do card, com o brilho em volta. Desce 4 px para
+/// acompanhar a primeira linha do nome, que pode ocupar duas.
+class _Led extends StatelessWidget {
+  final Color cor;
+  final double brilho;
+
+  const _Led({required this.cor, this.brilho = 0.5});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: cor,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: cor.withValues(alpha: brilho),
+            blurRadius: 6,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+    ),
+  );
 }

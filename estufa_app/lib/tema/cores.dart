@@ -48,7 +48,6 @@ class Cores {
   /// Texto e icones. As versoes com numero sao as transparencias que o tema
   /// escuro usava (white70, white54...), aplicadas a cor de texto do tema.
   static Color get texto => escuro ? Colors.white : const Color(0xFF16181C);
-  static Color get texto87 => texto.withValues(alpha: 0.87);
   static Color get texto70 => texto.withValues(alpha: 0.70);
   static Color get texto60 => texto.withValues(alpha: 0.60);
   static Color get texto54 => texto.withValues(alpha: 0.54);

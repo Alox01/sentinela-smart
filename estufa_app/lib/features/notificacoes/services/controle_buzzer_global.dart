@@ -22,7 +22,6 @@ class ControleBuzzerGlobal extends ChangeNotifier {
   bool _carregado = false;
 
   bool get ativo => _ativo;
-  bool get carregado => _carregado;
 
   Future<void> carregar() async {
     if (_carregado) return;
