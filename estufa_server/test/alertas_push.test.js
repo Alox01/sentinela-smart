@@ -98,7 +98,7 @@ test('depois do silencio, voltar fora da faixa avisa de novo', async () => {
 // Avisar so na subida deixava quem nao ouviu o primeiro toque sem mais nada, e a
 // estufa passava a noite fria. Pior no fogo, onde o primeiro aviso perdido era o
 // unico que existia.
-test('temperatura fora da faixa repete a cada 30 min', async (t) => {
+test('temperatura fora da faixa repete a cada 1 min 30 s', async (t) => {
   const relogio = t.mock.timers;
   relogio.enable({ apis: ['Date'], now: 0 });
   const { alertas, enviados } = montar();
@@ -106,13 +106,84 @@ test('temperatura fora da faixa repete a cada 30 min', async (t) => {
   await alertas.avaliarAlertas('ESP32_FFF', foraDaFaixa);
   assert.equal(enviados.length, 1);
 
-  // 29 min: ainda e tempo de ir ate a estufa e o calor responder.
-  relogio.tick(29 * 60 * 1000);
+  relogio.tick(89 * 1000);
   await alertas.avaliarAlertas('ESP32_FFF', foraDaFaixa);
   assert.equal(enviados.length, 1);
 
-  relogio.tick(2 * 60 * 1000);
+  relogio.tick(1 * 1000);
   await alertas.avaliarAlertas('ESP32_FFF', foraDaFaixa);
+  assert.equal(enviados.length, 2);
+});
+
+test('fora da faixa: ventoinha travada pausa, e 10 min de ventoinha ligada retomam', async (t) => {
+  // Regra do produtor: depois do botao preto (ou silenciar / travar pelo app)
+  // so volta a tocar se sair da faixa de novo ou se ficar 10 min com a
+  // ventoinha ligada e a temperatura ainda fora.
+  const relogio = t.mock.timers;
+  relogio.enable({ apis: ['Date'], now: 0 });
+  const { alertas, enviados } = montar();
+  const travada = { ...foraDaFaixa, ventoinhaBloqueada: true };
+
+  await alertas.avaliarAlertas('ESP32_RRR', foraDaFaixa);
+  assert.equal(enviados.length, 1);
+
+  // Travou a ventoinha: nada por 20 min, por mais que dure.
+  for (let i = 0; i < 20; i++) {
+    relogio.tick(60 * 1000);
+    await alertas.avaliarAlertas('ESP32_RRR', travada);
+  }
+  assert.equal(enviados.length, 1, 'travada, nao toca');
+
+  // Destravou: conta 10 min de ventoinha ligada.
+  relogio.tick(60 * 1000);
+  await alertas.avaliarAlertas('ESP32_RRR', foraDaFaixa);
+  relogio.tick(9 * 60 * 1000);
+  await alertas.avaliarAlertas('ESP32_RRR', foraDaFaixa);
+  assert.equal(enviados.length, 1, 'antes dos 10 min');
+
+  relogio.tick(60 * 1000);
+  await alertas.avaliarAlertas('ESP32_RRR', foraDaFaixa);
+  assert.equal(enviados.length, 2, 'ligada 10 min e ainda fora: volta a tocar');
+
+  // E volta a insistir no ritmo normal.
+  relogio.tick(90 * 1000);
+  await alertas.avaliarAlertas('ESP32_RRR', foraDaFaixa);
+  assert.equal(enviados.length, 3);
+});
+
+test('fora da faixa: pausado, sair da faixa de novo toca na hora', async (t) => {
+  const relogio = t.mock.timers;
+  relogio.enable({ apis: ['Date'], now: 0 });
+  const { alertas, enviados } = montar();
+
+  await alertas.avaliarAlertas('ESP32_SSS', foraDaFaixa);
+  alertas.reconhecer('ESP32_SSS');
+  relogio.tick(3 * 60 * 1000);
+  await alertas.avaliarAlertas('ESP32_SSS', foraDaFaixa);
+  assert.equal(enviados.length, 1, 'reconhecido, quieto');
+
+  relogio.tick(60 * 1000);
+  await alertas.avaliarAlertas('ESP32_SSS', { alertaTemperatura: false });
+  relogio.tick(60 * 1000);
+  await alertas.avaliarAlertas('ESP32_SSS', foraDaFaixa);
+  assert.equal(enviados.length, 2, 'saiu da faixa de novo');
+});
+
+test('a repeticao sai no ritmo certo mesmo sem leitura nova', async (t) => {
+  // A estufa manda uma leitura por minuto; sem reconferir, "1 min 30 s"
+  // viraria 2 min.
+  const relogio = t.mock.timers;
+  relogio.enable({ apis: ['Date'], now: 0 });
+  const { alertas, enviados } = montar();
+
+  await alertas.avaliarAlertas('ESP32_TTT', foraDaFaixa);
+  relogio.tick(90 * 1000);
+  await alertas.reavaliarRecentes(Date.now());
+  assert.equal(enviados.length, 2);
+
+  // Leitura velha (estufa muda) nao repete: isso e com o vigia de silencio.
+  relogio.tick(200 * 1000);
+  await alertas.reavaliarRecentes(Date.now());
   assert.equal(enviados.length, 2);
 });
 

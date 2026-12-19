@@ -107,29 +107,75 @@ object RegrasAlarmeLocal {
     fun marca(idHardware: String, evento: String): String = "sentinela:$idHardware:$evento"
 
     /**
-     * De quanto em quanto tempo o alarme em curso toca de novo. O MESMO ritmo da
-     * nuvem (`REPETICAO_MS` em alertas_push.js): fogo a cada minuto, desvio de
-     * temperatura a cada 30. Antes o monitor tocava uma vez por episodio - sem
-     * internet, um incendio era um toque so a noite inteira.
+     * De quanto em quanto tempo o alarme em curso toca de novo, o MESMO ritmo da
+     * nuvem (`REPETICAO_MS` em alertas_push.js): todo alarme a cada minuto, e o
+     * "fora da faixa" a cada 1 min 30 s (o toque dele dura 1 min, entao fica 30 s
+     * quieto entre um e outro).
      */
     fun repeticaoMs(evento: String): Long = when (evento) {
-        "incendio", "temperaturaMuitoAlta" -> 60_000L
-        else -> 30 * 60_000L
+        "alarmeProcesso" -> 90_000L
+        else -> 60_000L
     }
 
     /**
-     * O alarme em curso toca de novo? Nao se o produtor ja abriu a estufa no app
-     * depois que o episodio comecou (o "eu vi", igual ao da nuvem); senao, quando
-     * o ultimo toque - deste monitor ou do Firebase, com a mesma marca - ficou
-     * para tras do intervalo.
+     * Depois da pausa do "fora da faixa", quanto tempo a ventoinha tem de ficar
+     * ligada, com a temperatura ainda fora, para o alarme voltar.
      */
-    fun deveRepetir(
+    const val RETOMADA_FORA_DA_FAIXA_MS = 10 * 60_000L
+
+    /** Alarme em curso numa estufa: quando comecou, quando tocou e se esta em pausa. */
+    class Episodio(val inicioMs: Long, var ultimoToqueMs: Long, var silenciadoAntes: Boolean = false) {
+        var pausado = false
+        var reconhecidoVistoMs = 0L
+        var ventoinhaLigadaDesdeMs = 0L
+
+        fun pausar() {
+            pausado = true
+            ventoinhaLigadaDesdeMs = 0L
+        }
+    }
+
+    /**
+     * O alarme em curso toca de novo agora? A mesma regra da nuvem:
+     * - o "eu vi" (abrir a estufa no app, ou o buzzer silenciado no aparelho ou
+     *   pelo app) pausa o alarme ate o problema passar;
+     * - no "fora da faixa", ventoinha travada ou desligada tambem pausa, e a pausa
+     *   acaba se a ventoinha ficar ligada [RETOMADA_FORA_DA_FAIXA_MS] com a
+     *   temperatura ainda fora;
+     * - sem pausa, toca quando o ultimo toque (deste monitor ou do Firebase)
+     *   ficou para tras do intervalo.
+     * Sair da faixa de novo e episodio novo, e quem cuida disso e quem chama.
+     */
+    fun deveTocar(
         evento: String,
+        episodio: Episodio,
         agoraMs: Long,
         ultimoToqueMs: Long,
-        inicioEpisodioMs: Long,
         reconhecidoMs: Long,
-    ): Boolean =
-        reconhecidoMs < inicioEpisodioMs &&
-            agoraMs - ultimoToqueMs >= repeticaoMs(evento)
+        silenciado: Boolean,
+        ventoinhaParada: Boolean,
+    ): Boolean {
+        if (reconhecidoMs >= episodio.inicioMs && reconhecidoMs > episodio.reconhecidoVistoMs) {
+            episodio.reconhecidoVistoMs = reconhecidoMs
+            episodio.pausar()
+        }
+        // Na borda: o silencio dura 10 min, e repetir o "eu vi" todo esse tempo
+        // zeraria o relogio da retomada sem o produtor ter feito nada de novo.
+        if (silenciado && !episodio.silenciadoAntes) episodio.pausar()
+        episodio.silenciadoAntes = silenciado
+
+        if (evento != "alarmeProcesso") {
+            return !episodio.pausado && agoraMs - ultimoToqueMs >= repeticaoMs(evento)
+        }
+        if (ventoinhaParada) episodio.pausar()
+        if (episodio.pausado) {
+            if (ventoinhaParada) return false
+            if (episodio.ventoinhaLigadaDesdeMs == 0L) episodio.ventoinhaLigadaDesdeMs = agoraMs
+            if (agoraMs - episodio.ventoinhaLigadaDesdeMs < RETOMADA_FORA_DA_FAIXA_MS) return false
+            episodio.pausado = false
+            episodio.ventoinhaLigadaDesdeMs = 0L
+            return true
+        }
+        return agoraMs - ultimoToqueMs >= repeticaoMs(evento)
+    }
 }

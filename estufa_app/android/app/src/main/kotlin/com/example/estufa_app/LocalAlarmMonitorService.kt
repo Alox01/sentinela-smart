@@ -30,7 +30,9 @@ class LocalAlarmMonitorService : Service() {
         private const val CANAL_MONITOR = "sentinela_monitor_local_v1"
         private const val CANAL_INCENDIO = "sentinela_critico_v3"
         private const val CANAL_TEMP_ALTA = "sentinela_temp_muito_alta_v2"
-        private const val CANAL_TEMPERATURA = "sentinela_temperatura_v1"
+        // v2: toque de 1 min (`alarme_estufa_1min`). Canal criado nao troca de som,
+        // entao som novo pede id novo.
+        private const val CANAL_TEMPERATURA = "sentinela_temperatura_v2"
         private const val CANAL_SILENCIOSO = "sentinela_local_silencioso_v1"
         private const val ID_SERVICO = 7400
         private const val PREFIXO_RECONHECIDO = "reconhecido:"
@@ -61,9 +63,8 @@ class LocalAlarmMonitorService : Service() {
     private val rodando = AtomicBoolean(false)
     private var thread: Thread? = null
 
-    /** Alarme em curso, por estufa e evento: quando comecou e quando tocou. */
-    private class Episodio(val inicioMs: Long, var ultimoToqueMs: Long)
-    private val episodios = mutableMapOf<String, Episodio>()
+    /** Alarme em curso, por estufa e evento. */
+    private val episodios = mutableMapOf<String, RegrasAlarmeLocal.Episodio>()
 
     // Com a tela apagada o Android suspende o processador e deixa o Wi-Fi em
     // economia: o servico em primeiro plano continua "vivo", mas o laco de 8 s
@@ -270,6 +271,12 @@ class LocalAlarmMonitorService : Service() {
         val idCadastrado = estufa.optString("idHardware").trim().ifEmpty { idAparelho }
         val reconhecidoMs = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getLong(PREFIXO_RECONHECIDO + idCadastrado, 0L)
+        // Buzzer silenciado no aparelho ou pelo app, e ventoinha travada ou
+        // desligada: e o produtor reagindo ao alarme (ver deveTocar).
+        val silenciado = config?.optBoolean("modoSilencioso") == true ||
+            status.optBoolean("buzzerSilenciado")
+        val ventoinhaParada = status.optBoolean("ventoinhaBloqueada") ||
+            (status.has("ventoinhaAtiva") && !status.optBoolean("ventoinhaAtiva", true))
         // Episodio que acabou (o evento saiu) esquece: se voltar, e alarme novo.
         episodios.keys.removeAll { it.startsWith("$chave|") && it.removePrefix("$chave|") !in atuais }
         for (evento in atuais) {
@@ -284,12 +291,13 @@ class LocalAlarmMonitorService : Service() {
             val episodio = episodios[chaveEpisodio]
             if (episodio == null) {
                 if (agora - doFirebase < RegrasAlarmeLocal.repeticaoMs(evento)) {
-                    episodios[chaveEpisodio] = Episodio(agora, doFirebase)
+                    episodios[chaveEpisodio] =
+                        RegrasAlarmeLocal.Episodio(agora, doFirebase, silenciado)
                     continue
                 }
-            } else if (!RegrasAlarmeLocal.deveRepetir(
-                    evento, agora, maxOf(episodio.ultimoToqueMs, doFirebase),
-                    episodio.inicioMs, reconhecidoMs,
+            } else if (!RegrasAlarmeLocal.deveTocar(
+                    evento, episodio, agora, maxOf(episodio.ultimoToqueMs, doFirebase),
+                    reconhecidoMs, silenciado, ventoinhaParada,
                 )
             ) {
                 continue
@@ -312,7 +320,12 @@ class LocalAlarmMonitorService : Service() {
                 )
             }
             if (mostrou) {
-                episodios[chaveEpisodio] = Episodio(episodio?.inicioMs ?: agora, agora)
+                if (episodio == null) {
+                    episodios[chaveEpisodio] =
+                        RegrasAlarmeLocal.Episodio(agora, agora, silenciado)
+                } else {
+                    episodio.ultimoToqueMs = agora
+                }
                 avisarNuvem(raiz, estufa, idAparelho, evento)
             }
         }
@@ -382,7 +395,7 @@ class LocalAlarmMonitorService : Service() {
         ).apply { setSound(null, null); enableVibration(false) })
         criarCanalAlarme(manager, CANAL_INCENDIO, "Incêndio", "sirene_incendio")
         criarCanalAlarme(manager, CANAL_TEMP_ALTA, "Temperatura muito elevada", "sirene_incendio")
-        criarCanalAlarme(manager, CANAL_TEMPERATURA, "Temperatura fora da faixa", "alarme_estufa")
+        criarCanalAlarme(manager, CANAL_TEMPERATURA, "Temperatura fora da faixa", "alarme_estufa_1min")
     }
 
     private fun criarCanalAlarme(

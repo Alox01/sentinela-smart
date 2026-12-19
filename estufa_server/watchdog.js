@@ -23,10 +23,9 @@ const VALIDADE_AVISO_COMUNICACAO_MS = 30 * 60 * 1000;
 
 // De quanto em quanto tempo o aviso de silencio REPETE enquanto o aparelho
 // segue mudo. Antes saia uma vez so: queda de energia de madrugada com um toque
-// que ninguem ouviu, e mais nada a noite inteira. 30 min e o ritmo do "fora da
-// faixa" - pede a mesma coisa, ir conferir. Para quando o produtor abre a
-// estufa no app (`jaReconhecido`).
-const REPETICAO_SILENCIO_PADRAO_MS = 30 * 60 * 1000;
+// que ninguem ouviu, e mais nada a noite inteira. A cada minuto, como todo
+// alarme, ate o produtor abrir a estufa no app (`jaReconhecido`).
+const REPETICAO_SILENCIO_PADRAO_MS = 60 * 1000;
 
 /// Decide o que avisar sobre um aparelho. Puro: sem relogio, sem rede.
 /// Devolve 'silencio' na entrada do silencio, 'retorno' quando volta a
@@ -110,7 +109,10 @@ function iniciarWatchdog({
           const ultimoAvisoMs = silenciosos.get(idHardware);
           if (
             ultimoAvisoMs !== undefined &&
-            agoraMs - ultimoAvisoMs >= repeticaoMs &&
+            // Meia rodada de folga: com a verificacao de minuto em minuto, uma
+            // rodada que caia milissegundos antes do prazo empurraria o aviso
+            // para a rodada seguinte, e "a cada minuto" viraria a cada dois.
+            agoraMs - ultimoAvisoMs >= repeticaoMs - intervaloMs / 2 &&
             !jaReconhecido(idHardware)
           ) {
             await avisarSilencio(idHardware, ultimoContatoMs, agoraMs, true);

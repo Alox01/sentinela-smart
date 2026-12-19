@@ -138,7 +138,12 @@ class PushNotificationService {
   /// espacada que a do fogo, o que ajuda a distinguir de perto; pelo som, os
   /// dois sao parecidos (ver ressalva em NOTIFICACOES_PUSH.md).
   /// **Tem que casar com `CANAL_TEMPERATURA` em `estufa_server/push.js`.**
-  static const String canalTemperaturaId = 'sentinela_temperatura_v1';
+  ///
+  /// v2: toque de 1 min (`alarme_estufa_1min`, o mesmo som duas vezes), pedido
+  /// do produtor - repete a cada 1 min 30 s. So o app usa este canal: ele monta
+  /// o alarme (mensagem de dados) e o monitor local tambem. A nuvem segue com o
+  /// v1 no push pronto, para app antigo, que nao tem o v2.
+  static const String canalTemperaturaId = 'sentinela_temperatura_v2';
 
   static AndroidNotificationChannel _canalTemperatura() =>
       AndroidNotificationChannel(
@@ -149,7 +154,7 @@ class PushNotificationService {
             'faixa do ajuste.',
         importance: Importance.max,
         playSound: true,
-        sound: const RawResourceAndroidNotificationSound('alarme_estufa'),
+        sound: const RawResourceAndroidNotificationSound('alarme_estufa_1min'),
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 800, 600, 800, 600, 800]),

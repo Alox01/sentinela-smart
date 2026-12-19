@@ -106,34 +106,73 @@ class RegrasAlarmeLocalTest {
         assertEquals("sentinela:$id:incendio", RegrasAlarmeLocal.marca(id, "incendio"))
     }
 
+    private fun episodio(inicio: Long = 0L) = RegrasAlarmeLocal.Episodio(inicio, inicio)
+
+    private fun tocar(
+        evento: String,
+        ep: RegrasAlarmeLocal.Episodio,
+        agora: Long,
+        reconhecido: Long = -1L,
+        silenciado: Boolean = false,
+        ventoinhaParada: Boolean = false,
+    ): Boolean {
+        val toca = RegrasAlarmeLocal.deveTocar(
+            evento, ep, agora, ep.ultimoToqueMs, reconhecido, silenciado, ventoinhaParada,
+        )
+        if (toca) ep.ultimoToqueMs = agora
+        return toca
+    }
+
     @Test
-    fun `fogo repete a cada minuto e desvio a cada 30`() {
-        // O mesmo ritmo da nuvem (REPETICAO_MS em alertas_push.js).
+    fun `todo alarme repete a cada minuto e o fora da faixa a cada 90 s`() {
         assertEquals(60_000L, RegrasAlarmeLocal.repeticaoMs("incendio"))
         assertEquals(60_000L, RegrasAlarmeLocal.repeticaoMs("temperaturaMuitoAlta"))
-        assertEquals(30 * 60_000L, RegrasAlarmeLocal.repeticaoMs("alarmeProcesso"))
+        assertEquals(90_000L, RegrasAlarmeLocal.repeticaoMs("alarmeProcesso"))
+        val ep = episodio()
+        assertFalse(tocar("incendio", ep, 59_000))
+        assertTrue(tocar("incendio", ep, 60_000))
     }
 
     @Test
-    fun `alarme em curso repete passado o intervalo`() {
-        val inicio = 1_000_000L
-        assertFalse(RegrasAlarmeLocal.deveRepetir("incendio", inicio + 59_000, inicio, inicio, 0L))
-        assertTrue(RegrasAlarmeLocal.deveRepetir("incendio", inicio + 60_000, inicio, inicio, 0L))
-    }
-
-    @Test
-    fun `abrir a estufa depois do inicio para a repeticao`() {
-        val inicio = 1_000_000L
-        assertFalse(
-            RegrasAlarmeLocal.deveRepetir("incendio", inicio + 120_000, inicio, inicio, inicio + 5_000),
-        )
+    fun `abrir a estufa no app pausa ate o problema passar`() {
+        val ep = episodio()
+        assertFalse(tocar("incendio", ep, 120_000, reconhecido = 5_000))
+        assertFalse(tocar("incendio", ep, 30 * 60_000L, reconhecido = 5_000))
     }
 
     @Test
     fun `ter aberto a estufa antes do alarme nao cala o alarme novo`() {
-        val inicio = 1_000_000L
-        assertTrue(
-            RegrasAlarmeLocal.deveRepetir("incendio", inicio + 120_000, inicio, inicio, inicio - 5_000),
-        )
+        val ep = episodio(inicio = 100_000)
+        assertTrue(tocar("incendio", ep, 160_000, reconhecido = 50_000))
+    }
+
+    @Test
+    fun `buzzer silenciado pausa o alarme`() {
+        val ep = episodio()
+        assertFalse(tocar("incendio", ep, 60_000, silenciado = true))
+        // O silencio acabou mas o "eu vi" fica.
+        assertFalse(tocar("incendio", ep, 20 * 60_000L))
+    }
+
+    @Test
+    fun `fora da faixa volta com a ventoinha ligada 10 min`() {
+        val ep = episodio()
+        // Ventoinha travada: pausa e segura enquanto travada.
+        for (m in 1..20) assertFalse(tocar("alarmeProcesso", ep, m * 60_000L, ventoinhaParada = true))
+        // Destravou aos 21 min: 10 min depois, ainda fora, toca.
+        assertFalse(tocar("alarmeProcesso", ep, 21 * 60_000L))
+        assertFalse(tocar("alarmeProcesso", ep, 30 * 60_000L))
+        assertTrue(tocar("alarmeProcesso", ep, 31 * 60_000L))
+        // E volta ao ritmo normal.
+        assertFalse(tocar("alarmeProcesso", ep, 31 * 60_000L + 89_000))
+        assertTrue(tocar("alarmeProcesso", ep, 31 * 60_000L + 90_000))
+    }
+
+    @Test
+    fun `fora da faixa pausado pelo app conta 10 min de ventoinha ligada`() {
+        val ep = episodio()
+        assertFalse(tocar("alarmeProcesso", ep, 60_000, reconhecido = 60_000))
+        assertFalse(tocar("alarmeProcesso", ep, 10 * 60_000L))
+        assertTrue(tocar("alarmeProcesso", ep, 11 * 60_000L))
     }
 }
