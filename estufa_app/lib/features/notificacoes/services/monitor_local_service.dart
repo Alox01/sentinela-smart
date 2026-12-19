@@ -37,6 +37,18 @@ class MonitorLocalService extends ChangeNotifier {
     await _canal.invokeMethod<void>('pedirSemOtimizacaoBateria');
   }
 
+  /// O produtor abriu esta estufa: o monitor para de repetir o alarme em curso,
+  /// como a nuvem faz no `/push/reconhecer`.
+  Future<void> reconhecer(String? idHardware) async {
+    final id = idHardware?.trim() ?? '';
+    if (!compativel || id.isEmpty) return;
+    try {
+      await _canal.invokeMethod<void>('reconhecer', {'idHardware': id});
+    } on PlatformException catch (erro) {
+      debugPrint('Monitor local nao registrou o "eu vi": $erro');
+    }
+  }
+
   Future<void> carregarESincronizar() async {
     if (!compativel) return;
     ativo = await _canal.invokeMethod<bool>('estado') ?? false;

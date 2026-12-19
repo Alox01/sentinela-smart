@@ -56,6 +56,13 @@ class MainActivity : FlutterActivity() {
                         LocalAlarmMonitorService.configurar(this, ativo, estufas)
                         resultado.success(true)
                     }
+                    "reconhecer" -> {
+                        LocalAlarmMonitorService.reconhecer(
+                            this,
+                            call.argument<String>("idHardware") ?: "",
+                        )
+                        resultado.success(true)
+                    }
                     "estado" -> resultado.success(
                         LocalAlarmMonitorService.estaAtivo(this),
                     )

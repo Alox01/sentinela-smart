@@ -105,4 +105,35 @@ class RegrasAlarmeLocalTest {
     fun `marca igual a do push da nuvem`() {
         assertEquals("sentinela:$id:incendio", RegrasAlarmeLocal.marca(id, "incendio"))
     }
+
+    @Test
+    fun `fogo repete a cada minuto e desvio a cada 30`() {
+        // O mesmo ritmo da nuvem (REPETICAO_MS em alertas_push.js).
+        assertEquals(60_000L, RegrasAlarmeLocal.repeticaoMs("incendio"))
+        assertEquals(60_000L, RegrasAlarmeLocal.repeticaoMs("temperaturaMuitoAlta"))
+        assertEquals(30 * 60_000L, RegrasAlarmeLocal.repeticaoMs("alarmeProcesso"))
+    }
+
+    @Test
+    fun `alarme em curso repete passado o intervalo`() {
+        val inicio = 1_000_000L
+        assertFalse(RegrasAlarmeLocal.deveRepetir("incendio", inicio + 59_000, inicio, inicio, 0L))
+        assertTrue(RegrasAlarmeLocal.deveRepetir("incendio", inicio + 60_000, inicio, inicio, 0L))
+    }
+
+    @Test
+    fun `abrir a estufa depois do inicio para a repeticao`() {
+        val inicio = 1_000_000L
+        assertFalse(
+            RegrasAlarmeLocal.deveRepetir("incendio", inicio + 120_000, inicio, inicio, inicio + 5_000),
+        )
+    }
+
+    @Test
+    fun `ter aberto a estufa antes do alarme nao cala o alarme novo`() {
+        val inicio = 1_000_000L
+        assertTrue(
+            RegrasAlarmeLocal.deveRepetir("incendio", inicio + 120_000, inicio, inicio, inicio - 5_000),
+        )
+    }
 }

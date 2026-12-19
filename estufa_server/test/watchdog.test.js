@@ -45,6 +45,43 @@ describe('decidirAviso', () => {
 describe('iniciarWatchdog', () => {
   const semTimer = () => ({ unref() {} });
 
+  it('repete o silencio a cada intervalo e para quando reconhecido', async () => {
+    // Antes saia um aviso so: queda de energia de madrugada, um toque que
+    // ninguem ouviu, e mais nada a noite toda.
+    let agoraMs = 100 * MIN;
+    let reconhecido = false;
+    const avisos = [];
+    const vigia = iniciarWatchdog({
+      listarAparelhos: async () => [{ idHardware: 'ESP32_X', ultimoContatoMs: 80 * MIN }],
+      notificar: async (a) => avisos.push(a),
+      setIntervalFn: semTimer,
+      agora: () => agoraMs,
+      limiteMs: 15 * MIN,
+      repeticaoMs: 30 * MIN,
+      jaReconhecido: () => reconhecido,
+    });
+
+    await vigia.verificar();
+    assert.equal(avisos.length, 1);
+    assert.equal(avisos[0].repeticao, false);
+
+    agoraMs += 29 * MIN;
+    await vigia.verificar();
+    assert.equal(avisos.length, 1, 'antes do intervalo nao repete');
+
+    agoraMs += 1 * MIN;
+    await vigia.verificar();
+    assert.equal(avisos.length, 2);
+    assert.equal(avisos[1].critico, true);
+    assert.equal(avisos[1].repeticao, true);
+    assert.match(avisos[1].corpo, /50 min/);
+
+    reconhecido = true;
+    agoraMs += 30 * MIN;
+    await vigia.verificar();
+    assert.equal(avisos.length, 2, 'reconhecido, para de repetir');
+  });
+
   it('avisa uma vez na entrada do silencio e uma vez no retorno', async () => {
     let ultimoContatoMs = 0;
     let agoraMs = 100 * MIN;

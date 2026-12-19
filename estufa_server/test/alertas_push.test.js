@@ -244,6 +244,48 @@ test('o push leva a marca da estufa e do evento', async () => {
   assert.equal(enviados[0].marca, 'sentinela:ESP32_AAA:alarmeProcesso');
 });
 
+test('abrir a estufa no app para a repeticao do sem comunicacao', async () => {
+  const push = {
+    habilitado: true,
+    async enviar(m) {
+      return { enviados: m.tokens.length, invalidos: [] };
+    },
+  };
+  const db = {
+    async listarDispositivosPush() {
+      return [{ tokenPush: 'a', nome: 'Estufa', preferencias: null }];
+    },
+    async listarAparelhosComPush() {
+      return ['ESP32_AAA'];
+    },
+    async carregarUltimaLeitura() {
+      // Ultima leitura ha 3 h: mudo desde entao.
+      return { timestampLeitura: Date.now() - 3 * 60 * 60 * 1000 };
+    },
+  };
+  const enviados = [];
+  push.enviar = async (m) => {
+    enviados.push(m);
+    return { enviados: m.tokens.length, invalidos: [] };
+  };
+  process.env.WATCHDOG_REPETICAO_MIN = '0.0001';
+  try {
+    const alertas = criarAlertasPush({ db, push, estado: { ultimoContatoAoVivoMs: () => 0 } });
+    await alertas.vigia.verificar();
+    await new Promise((r) => setTimeout(r, 20));
+    await alertas.vigia.verificar();
+    assert.equal(enviados.length, 2, 'sem reconhecer, repete');
+
+    alertas.reconhecer('ESP32_AAA');
+    await new Promise((r) => setTimeout(r, 20));
+    await alertas.vigia.verificar();
+    assert.equal(enviados.length, 2, 'reconhecido, para');
+    clearInterval(alertas.vigia.timer);
+  } finally {
+    delete process.env.WATCHDOG_REPETICAO_MIN;
+  }
+});
+
 test('so o celular que avisou saber montar o alarme recebe como dados', async () => {
   // App antigo nao sabe montar: se recebesse so os dados, nada apareceria.
   const enviados = [];

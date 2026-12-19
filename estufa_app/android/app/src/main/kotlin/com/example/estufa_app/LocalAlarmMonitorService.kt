@@ -33,10 +33,19 @@ class LocalAlarmMonitorService : Service() {
         private const val CANAL_TEMPERATURA = "sentinela_temperatura_v1"
         private const val CANAL_SILENCIOSO = "sentinela_local_silencioso_v1"
         private const val ID_SERVICO = 7400
+        private const val PREFIXO_RECONHECIDO = "reconhecido:"
 
         fun estaAtivo(context: Context): Boolean =
             context.getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean(CHAVE_ATIVO, false)
+
+        /** O produtor abriu esta estufa no app: para de repetir o alarme em curso. */
+        fun reconhecer(context: Context, idHardware: String) {
+            if (idHardware.isBlank()) return
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putLong(PREFIXO_RECONHECIDO + idHardware.trim(), System.currentTimeMillis())
+                .apply()
+        }
 
         fun configurar(context: Context, ativo: Boolean, estufas: String) {
             context.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -51,7 +60,10 @@ class LocalAlarmMonitorService : Service() {
 
     private val rodando = AtomicBoolean(false)
     private var thread: Thread? = null
-    private val estados = mutableMapOf<String, Set<String>>()
+
+    /** Alarme em curso, por estufa e evento: quando comecou e quando tocou. */
+    private class Episodio(val inicioMs: Long, var ultimoToqueMs: Long)
+    private val episodios = mutableMapOf<String, Episodio>()
 
     // Com a tela apagada o Android suspende o processador e deixa o Wi-Fi em
     // economia: o servico em primeiro plano continua "vivo", mas o laco de 8 s
@@ -254,12 +266,34 @@ class LocalAlarmMonitorService : Service() {
             temperaturaF = temperatura,
             ajusteF = ajuste,
         )
-        val anteriores = estados[chave] ?: emptySet()
-        for (evento in atuais - anteriores) {
+        val agora = System.currentTimeMillis()
+        val idCadastrado = estufa.optString("idHardware").trim().ifEmpty { idAparelho }
+        val reconhecidoMs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getLong(PREFIXO_RECONHECIDO + idCadastrado, 0L)
+        // Episodio que acabou (o evento saiu) esquece: se voltar, e alarme novo.
+        episodios.keys.removeAll { it.startsWith("$chave|") && it.removePrefix("$chave|") !in atuais }
+        for (evento in atuais) {
             val opcao = preferencias.optJSONObject(evento)
             if (opcao?.optBoolean("notificar", true) == false) continue
             val tocar = opcao?.optBoolean("tocarVibrar", true) != false
             val marca = RegrasAlarmeLocal.marca(idAparelho, evento)
+            val chaveEpisodio = "$chave|$evento"
+            // O Firebase pode ter tocado este mesmo alarme (mesma marca) ha pouco:
+            // conta como toque, senao os dois tocariam um em cima do outro.
+            val doFirebase = postadoEm(marca)
+            val episodio = episodios[chaveEpisodio]
+            if (episodio == null) {
+                if (agora - doFirebase < RegrasAlarmeLocal.repeticaoMs(evento)) {
+                    episodios[chaveEpisodio] = Episodio(agora, doFirebase)
+                    continue
+                }
+            } else if (!RegrasAlarmeLocal.deveRepetir(
+                    evento, agora, maxOf(episodio.ultimoToqueMs, doFirebase),
+                    episodio.inicioMs, reconhecidoMs,
+                )
+            ) {
+                continue
+            }
             val mostrou = when (evento) {
                 "incendio" -> alertar(
                     marca, chave, "$nome · Risco de incêndio",
@@ -277,10 +311,18 @@ class LocalAlarmMonitorService : Service() {
                     if (tocar) CANAL_TEMPERATURA else CANAL_SILENCIOSO,
                 )
             }
-            if (mostrou) avisarNuvem(raiz, estufa, idAparelho, evento)
+            if (mostrou) {
+                episodios[chaveEpisodio] = Episodio(episodio?.inicioMs ?: agora, agora)
+                avisarNuvem(raiz, estufa, idAparelho, evento)
+            }
         }
-        estados[chave] = atuais
     }
+
+    /** Quando a notificacao com esta marca foi publicada; 0 se nao ha nenhuma. */
+    private fun postadoEm(marca: String): Long =
+        getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.tag == marca }
+            .maxOfOrNull { it.postTime } ?: 0L
 
     private fun alertar(
         marca: String,
@@ -290,10 +332,9 @@ class LocalAlarmMonitorService : Service() {
         canal: String,
     ): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
-        // O mesmo aviso ja chegou pelo Firebase (mesma marca) e esta na tela:
-        // nao repete. Se o Firebase chegar depois, ele substitui este em vez de
-        // empilhar um segundo.
-        if (manager.activeNotifications.any { it.tag == marca }) return false
+        // Quem decide se toca (primeiro aviso ou repeticao) e `avaliar`. Aqui a
+        // mesma marca do Firebase faz o Android trocar uma notificacao pela outra
+        // - e tocar de novo - em vez de empilhar duas.
         val abrir = packageManager.getLaunchIntentForPackage(packageName)
         val pending = PendingIntent.getActivity(
             this, chave.hashCode(), abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

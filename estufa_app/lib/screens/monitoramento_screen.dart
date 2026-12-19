@@ -17,6 +17,7 @@ import '../features/monitoramento/widgets/monitoramento_app_bar.dart';
 import '../features/home/services/atualizacao_estufa.dart';
 import '../features/home/services/estufas_repository.dart';
 import '../features/aparelho/screens/configurar_aparelho_screen.dart';
+import '../features/notificacoes/services/monitor_local_service.dart';
 import '../features/notificacoes/services/push_notification_service.dart';
 import '../features/notificacoes/services/silenciamento_estufas.dart';
 import '../models/ciclo_secagem_entity.dart';
@@ -187,6 +188,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     // Abrir esta tela e o sinal de "eu vi" — por toque na notificacao ou por
     // conta propria. A nuvem para de repetir o aviso do episodio em curso.
     unawaited(api.reconhecerAlerta());
+    unawaited(MonitorLocalService.instance.reconhecer(_idHardware));
   }
 
   /// Preenche a tela com a ultima leitura gravada no celular, enquanto nao

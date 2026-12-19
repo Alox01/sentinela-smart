@@ -228,11 +228,29 @@ function criarAlertasPush({ db, push, estado }) {
     return Number.isFinite(minutos) && minutos > 0 ? minutos * 60 * 1000 : undefined;
   }
 
+  // O episodio de silencio entra em `repeticoes` como os outros alarmes: assim
+  // abrir a estufa no app (`reconhecer`) tambem para a repeticao dele.
+  const chaveSilencio = (idHardware) => `${idHardware}|semComunicacao`;
   const vigia = iniciarWatchdog({
     listarAparelhos: listarAparelhosVigiados,
-    notificar: (aviso) => notificarEvento(aviso),
+    notificar: (aviso) => {
+      if (aviso.evento === 'semComunicacao') {
+        if (aviso.critico !== true) {
+          repeticoes.delete(chaveSilencio(aviso.idHardware));
+        } else if (!aviso.repeticao) {
+          repeticoes.set(chaveSilencio(aviso.idHardware), {
+            ultimoAvisoMs: Date.now(),
+            reconhecido: false,
+          });
+        }
+      }
+      return notificarEvento(aviso);
+    },
+    jaReconhecido: (idHardware) =>
+      repeticoes.get(chaveSilencio(idHardware))?.reconhecido === true,
     limiteMs: minutosDoAmbiente('WATCHDOG_SILENCIO_MIN'),
     intervaloMs: minutosDoAmbiente('WATCHDOG_VERIFICACAO_MIN'),
+    repeticaoMs: minutosDoAmbiente('WATCHDOG_REPETICAO_MIN'),
   });
 
   // Compara a leitura nova com o ultimo estado avisado e dispara so na subida.

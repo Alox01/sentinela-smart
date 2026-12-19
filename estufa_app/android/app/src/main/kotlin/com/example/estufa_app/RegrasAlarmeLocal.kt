@@ -105,4 +105,31 @@ object RegrasAlarmeLocal {
      * duas, e o monitor local nao publica se a do Firebase ja esta na tela.
      */
     fun marca(idHardware: String, evento: String): String = "sentinela:$idHardware:$evento"
+
+    /**
+     * De quanto em quanto tempo o alarme em curso toca de novo. O MESMO ritmo da
+     * nuvem (`REPETICAO_MS` em alertas_push.js): fogo a cada minuto, desvio de
+     * temperatura a cada 30. Antes o monitor tocava uma vez por episodio - sem
+     * internet, um incendio era um toque so a noite inteira.
+     */
+    fun repeticaoMs(evento: String): Long = when (evento) {
+        "incendio", "temperaturaMuitoAlta" -> 60_000L
+        else -> 30 * 60_000L
+    }
+
+    /**
+     * O alarme em curso toca de novo? Nao se o produtor ja abriu a estufa no app
+     * depois que o episodio comecou (o "eu vi", igual ao da nuvem); senao, quando
+     * o ultimo toque - deste monitor ou do Firebase, com a mesma marca - ficou
+     * para tras do intervalo.
+     */
+    fun deveRepetir(
+        evento: String,
+        agoraMs: Long,
+        ultimoToqueMs: Long,
+        inicioEpisodioMs: Long,
+        reconhecidoMs: Long,
+    ): Boolean =
+        reconhecidoMs < inicioEpisodioMs &&
+            agoraMs - ultimoToqueMs >= repeticaoMs(evento)
 }
