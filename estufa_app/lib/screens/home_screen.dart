@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../escopo.dart';
+import '../features/hub/screens/conexao_local_screen.dart';
 import '../features/home/models/convite_estufa.dart';
 import '../features/home/models/modelo_estufa.dart';
 import '../features/home/services/estufas_repository.dart';
@@ -84,6 +85,15 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Notificações',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const NotificacoesScreen()),
+            ),
+          ),
+          // Como Notificacoes: vale para todas as estufas (o Hub atende a
+          // propriedade inteira), entao mora aqui e nao no menu de uma estufa.
+          IconButton(
+            icon: const Icon(Icons.router_outlined, color: Colors.white70),
+            tooltip: 'Conexão local',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ConexaoLocalScreen()),
             ),
           ),
         ],
@@ -229,6 +239,4 @@ class _HomeScreenState extends State<HomeScreen> {
     MonitorEstufas.instance.remover(estufa.id);
     await _carregarEstufas();
   }
-
-
 }

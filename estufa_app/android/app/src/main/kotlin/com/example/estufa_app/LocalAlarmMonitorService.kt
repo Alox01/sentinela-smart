@@ -157,7 +157,7 @@ class LocalAlarmMonitorService : Service() {
         var alcancadas = 0
         for (i in 0 until lista.length()) {
             val estufa = lista.optJSONObject(i) ?: continue
-            val resposta = consultar(estufa) ?: continue
+            val resposta = consultar(estufa, raiz.optString("modoConexao", "automatico")) ?: continue
             alcancadas++
             avaliar(estufa, resposta, preferencias, raiz)
         }
@@ -170,14 +170,14 @@ class LocalAlarmMonitorService : Service() {
      * aparelho que pegou o IP, ou um Hub que so conhece outra estufa, nao
      * conta (mesma regra de ApiService._respondeuOutroAparelho).
      */
-    private fun consultar(estufa: JSONObject): JSONObject? {
+    private fun consultar(estufa: JSONObject, modo: String): JSONObject? {
         val esperado = RegrasAlarmeLocal.idEsperado(
             estufa.optString("idHardware"), estufa.optString("endereco"),
         )
         val sufixo = if (esperado == null) "" else
             "?idHardware=${URLEncoder.encode(esperado, Charsets.UTF_8.name())}"
         val token = estufa.optString("token").trim()
-        for (base in RegrasAlarmeLocal.enderecos(estufa.optString("endereco"), esperado)) {
+        for (base in RegrasAlarmeLocal.enderecos(estufa.optString("endereco"), esperado, modo)) {
             val corpo = pedir("$base/status$sufixo", token) ?: continue
             val status = corpo.optJSONObject("status") ?: continue
             val lido = status.optString("idHardware").trim()

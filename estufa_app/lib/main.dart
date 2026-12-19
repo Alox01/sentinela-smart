@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'escopo.dart';
 import 'features/agendamento/services/agendamento_service.dart';
+import 'features/hub/services/modo_conexao_local.dart';
 import 'features/notificacoes/services/preferencias_notificacao_service.dart';
 import 'features/notificacoes/services/push_notification_service.dart';
 import 'features/notificacoes/services/monitor_local_service.dart';
@@ -81,6 +82,8 @@ class _BootstrapScreenState extends State<_BootstrapScreen>
     // Preferencias de notificacao: carrega cedo para o app ja respeitar os
     // interruptores; nao bloqueia o boot se falhar.
     await PreferenciasNotificacaoService.instance.carregar();
+    // Antes do monitor local: ele recebe o modo junto com as estufas.
+    await PreferenciaConexaoLocal.instance.carregar();
     await IsarService.instance.init().timeout(const Duration(seconds: 20));
     await MonitorLocalService.instance.carregarESincronizar();
     await PushNotificationService.instance.inicializar();

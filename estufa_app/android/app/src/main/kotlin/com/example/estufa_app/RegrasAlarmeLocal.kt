@@ -41,8 +41,11 @@ object RegrasAlarmeLocal {
      * Endereco cadastrado primeiro; o Hub so como reserva e so com o id
      * conhecido, porque sem id o Hub nao sabe de qual estufa se fala e nao ha
      * com o que conferir a resposta.
+     *
+     * [modo] e a escolha da tela Conexao local do app (ModoConexaoLocal.chave):
+     * `hubPrimeiro` poe o Hub na frente, `semHub` tira o Hub da lista.
      */
-    fun enderecos(endereco: String, idEsperado: String?): List<String> {
+    fun enderecos(endereco: String, idEsperado: String?, modo: String = "automatico"): List<String> {
         val lista = mutableListOf<String>()
         var base = endereco.trim().trimEnd('/')
         if (base.isNotEmpty()) {
@@ -59,8 +62,9 @@ object RegrasAlarmeLocal {
             }
             lista += base
         }
-        if (idEsperado != null) {
-            for (hub in ENDERECOS_DO_HUB) if (hub !in lista) lista += hub
+        if (idEsperado != null && modo != "semHub") {
+            val hubs = ENDERECOS_DO_HUB.filter { it !in lista }
+            if (modo == "hubPrimeiro") lista.addAll(0, hubs) else lista += hubs
         }
         return lista
     }

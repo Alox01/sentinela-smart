@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../services/isar_service.dart';
+import '../../hub/services/modo_conexao_local.dart';
 import '../models/preferencias_notificacao.dart';
 import 'preferencias_notificacao_service.dart';
 import 'push_notification_service.dart';
@@ -78,6 +79,8 @@ class MonitorLocalService extends ChangeNotifier {
       // nao avisa a nuvem: o alarme local sai igual.
       'tokenPush': push.tokenPush ?? '',
       'nuvem': push.urlNuvem ?? '',
+      // Por onde procurar as estufas (tela Conexao local), igual ao app.
+      'modoConexao': PreferenciaConexaoLocal.instance.modo.chave,
       'estufas': [
         for (final estufa in estufas)
           {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:estufa_app/features/hub/services/modo_conexao_local.dart';
 import 'package:estufa_app/services/api_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,7 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// estufa pelo hub sozinho.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PreferenciaConexaoLocal.instance.modoParaTeste =
+        ModoConexaoLocal.automatico;
+  });
 
   const id = 'ESP32_E04FB7215788';
 
@@ -106,5 +111,47 @@ void main() {
       await a.resolverConexao(),
       isNot(startsWith('http://sentinela-hub')),
     );
+  });
+
+  test('"Hub primeiro": com os dois respondendo, fica com o hub', () async {
+    PreferenciaConexaoLocal.instance.modoParaTeste =
+        ModoConexaoLocal.hubPrimeiro;
+    final a = api((r) async {
+      if (ehHub(r.url)) return http.Response(statusDe(id, viaHub: true), 200);
+      return http.Response(statusDe(id), 200);
+    });
+
+    expect(await a.resolverConexao(), 'http://sentinela-hub.local');
+    expect(a.viaHub, isTrue);
+  });
+
+  test('"Hub primeiro" com o hub desligado: vai direto, nao para', () async {
+    PreferenciaConexaoLocal.instance.modoParaTeste =
+        ModoConexaoLocal.hubPrimeiro;
+    final a = api((r) async {
+      if (ehHub(r.url)) throw http.ClientException('hub desligado');
+      return http.Response(statusDe(id), 200);
+    });
+
+    expect(await a.resolverConexao(), startsWith('http://192.168.7.$n'));
+    expect(a.viaHub, isFalse);
+  });
+
+  test('"Sem Hub": nunca procura o hub, mesmo com a estufa fora', () async {
+    PreferenciaConexaoLocal.instance.modoParaTeste = ModoConexaoLocal.semHub;
+    var sondasNoHub = 0;
+    final a = api((r) async {
+      if (ehHub(r.url)) {
+        sondasNoHub++;
+        return http.Response(statusDe(id, viaHub: true), 200);
+      }
+      if (r.url.host == 'nuvem.exemplo') {
+        return http.Response(statusDe(id), 200);
+      }
+      throw http.ClientException('fora do ar');
+    });
+
+    expect(await a.resolverConexao(), 'https://nuvem.exemplo');
+    expect(sondasNoHub, 0);
   });
 }

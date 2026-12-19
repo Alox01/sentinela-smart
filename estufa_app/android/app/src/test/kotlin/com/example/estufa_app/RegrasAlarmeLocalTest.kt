@@ -175,4 +175,16 @@ class RegrasAlarmeLocalTest {
         assertFalse(tocar("alarmeProcesso", ep, 10 * 60_000L))
         assertTrue(tocar("alarmeProcesso", ep, 11 * 60_000L))
     }
+
+    @Test
+    fun `hub primeiro poe o hub na frente e sem hub tira`() {
+        val id = "ESP32_E04FB7215788"
+        val direto = "http://192.168.0.50"
+        assertEquals(
+            listOf("http://sentinela-hub.local", "http://192.168.4.1", direto),
+            RegrasAlarmeLocal.enderecos("192.168.0.50", id, "hubPrimeiro"),
+        )
+        assertEquals(listOf(direto), RegrasAlarmeLocal.enderecos("192.168.0.50", id, "semHub"))
+        assertEquals(direto, RegrasAlarmeLocal.enderecos("192.168.0.50", id).first())
+    }
 }

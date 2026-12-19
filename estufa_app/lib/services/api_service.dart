@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/hub/services/modo_conexao_local.dart';
 import '../features/notificacoes/services/push_notification_service.dart';
 import 'isar_service.dart';
 import 'identidade_aparelho.dart';
@@ -806,13 +807,17 @@ class ApiService {
     // O hub e reserva, nao concorrente: a leitura dele chega com ate 10 s de
     // atraso e os comandos dao uma volta a mais pelo radio. So e sondado
     // quando nenhum endereco do proprio aparelho respondeu.
+    // O produtor pode inverter a ordem ("Hub primeiro", na tela Conexao
+    // local); o outro caminho continua de reserva.
     final diretas = locais.where((base) => !_ehHub(base)).toList();
     final pelosHubs = locais.where(_ehHub).toList();
-    if (diretas.isNotEmpty) {
-      escolhida = await _primeiraLocalQueResponde(diretas);
-    }
-    if (escolhida == null && pelosHubs.isNotEmpty) {
-      escolhida = await _primeiraLocalQueResponde(pelosHubs);
+    final grupos =
+        PreferenciaConexaoLocal.instance.modo == ModoConexaoLocal.hubPrimeiro
+        ? [pelosHubs, diretas]
+        : [diretas, pelosHubs];
+    for (final grupo in grupos) {
+      if (escolhida != null || grupo.isEmpty) continue;
+      escolhida = await _primeiraLocalQueResponde(grupo);
     }
 
     if (escolhida != null) {
@@ -1004,7 +1009,8 @@ class ApiService {
     // continua LOCAL pelo hub sem o produtor editar o endereco. So vale com o
     // id conhecido - sem ele o hub nao sabe de qual estufa se fala, e a
     // conferencia de _respondeuOutroAparelho nao teria com o que comparar.
-    if (_idEsperado != null) {
+    if (_idEsperado != null &&
+        PreferenciaConexaoLocal.instance.modo != ModoConexaoLocal.semHub) {
       for (final hub in enderecosDoHub) {
         if (!lista.contains(hub)) lista.add(hub);
       }
