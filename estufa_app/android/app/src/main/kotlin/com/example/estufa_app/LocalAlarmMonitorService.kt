@@ -34,6 +34,9 @@ class LocalAlarmMonitorService : Service() {
         // entao som novo pede id novo.
         private const val CANAL_TEMPERATURA = "sentinela_temperatura_v2"
         private const val CANAL_SILENCIOSO = "sentinela_local_silencioso_v1"
+        // Mesmo canal do push de "sem comunicacao" (PushNotificationService).
+        private const val CANAL_SEM_COMUNICACAO = "sentinela_sem_comunicacao_v1"
+        private const val PREFIXO_CONTATO = "contato:"
         private const val ID_SERVICO = 7400
         private const val PREFIXO_RECONHECIDO = "reconhecido:"
 
@@ -65,6 +68,9 @@ class LocalAlarmMonitorService : Service() {
 
     /** Alarme em curso, por estufa e evento. */
     private val episodios = mutableMapOf<String, RegrasAlarmeLocal.Episodio>()
+
+    /** Ultima consulta a nuvem por estufa sem contato local: (quando, leitura la). */
+    private val consultasNuvem = mutableMapOf<String, Pair<Long, Long?>>()
 
     // Com a tela apagada o Android suspende o processador e deixa o Wi-Fi em
     // economia: o servico em primeiro plano continua "vivo", mas o laco de 8 s
@@ -157,7 +163,13 @@ class LocalAlarmMonitorService : Service() {
         var alcancadas = 0
         for (i in 0 until lista.length()) {
             val estufa = lista.optJSONObject(i) ?: continue
-            val resposta = consultar(estufa, raiz.optString("modoConexao", "automatico")) ?: continue
+            val chave = estufa.optString("chave", estufa.optString("nome"))
+            val resposta = consultar(estufa, raiz.optString("modoConexao", "automatico"))
+            if (resposta == null) {
+                verificarSilencio(estufa, chave, preferencias, raiz)
+                continue
+            }
+            contatoRetomado(estufa, chave)
             alcancadas++
             avaliar(estufa, resposta, preferencias, raiz)
         }
@@ -189,10 +201,10 @@ class LocalAlarmMonitorService : Service() {
         return null
     }
 
-    private fun pedir(url: String, token: String): JSONObject? = try {
+    private fun pedir(url: String, token: String, tempoMs: Int = 2_500): JSONObject? = try {
         val conexao = URL(url).openConnection() as HttpURLConnection
-        conexao.connectTimeout = 2_500
-        conexao.readTimeout = 2_500
+        conexao.connectTimeout = tempoMs
+        conexao.readTimeout = tempoMs
         conexao.requestMethod = "GET"
         if (token.isNotEmpty()) conexao.setRequestProperty("Authorization", "Bearer $token")
         try {
@@ -331,6 +343,102 @@ class LocalAlarmMonitorService : Service() {
         }
     }
 
+    private fun marcaSilencio(estufa: JSONObject, chave: String): String =
+        RegrasAlarmeLocal.marca(
+            estufa.optString("idHardware").trim().ifEmpty { chave }, "semComunicacao",
+        )
+
+    /** A estufa respondeu: anota o contato e encerra um alarme de silencio. */
+    private fun contatoRetomado(estufa: JSONObject, chave: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putLong(PREFIXO_CONTATO + chave, System.currentTimeMillis()).apply()
+        consultasNuvem.remove(chave)
+        if (episodios.remove("$chave|semComunicacao") != null) {
+            getSystemService(NotificationManager::class.java).cancel(marcaSilencio(estufa, chave), 0)
+        }
+    }
+
+    /**
+     * A estufa nao respondeu nesta volta. Passado o prazo, toca "sem
+     * comunicacao" a cada minuto, como a nuvem, ate o produtor abrir a estufa no
+     * app, apertar "Estou fora" ou o contato voltar.
+     */
+    private fun verificarSilencio(
+        estufa: JSONObject,
+        chave: String,
+        preferencias: JSONObject,
+        raiz: JSONObject,
+    ) {
+        val opcao = preferencias.optJSONObject("semComunicacao")
+        if (opcao?.optBoolean("notificar", true) == false) return
+        val agora = System.currentTimeMillis()
+        val ultimoContato = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getLong(PREFIXO_CONTATO + chave, 0L)
+        if (ultimoContato == 0L || agora - ultimoContato < RegrasAlarmeLocal.SILENCIO_LOCAL_MS) return
+        if (!RegrasAlarmeLocal.silencioLocalAlarma(agora, ultimoContato, leituraNaNuvem(estufa, chave, raiz, agora))) {
+            return
+        }
+
+        val idCadastrado = estufa.optString("idHardware").trim().ifEmpty { chave }
+        val marca = marcaSilencio(estufa, chave)
+        val chaveEpisodio = "$chave|semComunicacao"
+        val reconhecidoMs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getLong(PREFIXO_RECONHECIDO + idCadastrado, 0L)
+        val doFirebase = postadoEm(marca)
+        val episodio = episodios[chaveEpisodio]
+        if (episodio == null) {
+            if (agora - doFirebase < RegrasAlarmeLocal.repeticaoMs("semComunicacao")) {
+                episodios[chaveEpisodio] = RegrasAlarmeLocal.Episodio(agora, doFirebase)
+                return
+            }
+        } else if (!RegrasAlarmeLocal.deveTocar(
+                "semComunicacao", episodio, agora, maxOf(episodio.ultimoToqueMs, doFirebase),
+                reconhecidoMs, silenciado = false, ventoinhaParada = false,
+            )
+        ) {
+            return
+        }
+
+        val nome = estufa.optString("nome", "Estufa")
+        val minutos = (agora - ultimoContato) / 60_000L
+        val tocar = opcao?.optBoolean("tocarVibrar", true) != false
+        alertar(
+            marca, chave, "$nome · Sem comunicação",
+            "O celular perdeu contato com $nome há $minutos min. Pode ser falta de " +
+                "energia na propriedade, o roteador desligado ou você longe do Wi-Fi.",
+            if (tocar) CANAL_SEM_COMUNICACAO else CANAL_SILENCIOSO,
+            estouForaId = idCadastrado,
+        )
+        if (episodio == null) {
+            episodios[chaveEpisodio] = RegrasAlarmeLocal.Episodio(agora, agora)
+        } else {
+            episodio.ultimoToqueMs = agora
+        }
+    }
+
+    /**
+     * Quando a estufa mandou a ultima leitura para a nuvem, se o celular tiver
+     * internet por outro caminho. Uma consulta por minuto por estufa; nulo sem
+     * internet, sem chave ou se a nuvem nao souber.
+     */
+    private fun leituraNaNuvem(estufa: JSONObject, chave: String, raiz: JSONObject, agora: Long): Long? {
+        consultasNuvem[chave]?.let { (quando, leitura) ->
+            if (agora - quando < 60_000L) return leitura
+        }
+        val nuvem = raiz.optString("nuvem").trim().trimEnd('/')
+        val token = estufa.optString("token").trim()
+        val id = estufa.optString("idHardware").trim()
+        val leitura = if (nuvem.isEmpty() || token.isEmpty() || id.isEmpty()) null else {
+            val corpo = pedir(
+                "$nuvem/status?idHardware=${URLEncoder.encode(id, Charsets.UTF_8.name())}", token,
+                tempoMs = 6_000,
+            )
+            corpo?.optJSONObject("status")?.optLong("timestampLeitura", 0L)?.takeIf { it > 0 }
+        }
+        consultasNuvem[chave] = agora to leitura
+        return leitura
+    }
+
     /** Quando a notificacao com esta marca foi publicada; 0 se nao ha nenhuma. */
     private fun postadoEm(marca: String): Long =
         getSystemService(NotificationManager::class.java).activeNotifications
@@ -343,6 +451,7 @@ class LocalAlarmMonitorService : Service() {
         titulo: String,
         mensagem: String,
         canal: String,
+        estouForaId: String? = null,
     ): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
         // Quem decide se toca (primeiro aviso ou repeticao) e `avaliar`. Aqui a
@@ -361,6 +470,19 @@ class LocalAlarmMonitorService : Service() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .apply {
+                if (estouForaId != null) {
+                    val intent = Intent(this@LocalAlarmMonitorService, EstouForaReceiver::class.java)
+                        .setAction(EstouForaReceiver.ACAO)
+                        .putExtra(EstouForaReceiver.EXTRA_ID, estouForaId)
+                        .putExtra(EstouForaReceiver.EXTRA_MARCA, marca)
+                    val acao = PendingIntent.getBroadcast(
+                        this@LocalAlarmMonitorService, marca.hashCode(), intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                    addAction(0, "Estou fora da propriedade", acao)
+                }
+            }
             .build()
         // id 0 + marca: e o par que o Android usa para a notificacao do FCM.
         manager.notify(marca, 0, notificacao)
@@ -396,6 +518,10 @@ class LocalAlarmMonitorService : Service() {
         criarCanalAlarme(manager, CANAL_INCENDIO, "Incêndio", "sirene_incendio")
         criarCanalAlarme(manager, CANAL_TEMP_ALTA, "Temperatura muito elevada", "sirene_incendio")
         criarCanalAlarme(manager, CANAL_TEMPERATURA, "Temperatura fora da faixa", "alarme_estufa_1min")
+        // Ja criado pelo app (PushNotificationService) na maioria dos celulares;
+        // criar de novo com o mesmo id nao muda nada. Garante o canal mesmo se o
+        // monitor rodar antes de o app abrir o Firebase.
+        criarCanalAlarme(manager, CANAL_SEM_COMUNICACAO, "Sem comunicação", "alarme_estufa")
     }
 
     private fun criarCanalAlarme(

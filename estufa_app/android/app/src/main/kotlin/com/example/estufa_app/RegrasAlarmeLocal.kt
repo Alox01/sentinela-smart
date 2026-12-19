@@ -127,6 +127,32 @@ object RegrasAlarmeLocal {
      */
     const val RETOMADA_FORA_DA_FAIXA_MS = 10 * 60_000L
 
+    /**
+     * Sem resposta da estufa por este tempo, o monitor local toca "sem
+     * comunicacao". O mesmo prazo do vigia da nuvem: um roteador reiniciando leva
+     * 1-2 min, e menos que isso viraria alarme falso.
+     */
+    const val SILENCIO_LOCAL_MS = 5 * 60_000L
+
+    /** Leitura na nuvem mais nova que isto: a estufa esta viva. */
+    const val LEITURA_NUVEM_RECENTE_MS = 3 * 60_000L
+
+    /**
+     * O celular perdeu a estufa: toca? Para propriedade SEM sinal de celular,
+     * onde a nuvem nao consegue avisar a queda de luz. O celular nao sabe se
+     * acabou a luz ou se o produtor saiu de casa - nos dois o Wi-Fi some. Se
+     * houver internet por outro caminho, a nuvem desempata: estufa mandando
+     * leitura la, quem saiu foi o celular, e nao toca.
+     *
+     * [leituraNaNuvemMs] nulo: sem internet, ou a nuvem nao soube dizer.
+     * So conta depois de o monitor ter falado com a estufa ao menos uma vez
+     * ([ultimoContatoMs] > 0): estufa que nunca respondeu nao "sumiu".
+     */
+    fun silencioLocalAlarma(agoraMs: Long, ultimoContatoMs: Long, leituraNaNuvemMs: Long?): Boolean =
+        ultimoContatoMs > 0 &&
+            agoraMs - ultimoContatoMs >= SILENCIO_LOCAL_MS &&
+            (leituraNaNuvemMs == null || agoraMs - leituraNaNuvemMs > LEITURA_NUVEM_RECENTE_MS)
+
     /** Alarme em curso numa estufa: quando comecou, quando tocou e se esta em pausa. */
     class Episodio(val inicioMs: Long, var ultimoToqueMs: Long, var silenciadoAntes: Boolean = false) {
         var pausado = false

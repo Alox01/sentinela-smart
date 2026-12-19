@@ -96,6 +96,9 @@ class MonitorLocalService extends ChangeNotifier {
           EventoNotificacao.incendio,
           EventoNotificacao.temperaturaMuitoAlta,
           EventoNotificacao.alarmeProcesso,
+          // Perda de contato com a estufa: o monitor toca "sem comunicacao"
+          // para quem nao tem sinal de celular na propriedade.
+          EventoNotificacao.semComunicacao,
         ])
           evento.chave: preferencias.opcao(evento).toJson(),
       },

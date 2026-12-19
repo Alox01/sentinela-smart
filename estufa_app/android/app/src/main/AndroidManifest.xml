@@ -72,6 +72,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Monitoramento local contínuo de alarmes de segurança da estufa" />
         </service>
+        <!-- Botao "Estou fora da propriedade" do alarme de perda de contato. -->
+        <receiver
+            android:name=".EstouForaReceiver"
+            android:exported="false" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="sentinela_alertas" />

@@ -187,4 +187,26 @@ class RegrasAlarmeLocalTest {
         assertEquals(listOf(direto), RegrasAlarmeLocal.enderecos("192.168.0.50", id, "semHub"))
         assertEquals(direto, RegrasAlarmeLocal.enderecos("192.168.0.50", id).first())
     }
+
+    @Test
+    fun `perda de contato toca so depois de 5 min`() {
+        val contato = 1_000_000L
+        assertFalse(RegrasAlarmeLocal.silencioLocalAlarma(contato + 4 * 60_000L, contato, null))
+        assertTrue(RegrasAlarmeLocal.silencioLocalAlarma(contato + 5 * 60_000L, contato, null))
+    }
+
+    @Test
+    fun `estufa que nunca respondeu nao some`() {
+        assertFalse(RegrasAlarmeLocal.silencioLocalAlarma(60 * 60_000L, 0L, null))
+    }
+
+    @Test
+    fun `com internet a nuvem desempata quem saiu`() {
+        val contato = 1_000_000L
+        val agora = contato + 20 * 60_000L
+        // Estufa mandando leitura para a nuvem: quem saiu foi o celular.
+        assertFalse(RegrasAlarmeLocal.silencioLocalAlarma(agora, contato, agora - 30_000L))
+        // Nuvem tambem sem leitura recente: acabou a luz mesmo.
+        assertTrue(RegrasAlarmeLocal.silencioLocalAlarma(agora, contato, agora - 10 * 60_000L))
+    }
 }
