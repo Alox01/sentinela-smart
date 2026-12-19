@@ -407,13 +407,6 @@ class IsarService {
     });
   }
 
-  /// Apaga varias estufadas em sequencia (limpeza em lote).
-  Future<void> apagarCiclos(List<int> cicloIds) async {
-    for (final id in cicloIds) {
-      await apagarCiclo(id);
-    }
-  }
-
   Future<List<HistoricoLeituraEntity>> listarHistoricoPorIp(
     String ipEstufa,
   ) async {

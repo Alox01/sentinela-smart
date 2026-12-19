@@ -153,11 +153,6 @@ class RelatorioEstufadaRepository {
     // existir. Mostrar isso seria pior do que a espera.
     esquecerPrecargas();
   }
-
-  Future<void> apagarCiclos(List<int> cicloIds) async {
-    await _isar.apagarCiclos(cicloIds);
-    esquecerPrecargas();
-  }
 }
 
 class _Precarga {

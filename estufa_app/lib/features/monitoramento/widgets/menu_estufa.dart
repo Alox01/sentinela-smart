@@ -11,7 +11,6 @@ import '../../notificacoes/models/preferencias_notificacao.dart';
 import '../../notificacoes/services/preferencias_notificacao_service.dart';
 import '../../notificacoes/services/push_notification_service.dart';
 import '../../notificacoes/services/silenciamento_estufas.dart';
-import '../../relatorio_estufada/screens/gerenciar_estufadas_screen.dart';
 import '../screens/tabelas_cura_screen.dart';
 import 'itens_menu_estufa.dart';
 import '../../../tema/cores.dart';
@@ -41,8 +40,8 @@ import '../../../tema/cores.dart';
 ///    lê os *singletons* [SilenciamentoEstufas] e
 ///    [PreferenciasNotificacaoService] e chama um serviço, sem tocar em nenhum
 ///    campo do `State` nem chamar `setState`. Pelo mesmo motivo vieram junto
-///    "Compartilhar acesso", "Agendar ajuste" e "Apagar estufadas": os três são
-///    função apenas dos valores acima.
+///    "Compartilhar acesso" e "Agendar ajuste": os dois são função apenas dos
+///    valores acima.
 ///
 /// O que ficou na tela ficou porque depende mesmo dela: os detalhes da conexão
 /// (leem pendências e o `ApiService`), a reconfiguração do aparelho (grava a
@@ -183,7 +182,6 @@ class MenuEstufa extends StatelessWidget {
               vigiada: dados.vigiada,
               semIdHardware: (dados.idHardware?.trim() ?? '').isEmpty,
             ),
-            ItemSireneDoAparelho(ativa: dados.buzzerAparelhoAtivo),
             Divider(color: Cores.texto12, height: 1),
             const TituloMenu('REFERÊNCIA'),
             ListTile(
@@ -203,7 +201,7 @@ class MenuEstufa extends StatelessWidget {
                 );
               },
             ),
-            // A seção INTEIRA sai no escopo do TCC, e por três motivos
+            // A seção INTEIRA sai no escopo do TCC, e por dois motivos
             // diferentes — vale distinguir, porque não é a mesma razão que tirou
             // o compartilhamento por QR Code.
             //
@@ -215,13 +213,11 @@ class MenuEstufa extends StatelessWidget {
             // se faz com o + e o − da tela principal. Tirar não remove nada do
             // sistema apresentado.
             //
-            // **Apagar estufadas** é ação irreversível numa demonstração ao
-            // vivo: um toque errado apaga a estufada que está sendo mostrada. E
-            // a pergunta que ele responderia — "como se gerencia o dado antigo?"
-            // — tem resposta melhor: a retenção automática (300 dias na nuvem,
-            // equivalente no Isar) faz isso sozinha.
+            // Sem os dois, a seção fica vazia; o título e o divisor saem junto.
             //
-            // Sem os três, a seção fica vazia; o título e o divisor saem junto.
+            // "Apagar estufadas" saiu daqui de vez: apagar uma estufada já se faz
+            // na lixeira do histórico, com ela aberta na frente, e o atalho só
+            // repetia isso sem mostrar o que se ia apagar.
             if (!dados.escopoReduzido) ...[
               Divider(color: Cores.texto12, height: 1),
               const TituloMenu('AÇÕES RÁPIDAS'),
@@ -269,28 +265,6 @@ class MenuEstufa extends StatelessWidget {
                   acoes.aoReiniciarAjustes();
                 },
               ),
-              ListTile(
-                leading: Icon(Icons.delete_outline, color: Cores.texto70),
-                title: Text(
-                  'Apagar estufadas',
-                  style: TextStyle(color: Cores.texto),
-                ),
-                subtitle: Text(
-                  'Remove relatórios',
-                  style: TextStyle(color: Cores.texto38, fontSize: 12),
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => GerenciarEstufadasScreen(
-                        nomeEstufa: dados.nomeEstufa,
-                        ipEstufa: dados.ipEstufa,
-                      ),
-                    ),
-                  );
-                },
-              ),
             ],
           ],
         ),
@@ -314,9 +288,6 @@ class DadosMenuEstufa {
   /// Ajustes em vigor, que a tela de agendamento usa como ponto de partida.
   final double temperaturaAjuste;
   final double umidadeAjuste;
-
-  /// Estado da sirene como o aparelho reporta. `null` = ainda não informou.
-  final bool? buzzerAparelhoAtivo;
 
   /// Se este celular está inscrito para os avisos desta estufa. `null` = ainda
   /// conferindo. Vem pronto da tela em vez de ser lido aqui do
@@ -346,7 +317,6 @@ class DadosMenuEstufa {
     required this.idHardware,
     required this.temperaturaAjuste,
     required this.umidadeAjuste,
-    required this.buzzerAparelhoAtivo,
     required this.vigiada,
     required this.temperaturaNovaEstufada,
     required this.umidadeNovaEstufada,
@@ -489,8 +459,7 @@ class _ItemCompartilharAcesso extends StatelessWidget {
       title: Text('Compartilhar acesso', style: TextStyle(color: Cores.texto)),
       subtitle: Text(
         // "celular", nao "aparelho": neste app "aparelho" e sempre o ESP32 —
-        // "Configurar aparelho", "Sirene do aparelho", "Reiniciar ajustes do
-        // aparelho" —, e "adicionar esta estufa em outro aparelho" leria como
+        // "Reconfigurar aparelho", "Reiniciar ajustes do aparelho" —, e "adicionar esta estufa em outro aparelho" leria como
         // ligar a estufa a um segundo ESP.
         'QR Code para adicionar esta estufa em outro celular',
         style: TextStyle(color: Cores.texto38, fontSize: 12),

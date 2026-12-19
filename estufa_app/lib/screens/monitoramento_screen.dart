@@ -939,7 +939,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         idHardware: idHw,
         temperaturaAjuste: tempAjuste,
         umidadeAjuste: umidAjuste,
-        buzzerAparelhoAtivo: _buzzerAparelhoAtivo,
         vigiada: PushNotificationService.instance.vigiada(idHw?.trim()),
         temperaturaNovaEstufada: _tempNovaEstufada,
         umidadeNovaEstufada: _umidNovaEstufada,
@@ -1132,7 +1131,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // os ajustes que ficaram pendentes - o mesmo que o item do menu fazia, mas
   // num gesto mais natural (como o "puxar para atualizar" de outros apps).
   Future<void> _onPullRefresh() async {
-    await _monitor.atualizarAgora();
+    await _monitor.atualizarPorPedido();
     await _sincronizarPendenciasSeNecessario(forcar: true);
   }
 

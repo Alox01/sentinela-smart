@@ -128,7 +128,6 @@ void main() {
                 idHardware: 'AABBCCDDEEFF',
                 temperaturaAjuste: 130,
                 umidadeAjuste: 45,
-                buzzerAparelhoAtivo: null,
                 vigiada: null,
                 temperaturaNovaEstufada: 95,
                 umidadeNovaEstufada: 60,
@@ -176,9 +175,7 @@ void main() {
 
       // Fecha o circuito: da gaveta ao endereco do QR e de volta a um convite.
       // E este o percurso que o celular de quem recebe faz.
-      final devolta = LinkConvite.ler(
-        Uri.parse(LinkConvite.montar(entregue)),
-      );
+      final devolta = LinkConvite.ler(Uri.parse(LinkConvite.montar(entregue)));
 
       expect(devolta?.endereco, '192.168.0.50');
       expect(devolta?.chave, 'chave-de-teste');

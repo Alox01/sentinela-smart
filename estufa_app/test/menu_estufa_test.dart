@@ -83,7 +83,7 @@ void main() {
   }
 
   group('inventário da gaveta', () {
-    testWidgets('19 posições, na ordem, com o aparelho ainda calado', (
+    testWidgets('17 posições, na ordem, com o aparelho ainda calado', (
       tester,
     ) async {
       // Tudo o que o aparelho ainda não informou vem `null`: é o estado em que a
@@ -103,7 +103,6 @@ void main() {
         'item: Silenciar avisos',
         // Sem "Avisos no celular": `vigiada` é `null` (ainda conferindo), e a
         // linha só aparece no caso `false`.
-        'item: Sirene do aparelho',
         'divisor',
         'seção: REFERÊNCIA',
         'item: Tabelas de cura',
@@ -111,20 +110,17 @@ void main() {
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
-        'item: Apagar estufadas',
       ]);
     });
 
-    testWidgets('as mesmas 19 posições com o aparelho já reportando', (
+    testWidgets('as mesmas 17 posições com o aparelho já reportando', (
       tester,
     ) async {
-      // Dois itens trocam de título conforme o estado, e um `switch` que ganhe um
-      // caso a menos sumiria com o item. Aqui o aparelho já falou (sirene ligada,
-      // celular inscrito) e ainda não tem `idHardware` — o interruptor de
-      // silenciar nasce desabilitado, mas continua na lista.
+      // Aqui o celular já está inscrito e a estufa ainda não tem `idHardware` —
+      // o interruptor de silenciar nasce desabilitado, mas continua na lista.
       final inventario = await abrirGaveta(
         tester,
-        _dados(idHardware: null, vigiada: true, buzzerAparelhoAtivo: true),
+        _dados(idHardware: null, vigiada: true),
       );
 
       expect(inventario, [
@@ -139,7 +135,6 @@ void main() {
         'seção: AVISOS',
         'item: Silenciar avisos',
         // Inscrito: continua fora. Era aqui que a linha dizia "ativos".
-        'item: Sirene do aparelho: ligada',
         'divisor',
         'seção: REFERÊNCIA',
         'item: Tabelas de cura',
@@ -147,21 +142,17 @@ void main() {
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
-        'item: Apagar estufadas',
       ]);
     });
 
-    testWidgets('a 20ª posição volta quando o celular não será avisado', (
+    testWidgets('a 18ª posição volta quando o celular não será avisado', (
       tester,
     ) async {
       // O contrário dos dois acima, e a razão de o item existir: uma estufa não
       // inscrita é idêntica a uma inscrita na tela, e foi assim que um aparelho
       // ficou 24 h fora do ar sem nenhum aviso sair. Esconder no caso bom só se
       // paga se o caso ruim aparecer.
-      final inventario = await abrirGaveta(
-        tester,
-        _dados(vigiada: false, buzzerAparelhoAtivo: true),
-      );
+      final inventario = await abrirGaveta(tester, _dados(vigiada: false));
 
       expect(inventario, [
         'cabeçalho: Estufa do Fundo + AÇÕES',
@@ -175,7 +166,6 @@ void main() {
         'seção: AVISOS',
         'item: Silenciar avisos',
         'item: Este celular não será avisado',
-        'item: Sirene do aparelho: ligada',
         'divisor',
         'seção: REFERÊNCIA',
         'item: Tabelas de cura',
@@ -183,7 +173,6 @@ void main() {
         'seção: AÇÕES RÁPIDAS',
         'item: Agendar ajuste',
         'item: Reiniciar ajustes do aparelho',
-        'item: Apagar estufadas',
       ]);
     });
   });
@@ -200,13 +189,11 @@ void main() {
 
     expect(inventario, isNot(contains('item: Compartilhar acesso')));
     expect(inventario, contains('item: Tirar acesso dos outros celulares'));
-    // A secao ACOES RAPIDAS inteira sai, por tres motivos diferentes:
-    // agendamento contradiz o escopo (automacao de curva), reiniciar ajustes e
-    // atalho do que o + e o - ja fazem, e apagar estufadas e porta duplicada —
-    // a lixeira da tela de relatorios ja faz isso, e e onde faz sentido fazer.
+    // A secao ACOES RAPIDAS inteira sai, por dois motivos diferentes:
+    // agendamento contradiz o escopo (automacao de curva), e reiniciar ajustes e
+    // atalho do que o + e o - ja fazem.
     expect(inventario, isNot(contains('item: Agendar ajuste')));
     expect(inventario, isNot(contains('item: Reiniciar ajustes do aparelho')));
-    expect(inventario, isNot(contains('item: Apagar estufadas')));
     // Sem itens, o titulo e o divisor da secao saem junto.
     expect(inventario, isNot(contains('seção: AÇÕES RÁPIDAS')));
     expect(inventario.where((l) => l.startsWith('seção: ')).length, 3);
@@ -215,6 +202,16 @@ void main() {
     expect(inventario, contains('item: Reconfigurar aparelho'));
     expect(inventario, contains('item: Silenciar avisos'));
     expect(inventario, contains('item: Tirar acesso dos outros celulares'));
+  });
+
+  testWidgets('sirene e apagar estufadas não voltam ao menu', (tester) async {
+    // A sirene já aparece no botão dela, na tela, com o estado; apagar uma
+    // estufada se faz na lixeira do histórico. Os dois atalhos saíram de
+    // propósito em 19/12/2026.
+    final inventario = await abrirGaveta(tester, _dados(vigiada: true));
+
+    expect(inventario.where((l) => l.contains('Sirene')), isEmpty);
+    expect(inventario.where((l) => l.contains('Apagar estufadas')), isEmpty);
   });
 
   group('as quatro seções', () {
@@ -248,7 +245,6 @@ void main() {
       expect(secaoDe('item: Reconfigurar aparelho'), 'seção: CONEXÃO');
 
       expect(secaoDe('item: Silenciar avisos'), 'seção: AVISOS');
-      expect(secaoDe('item: Sirene do aparelho'), 'seção: AVISOS');
       expect(secaoDe('item: Tabelas de cura'), 'seção: REFERÊNCIA');
       // Compartilhar e tirar acesso ficam em CONEXÃO desde 05/08/2026. Moravam
       // em AVISOS — posição herdada da tela antiga e preservada sem discussão
@@ -265,7 +261,6 @@ void main() {
         secaoDe('item: Reiniciar ajustes do aparelho'),
         'seção: AÇÕES RÁPIDAS',
       );
-      expect(secaoDe('item: Apagar estufadas'), 'seção: AÇÕES RÁPIDAS');
 
       // O cabeçalho vem antes de qualquer seção.
       expect(inventario.first, startsWith('cabeçalho: '));
@@ -306,7 +301,6 @@ final _acoesInertes = AcoesMenuEstufa(
 DadosMenuEstufa _dados({
   String? idHardware = 'AABBCCDDEEFF',
   bool? vigiada,
-  bool? buzzerAparelhoAtivo,
   bool escopoReduzido = false,
 }) => DadosMenuEstufa(
   escopoReduzido: escopoReduzido,
@@ -317,7 +311,6 @@ DadosMenuEstufa _dados({
   idHardware: idHardware,
   temperaturaAjuste: 130,
   umidadeAjuste: 45,
-  buzzerAparelhoAtivo: buzzerAparelhoAtivo,
   vigiada: vigiada,
   temperaturaNovaEstufada: 95,
   umidadeNovaEstufada: 60,
