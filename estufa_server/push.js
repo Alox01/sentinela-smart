@@ -15,6 +15,10 @@
 // de subir aqui junto, senao o push chega com canal que nao existe no aparelho.
 const CANAL_CRITICO = 'sentinela_critico_v3';
 const CANAL_ALERTAS = 'sentinela_alertas';
+// Chave geral do app em "Silencioso" (reuniao, igreja): so a mensagem, sem
+// som nenhum. O canal comum bipa. Criado pelo app (PushNotificationService.
+// canalQuietoId); celular com app antigo nao tem e o Android usa o padrao.
+const CANAL_QUIETO = 'sentinela_quieto_v1';
 // Temperatura fora da faixa toca em volume de ALARME, como o incendio, porque e
 // de madrugada que ela precisa acordar alguem - o volume de notificacao costuma
 // ficar baixo justamente quando mais importa. Canal separado do incendio de
@@ -154,10 +158,13 @@ function criarEnviadorPush({
       comToque = true,
       marca,
       comoDados = false,
+      quieto = false,
     }) {
       const destinos = [...new Set((tokens ?? []).filter(Boolean))];
       if (destinos.length === 0) return { enviados: 0, invalidos: [] };
 
+      // Quieto nunca acorda: e o produtor pedindo silencio.
+      if (quieto) comToque = false;
       const acorda = comToque && acordaDeMadrugada(evento, critico);
       const validade = Number.isFinite(validadeMs)
         ? { ttl: Math.max(0, Math.floor(validadeMs)) }
@@ -214,7 +221,7 @@ function criarEnviadorPush({
             // O `_v2` acompanha o app (PushNotificationService.canalCriticoId):
             // o canal antigo tocava o bipe curto padrao, e o Android nao deixa
             // reconfigurar um canal ja criado.
-            channelId: canalDoEvento(evento, critico, comToque),
+            channelId: quieto ? CANAL_QUIETO : canalDoEvento(evento, critico, comToque),
             // Mesma marca que o monitor local do app (RegrasAlarmeLocal.marca)
             // poe no aviso que ele mesmo gera sem internet. Com marca igual o
             // Android troca um pelo outro em vez de mostrar o mesmo incendio
@@ -248,6 +255,7 @@ function criarEnviadorPush({
 module.exports = {
   CANAL_ALERTAS,
   CANAL_CRITICO,
+  CANAL_QUIETO,
   CANAL_SEM_COMUNICACAO,
   CANAL_TEMPERATURA,
   CANAL_TEMP_MUITO_ALTA,

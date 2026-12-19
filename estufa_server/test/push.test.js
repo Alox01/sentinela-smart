@@ -192,6 +192,21 @@ describe('criarEnviadorPush com credencial', () => {
     }
   });
 
+  it('chave geral em silencioso: push pronto no canal quieto, nunca alarme', async () => {
+    // Reuniao, igreja: o produtor quer so a mensagem. Nem o fogo vira dados de
+    // alarme, que o app tocaria no volume de alarme.
+    const sdk = sdkFalso();
+    const enviador = criarEnviadorPush({ env, logger: silencioso, sdk });
+    await enviador.enviar({
+      tokens: ['a'], titulo: 't', corpo: 'c', evento: 'incendio',
+      critico: true, comoDados: true, quieto: true,
+    });
+    const msg = sdk.chamadas.enviadas[0];
+    assert.equal(msg.notification.title, 't');
+    assert.equal(msg.android.notification.channelId, 'sentinela_quieto_v1');
+    assert.equal(msg.data.acorda, 'false');
+  });
+
   it('devolve os tokens que o FCM diz nao existirem mais', async () => {
     const sdk = sdkFalso({
       respostaEnvio: {
