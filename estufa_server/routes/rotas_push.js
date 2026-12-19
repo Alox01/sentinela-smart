@@ -115,6 +115,23 @@ function criarRotasPush({ db, authMiddleware, push, alertas }) {
     res.json({ sucesso: true });
   });
 
+  // "Ja mostrei este alarme aqui": o monitor local do app avisou o produtor
+  // direto da estufa ou do Hub. O proximo push do mesmo alarme pula este
+  // celular uma vez, para ele nao tocar duas vezes pelo mesmo motivo. Os
+  // lembretes seguintes continuam saindo.
+  const EVENTOS_LOCAIS = new Set(['incendio', 'temperaturaMuitoAlta', 'alarmeProcesso']);
+  router.post('/push/avisado-localmente', authMiddleware, (req, res) => {
+    const tokenPush = (req.body?.tokenPush || '').trim();
+    const idHardware = (req.body?.idHardware || '').trim();
+    const evento = (req.body?.evento || '').trim();
+    if (!tokenPush || !idHardware || !EVENTOS_LOCAIS.has(evento)) {
+      res.status(400).json({ erro: 'tokenPush, idHardware e evento obrigatorios' });
+      return;
+    }
+    alertas.registrarAvisoLocal?.({ idHardware, evento, tokenPush });
+    res.json({ sucesso: true });
+  });
+
 
 
   return router;

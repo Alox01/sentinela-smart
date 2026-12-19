@@ -5,6 +5,11 @@ const { ID_SIMULADOR } = require('./estado_estufa');
 // Intervalos de repetição enquanto a condição crítica permanecer ativa.
 // Incêndio e superaquecimento exigem resposta imediata; desvios comuns aguardam
 // o tempo previsto para a intervenção e a estabilização da estufa.
+// Por quanto tempo o "ja avisei aqui" de um celular segura o push seguinte do
+// mesmo alarme. A estufa publica na nuvem de minuto em minuto; 5 min cobre o
+// atraso sem deixar um aviso velho calar um episodio novo.
+const AVISO_LOCAL_VALIDADE_MS = 5 * 60 * 1000;
+
 const REPETICAO_MS = {
   incendio: 60 * 1000,
   temperaturaMuitoAlta: 60 * 1000,
@@ -64,6 +69,29 @@ function criarAlertasPush({ db, push, estado }) {
     }
   }
 
+  // Celulares que JA mostraram este alarme pelo monitor local (sem internet,
+  // direto da estufa ou do Hub). Chave: `idHardware|evento|tokenPush`, valor:
+  // quando o celular avisou. O proximo push daquele alarme pula esse celular
+  // UMA vez - senao o Firebase chegava depois, substituia a notificacao e o
+  // celular tocava de novo pelo mesmo alarme.
+  //
+  // So vale por AVISO_LOCAL_VALIDADE_MS: um aviso antigo nao pode calar um
+  // episodio novo. E se o aviso do celular nao chegar, o push sai normal - o
+  // erro possivel e tocar duas vezes, nunca deixar de avisar.
+  const avisosLocais = new Map();
+
+  function registrarAvisoLocal({ idHardware, evento, tokenPush, agoraMs = Date.now() }) {
+    avisosLocais.set(`${idHardware}|${evento}|${tokenPush}`, agoraMs);
+  }
+
+  function jaAvisadoLocalmente(idHardware, evento, tokenPush, agoraMs) {
+    const chave = `${idHardware}|${evento}|${tokenPush}`;
+    const quando = avisosLocais.get(chave);
+    if (quando === undefined) return false;
+    avisosLocais.delete(chave);
+    return agoraMs - quando <= AVISO_LOCAL_VALIDADE_MS;
+  }
+
   function preferenciaPermite(preferencias, chaveEvento) {
     if (!preferencias) return true; // sem preferencia salva, o padrao e avisar
     const opcao = preferencias[chaveEvento];
@@ -101,8 +129,11 @@ function criarAlertasPush({ db, push, estado }) {
     }
     if (!push?.habilitado || !db.listarDispositivosPush) return;
     try {
+      const agoraMs = Date.now();
       const inscritos = (await db.listarDispositivosPush(idHardware)).filter(
-        (i) => preferenciaPermite(i.preferencias, evento),
+        (i) =>
+          preferenciaPermite(i.preferencias, evento) &&
+          !jaAvisadoLocalmente(idHardware, evento, i.tokenPush, agoraMs),
       );
       if (inscritos.length === 0) return;
 
@@ -306,7 +337,7 @@ function criarAlertasPush({ db, push, estado }) {
     }
   }
 
-  return { notificarEvento, avaliarAlertas, reconhecer, vigia };
+  return { notificarEvento, avaliarAlertas, reconhecer, registrarAvisoLocal, vigia };
 }
 
 module.exports = {
