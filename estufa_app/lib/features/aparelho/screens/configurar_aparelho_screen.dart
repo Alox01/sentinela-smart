@@ -321,7 +321,13 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
   /// Silencioso de proposito: se o celular ainda nao estiver na rede do
   /// aparelho, o formulario continua utilizavel e o erro aparece so quando ele
   /// tentar salvar, que e quando importa.
+  /// Tentativa em curso. O timer insiste a cada 3 s e a leitura espera ate
+  /// 5 s: sem a trava, numa rede lenta as tentativas se empilhavam.
+  bool _lendoAparelho = false;
+
   Future<void> _lerNomeDoAparelho() async {
+    if (_lendoAparelho) return;
+    _lendoAparelho = true;
     try {
       final resposta = await http
           .get(Uri.parse('$_enderecoAparelho/dados'))
@@ -338,7 +344,11 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     }
     // Fora do try de proposito: as duas leituras sao independentes, e a do nome
     // falhando nao pode impedir a da identidade - que e a que traz a chave.
-    await _lerIdentidadeDoAparelho();
+    try {
+      await _lerIdentidadeDoAparelho();
+    } finally {
+      _lendoAparelho = false;
+    }
   }
 
   /// Le a chave do proprio aparelho, para o produtor nunca precisar ve-la nem

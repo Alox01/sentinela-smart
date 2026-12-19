@@ -188,7 +188,10 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
         content: Text(
           'Este convite traz ${mudanca.oQueMuda} deste aparelho.\n\n'
           'Se a chave estiver errada, a estufa para de responder até alguém ir '
-          'até ele e configurar de novo.',
+          'até ele e configurar de novo.'
+          // Montado em AtualizacaoDeEstufa e nunca mostrado: quem confirmava
+          // nao sabia que o endereco agora responde OUTRO aparelho.
+          '${mudanca.avisoDeAparelho == null ? '' : '\n\n${mudanca.avisoDeAparelho}'}',
           style: TextStyle(color: Cores.texto70, fontSize: 14),
         ),
         actions: [

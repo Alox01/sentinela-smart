@@ -103,7 +103,6 @@ class AgendamentoService extends ChangeNotifier {
   bool _fusoPronto = false;
 
   List<AgendamentoAjuste> get agendamentos => _agendamentos;
-  bool get carregado => _carregado;
 
   bool get _suportado => defaultTargetPlatform == TargetPlatform.android;
 
@@ -283,60 +282,44 @@ class AgendamentoService extends ChangeNotifier {
     final canalUsado = _preferencia.tocarVibrar ? canalComAlarme : canal;
     await android?.createNotificationChannel(canalUsado);
 
-    try {
-      await _notificacoes.zonedSchedule(
-        id: agendamento.idLocal,
-        title: '${agendamento.nomeEstufa} · Hora de ajustar',
-        body: 'Ajustar ${agendamento.descricao}.',
-        // O instante e o que importa: convertido em UTC ele dispara na hora
-        // certa qualquer que seja o fuso do aparelho. Evita depender de um plugin
-        // so para descobrir o nome do fuso local.
-        scheduledDate: tz.TZDateTime.from(agendamento.quando, tz.UTC),
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            canalUsado.id,
-            canalUsado.name,
-            channelDescription: canalUsado.description,
-            importance: canalUsado.importance,
-            priority: Priority.high,
-            sound: canalUsado.sound,
-            audioAttributesUsage: canalUsado.audioAttributesUsage,
-            // Android 16+: sem categoria alarme, o volume de alarme do canal e
-            // trocado pelo de notificacao (ver push_notification_service).
-            category: _categoriaDo(canalUsado),
-          ),
-        ),
-        // Atravessa o repouso do Android. Sem isto o aviso pode atrasar bastante,
-        // e um lembrete de erguer calor atrasado nao serve.
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: jsonEncode({'agendamento': agendamento.idLocal}),
-      );
-    } catch (erro) {
-      // Alguns aparelhos recusam alarme exato sem a permissao concedida. Cai para
-      // o modo aproximado em vez de perder o aviso.
-      debugPrint('Alarme exato indisponivel, usando aproximado: $erro');
+    final detalhes = NotificationDetails(
+      android: AndroidNotificationDetails(
+        canalUsado.id,
+        canalUsado.name,
+        channelDescription: canalUsado.description,
+        importance: canalUsado.importance,
+        priority: Priority.high,
+        sound: canalUsado.sound,
+        audioAttributesUsage: canalUsado.audioAttributesUsage,
+        // Android 16+: sem categoria alarme, o volume de alarme do canal e
+        // trocado pelo de notificacao (ver push_notification_service).
+        category: _categoriaDo(canalUsado),
+      ),
+    );
+    // Exato primeiro: atravessa o repouso do Android, e um lembrete de erguer
+    // calor atrasado nao serve. Alguns aparelhos recusam alarme exato sem a
+    // permissao concedida; ai cai para o aproximado em vez de perder o aviso.
+    // Os dois com o mesmo aviso - antes o aproximado era uma copia sem o
+    // `payload`, e tocar nele nao levava a lugar nenhum.
+    for (final modo in [
+      AndroidScheduleMode.exactAllowWhileIdle,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    ]) {
       try {
         await _notificacoes.zonedSchedule(
           id: agendamento.idLocal,
           title: '${agendamento.nomeEstufa} · Hora de ajustar',
           body: 'Ajustar ${agendamento.descricao}.',
+          // O instante e o que importa: convertido em UTC ele dispara na hora
+          // certa qualquer que seja o fuso do aparelho.
           scheduledDate: tz.TZDateTime.from(agendamento.quando, tz.UTC),
-          notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(
-              canalUsado.id,
-              canalUsado.name,
-              channelDescription: canalUsado.description,
-              importance: canalUsado.importance,
-              priority: Priority.high,
-              sound: canalUsado.sound,
-              audioAttributesUsage: canalUsado.audioAttributesUsage,
-              category: _categoriaDo(canalUsado),
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          notificationDetails: detalhes,
+          androidScheduleMode: modo,
+          payload: jsonEncode({'agendamento': agendamento.idLocal}),
         );
-      } catch (erro2) {
-        debugPrint('Nao foi possivel agendar o aviso: $erro2');
+        return;
+      } catch (erro) {
+        debugPrint('Nao foi possivel agendar o aviso ($modo): $erro');
       }
     }
   }
