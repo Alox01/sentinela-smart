@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 class AdicionarEstufaCard extends StatelessWidget {
   final VoidCallback onTap;
@@ -13,9 +14,9 @@ class AdicionarEstufaCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF101215),
+            color: Cores.rebaixado,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white12, style: BorderStyle.solid),
+            border: Border.all(color: Cores.texto12, style: BorderStyle.solid),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -24,14 +25,14 @@ class AdicionarEstufaCard extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: Cores.texto.withValues(alpha: 0.05),
                 ),
-                child: const Icon(Icons.add, color: Colors.white54, size: 24),
+                child: Icon(Icons.add, color: Cores.texto54, size: 24),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Nova Estufa',
-                style: TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: Cores.texto38, fontSize: 11),
               ),
             ],
           ),

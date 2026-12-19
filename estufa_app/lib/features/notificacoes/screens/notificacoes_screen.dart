@@ -9,6 +9,7 @@ import '../services/controle_buzzer_global.dart';
 import '../services/preferencias_notificacao_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/monitor_local_service.dart';
+import '../../../tema/cores.dart';
 
 /// Preferencias de notificacao (o que avisar / tocar) — globais, valem para
 /// todas as estufas. O alarme fisico (buzzer de temperatura) tambem e global:
@@ -78,21 +79,19 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                   silencioso
                       ? 'Seu celular está no silencioso'
                       : 'Seu celular está no modo vibrar',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Cores.texto,
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  silencioso
-                      ? 'Nenhum aviso vai tocar, nem o de incêndio. Tire do '
-                            'silencioso — se quiser sossego à noite, use o '
-                            '"Não perturbe".'
-                      : 'Os avisos não vão tocar, apenas vibrar. Tire do modo '
-                            'vibrar para ouvir o alarme.',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  // Desde que os alarmes saem como categoria ALARME, o
+                  // silencioso/vibrar nao os cala; so o volume de alarme.
+                  'Os avisos com "Tocar" ligado tocam mesmo assim, no volume '
+                  'de alarme do celular. Os outros chegam sem som.',
+                  style: TextStyle(color: Cores.texto70, fontSize: 12),
                 ),
               ],
             ),
@@ -126,16 +125,16 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text(
+        backgroundColor: Cores.cartao,
+        title: Text(
           'Desligar o alarme dos aparelhos?',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Cores.texto),
         ),
-        content: const Text(
+        content: Text(
           'Os aparelhos vão parar de tocar a sirene de temperatura nas estufas. '
           'O aviso de incêndio continua tocando sempre, e as notificações no '
           'celular também. Só a sirene de temperatura fica muda.',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           TextButton(
@@ -171,16 +170,16 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text(
+        backgroundColor: Cores.cartao,
+        title: Text(
           'Desligar aviso de incêndio?',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Cores.texto),
         ),
-        content: const Text(
+        content: Text(
           'Você não será avisado no celular sobre princípios de incêndio. '
           'A sirene do próprio aparelho continua funcionando, mas o alerta '
           'remoto é importante — principalmente à noite. Tem certeza?',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           // Rotulos curtos de proposito: o AlertDialog empilha os botoes quando
@@ -212,22 +211,22 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1C1E),
+          color: Cores.cartao,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: Cores.texto10),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.campaign_outlined, color: Colors.white70, size: 20),
+                Icon(Icons.campaign_outlined, color: Cores.texto70, size: 20),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Alarme dos aparelhos',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: Cores.texto,
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
@@ -236,18 +235,18 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
               ],
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'Liga e desliga a sirene do alarme de temperatura em todos os '
               'aparelhos cadastrados no app. A sirene de aviso de incêndio '
               'ainda continua ligada.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Tocar nas estufas',
-                style: TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: Cores.texto, fontSize: 14),
               ),
               value: _buzzer.ativo,
               onChanged: _mudarBuzzer,
@@ -265,7 +264,7 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1C1E),
+          color: Cores.cartao,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: Colors.lightGreenAccent.withValues(alpha: 0.3),
@@ -280,19 +279,20 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                 Icons.shield_outlined,
                 color: Colors.lightGreenAccent,
               ),
-              title: const Text(
+              title: Text(
                 'Monitoramento local em segundo plano',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Cores.texto,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              subtitle: const Text(
-                'Avisa incêndio e temperatura com a tela apagada e sem internet, '
-                'direto do aparelho ou pelo Hub. Fora da rede local, não toca. '
-                'Gasta mais bateria e o Android mantém uma notificação fixa '
-                'enquanto estiver ativo.',
-                style: TextStyle(color: Colors.white54, fontSize: 12),
+              subtitle: Text(
+                'Avisa incêndio, temperatura e perda de contato com a estufa, '
+                'com a tela apagada e sem internet, direto do aparelho ou pelo '
+                'Hub. Se você sair da propriedade, toque em "Estou fora da '
+                'propriedade" no aviso de sem comunicação. Gasta mais bateria '
+                'e o Android mantém uma notificação fixa enquanto estiver ativo.',
+                style: TextStyle(color: Cores.texto54, fontSize: 12),
               ),
               value: _monitorLocal.ativo,
               onChanged: (valor) async {
@@ -333,10 +333,10 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: const Text('Notificações'),
       ),
       body: SafeArea(
@@ -350,13 +350,13 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                 // Uma frase por linha: sao tres ideias independentes (o que
                 // escolher, o alcance e a ressalva da internet), e emendadas
                 // viravam um paragrafo que ninguem le ate o fim.
-                const Text(
+                Text(
                   'Escolha que tipo de notificação deseja no seu celular.\n\n'
                   'As notificações são para todas as estufas cadastradas.\n\n'
-                  'As notificações não serão enviadas caso o seu celular '
-                  'esteja sem internet (Wi-Fi ou dados móveis).',
+                  'Sem internet no celular, os avisos só chegam com o '
+                  'monitoramento local ligado.',
                   style: TextStyle(
-                    color: Colors.white54,
+                    color: Cores.texto54,
                     fontSize: 13,
                     height: 1.3,
                   ),
@@ -381,16 +381,17 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.03),
+                    color: Cores.texto.withValues(alpha: 0.03),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white10),
+                    border: Border.all(color: Cores.texto10),
                   ),
-                  child: const Text(
-                    'As notificações são do app, não do alarme do aparelho.\n\n'
-                    'Com o celular no silencioso ou no vibrar, nenhum aviso '
-                    'toca — nem o de incêndio. A sirene da estufa continua '
-                    'tocando de qualquer jeito.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  child: Text(
+                    'Com "Tocar" ligado, o aviso toca no volume de alarme do '
+                    'celular, mesmo no silencioso ou no vibrar. Confira se o '
+                    'volume de alarme não está no zero.\n\n'
+                    'A sirene da estufa toca de qualquer jeito, independente '
+                    'do celular.',
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ),
               ],
@@ -420,9 +421,9 @@ class _CartaoEvento extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: Cores.texto10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,8 +434,8 @@ class _CartaoEvento extends StatelessWidget {
               Expanded(
                 child: Text(
                   evento.titulo,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Cores.texto,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                   ),
@@ -445,15 +446,15 @@ class _CartaoEvento extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             evento.descricao,
-            style: const TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
           const SizedBox(height: 4),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text(
+            title: Text(
               'Notificar',
-              style: TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(color: Cores.texto, fontSize: 14),
             ),
             value: opcao.notificar,
             onChanged: (v) {
@@ -468,16 +469,16 @@ class _CartaoEvento extends StatelessWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text(
+            title: Text(
               'Tocar',
-              style: TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(color: Cores.texto, fontSize: 14),
             ),
             // O rotulo era "Tocar / vibrar", o que sugeria mexer no bipe e na
             // vibracao comuns - esses seguem a configuracao do celular. Este
             // interruptor faz outra coisa: decide se o aviso toca como ALARME.
-            subtitle: const Text(
+            subtitle: Text(
               'Toca como alarme de aviso',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
             ),
             // So faz sentido tocar se for notificar.
             value: opcao.tocarVibrar && opcao.notificar,

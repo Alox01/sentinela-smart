@@ -11,10 +11,14 @@ import 'features/notificacoes/services/push_notification_service.dart';
 import 'features/notificacoes/services/monitor_local_service.dart';
 import 'screens/home_screen.dart';
 import 'services/isar_service.dart';
+import 'tema/cores.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registrarTratamentoPushEmSegundoPlano();
+  // Antes do primeiro quadro: senao o app abriria escuro e piscaria para o
+  // claro.
+  await ControleTema.instance.carregar();
   runApp(const EstufaApp());
 }
 
@@ -23,6 +27,13 @@ class EstufaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ControleTema.instance,
+      builder: (context, _) => _app(),
+    );
+  }
+
+  Widget _app() {
     return MaterialApp(
       title: 'Sentinela',
       locale: const Locale('pt', 'BR'),
@@ -32,11 +43,14 @@ class EstufaApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      // Reconstruido quando o produtor troca o tema em Configuracoes. O tema
+      // do Material cobre dialogos, menus e interruptores; o resto das cores
+      // vem de `Cores`.
       theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFF0E1012),
+        scaffoldBackgroundColor: Cores.fundo,
         primarySwatch: Colors.green,
         useMaterial3: true,
-        brightness: Brightness.dark,
+        brightness: Cores.escuro ? Brightness.dark : Brightness.light,
       ),
       home: const _BootstrapScreen(),
       debugShowCheckedModeBanner: false,
@@ -120,7 +134,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen>
 
         if (snapshot.hasError) {
           return Scaffold(
-            backgroundColor: const Color(0xFF0E1012),
+            backgroundColor: Cores.fundo,
             body: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
@@ -135,10 +149,10 @@ class _BootstrapScreenState extends State<_BootstrapScreen>
                         size: 40,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Falha ao iniciar o banco local.',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: Cores.texto,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -147,7 +161,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen>
                       const SizedBox(height: 10),
                       Text(
                         '${snapshot.error}',
-                        style: const TextStyle(color: Colors.white70),
+                        style: TextStyle(color: Cores.texto70),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 18),

@@ -20,6 +20,7 @@ import '../services/isar_service.dart';
 import '../features/relatorio_estufada/widgets/eventos_estufada_card.dart';
 import '../features/relatorio_estufada/widgets/resumo_estufada_card.dart';
 import '../features/relatorio_estufada/widgets/seletor_estufada_periodo_card.dart';
+import '../tema/cores.dart';
 
 class HistoricoScreen extends StatefulWidget {
   final String nomeEstufa;
@@ -47,11 +48,8 @@ class HistoricoScreen extends StatefulWidget {
 }
 
 class _HistoricoScreenState extends State<HistoricoScreen> {
-  static const _tituloSecaoStyle = TextStyle(
-    color: Colors.white54,
-    fontSize: 12,
-    letterSpacing: 1,
-  );
+  static TextStyle get _tituloSecaoStyle =>
+      TextStyle(color: Cores.texto54, fontSize: 12, letterSpacing: 1);
   static const _pdfService = RelatorioPdfService();
   final RelatorioEstufadaRepository _relatorioRepository =
       RelatorioEstufadaRepository(IsarService.instance);
@@ -317,7 +315,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
         leading: IconButton(
           iconSize: 20,
@@ -335,19 +333,19 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             softWrap: false,
           ),
         ),
-        backgroundColor: const Color(0xFF1C1C1E),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.cartao,
+        foregroundColor: Cores.texto,
         actions: [
           IconButton(
             iconSize: 22,
-            icon: const Icon(Icons.download, color: Colors.white70),
+            icon: Icon(Icons.download, color: Cores.texto70),
             tooltip: 'Baixar PDF',
             onPressed: _exportarPdf,
           ),
           IconButton(
             iconSize: 22,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.delete_outline, color: Colors.white70),
+            icon: Icon(Icons.delete_outline, color: Cores.texto70),
             onPressed: _cicloSelecionadoId == null
                 ? null
                 : _apagarCicloSelecionado,
@@ -366,8 +364,8 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _recarregarRelatorio,
-          color: Colors.white,
-          backgroundColor: const Color(0xFF1C1C1E),
+          color: Cores.texto,
+          backgroundColor: Cores.cartao,
           child: FutureBuilder<DadosRelatorioEstufada>(
             future: _dadosFuture,
             builder: (context, snapshot) {
@@ -405,9 +403,9 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                     children: [
                       _buildSeletorEstufada(),
                       const SizedBox(height: 28),
-                      const Text(
+                      Text(
                         'Sem dados hist\u00F3ricos ainda. Inicie uma estufada para registrar as leituras do ciclo.',
-                        style: TextStyle(color: Colors.white54),
+                        style: TextStyle(color: Cores.texto54),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -424,9 +422,9 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                     children: [
                       _buildSeletorEstufada(),
                       const SizedBox(height: 28),
-                      const Text(
+                      Text(
                         'Nenhum dado no per\u00EDodo selecionado.',
-                        style: TextStyle(color: Colors.white54),
+                        style: TextStyle(color: Cores.texto54),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -566,15 +564,12 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF252830),
-        title: const Text(
-          'Apagar estufada?',
-          style: TextStyle(color: Colors.white),
-        ),
+        backgroundColor: Cores.elevado,
+        title: Text('Apagar estufada?', style: TextStyle(color: Cores.texto)),
         content: Text(
           'Estufada $rotulo\n\nIsto remove o relatório, os eventos e as '
           'leituras deste ciclo. Não dá para desfazer.',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           TextButton(

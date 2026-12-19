@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../models/ciclo_secagem_entity.dart';
 import '../../../services/isar_service.dart';
 import '../services/relatorio_estufada_repository.dart';
+import '../../../tema/cores.dart';
 
 /// Limpeza em lote de estufadas (util na fase de teste): lista os ciclos de uma
 /// estufa com selecao multipla e apaga os escolhidos (ciclo + eventos +
@@ -79,15 +80,12 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF252830),
-        title: const Text(
-          'Apagar estufadas?',
-          style: TextStyle(color: Colors.white),
-        ),
+        backgroundColor: Cores.elevado,
+        title: Text('Apagar estufadas?', style: TextStyle(color: Cores.texto)),
         content: Text(
           'Você vai apagar $quantidade estufada(s). Isto remove o relatório, os '
           'eventos e as leituras de cada ciclo. Não dá para desfazer.',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           TextButton(
@@ -121,10 +119,10 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF17191D),
+      backgroundColor: Cores.barra,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1C1C1E),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.cartao,
+        foregroundColor: Cores.texto,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -133,7 +131,7 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
               widget.nomeEstufa,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(color: Cores.texto54, fontSize: 12),
             ),
           ],
         ),
@@ -141,12 +139,12 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : _ciclos.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'Nenhuma estufada registrada para esta estufa.',
-                  style: TextStyle(color: Colors.white54),
+                  style: TextStyle(color: Cores.texto54),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -162,14 +160,14 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
                   controlAffinity: ListTileControlAffinity.leading,
                   title: Text(
                     _tituloCiclo(ciclo),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Cores.texto,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   subtitle: Text(
                     _periodoCiclo(ciclo),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: Cores.texto54, fontSize: 12),
                   ),
                   onChanged: _apagando
                       ? null
@@ -201,12 +199,12 @@ class _GerenciarEstufadasScreenState extends State<GerenciarEstufadasScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   icon: _apagando
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Cores.texto,
                           ),
                         )
                       : const Icon(Icons.delete_outline),

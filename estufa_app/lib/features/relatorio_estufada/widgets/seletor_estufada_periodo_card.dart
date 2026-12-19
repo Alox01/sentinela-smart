@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../models/ciclo_secagem_entity.dart';
+import '../../../tema/cores.dart';
 
 class SeletorEstufadaPeriodoCard extends StatelessWidget {
   final List<CicloSecagemEntity> ciclos;
@@ -49,9 +50,9 @@ class SeletorEstufadaPeriodoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,7 +87,7 @@ class SeletorEstufadaPeriodoCard extends StatelessWidget {
           const SizedBox(height: 8),
           RotuloEstufada(
             textoSelecionado,
-            estilo: const TextStyle(color: Colors.white38, fontSize: 12),
+            estilo: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
           const SizedBox(height: 12),
           _FiltroPeriodo(
@@ -133,13 +134,10 @@ class _SeletorEstufada extends StatelessWidget {
     return DropdownButtonHideUnderline(
       child: DropdownButton<int?>(
         value: valorAtual,
-        dropdownColor: const Color(0xFF252830),
-        iconEnabledColor: Colors.white70,
+        dropdownColor: Cores.elevado,
+        iconEnabledColor: Cores.texto70,
         isExpanded: true,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(color: Cores.texto, fontWeight: FontWeight.w600),
         items: [
           for (final ciclo in ciclos)
             DropdownMenuItem<int?>(
@@ -198,7 +196,7 @@ class _SeletorEstufadaExpansivelState
                 Expanded(child: _OpcaoEstufada(rotulo: rotulo)),
                 Icon(
                   _expandido ? Icons.expand_less : Icons.expand_more,
-                  color: Colors.white70,
+                  color: Cores.texto70,
                 ),
               ],
             ),
@@ -262,12 +260,12 @@ class _EstufadaExpansivelItem extends StatelessWidget {
           decoration: BoxDecoration(
             color: selecionada
                 ? destaque.withValues(alpha: 0.14)
-                : Colors.white.withValues(alpha: 0.04),
+                : Cores.texto.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: selecionada
                   ? destaque.withValues(alpha: 0.5)
-                  : Colors.white10,
+                  : Cores.texto10,
             ),
           ),
           child: Row(
@@ -353,7 +351,7 @@ class _FiltroPeriodo extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: Border.all(color: Cores.texto.withValues(alpha: 0.10)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +371,7 @@ class _FiltroPeriodo extends StatelessWidget {
               diaSelecionado == null
                   ? 'Mostrando o ciclo inteiro.'
                   : 'Mostrando somente o dia escolhido.',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(color: Cores.texto54, fontSize: 12),
               textAlign: TextAlign.center,
             ),
           ),
@@ -383,7 +381,7 @@ class _FiltroPeriodo extends StatelessWidget {
               IconButton(
                 onPressed: diaSelecionado == null ? null : onDiaAnterior,
                 icon: const Icon(Icons.chevron_left),
-                color: Colors.white70,
+                color: Cores.texto70,
                 tooltip: 'Dia anterior',
               ),
               SizedBox(width: telaEstreita ? 6 : 10),
@@ -399,7 +397,7 @@ class _FiltroPeriodo extends StatelessWidget {
               IconButton(
                 onPressed: diaSelecionado == null ? null : onProximoDia,
                 icon: const Icon(Icons.chevron_right),
-                color: Colors.white70,
+                color: Cores.texto70,
                 tooltip: 'Próximo dia',
               ),
             ],
@@ -416,11 +414,11 @@ class _FiltroPeriodo extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 4),
-          const SizedBox(
+          SizedBox(
             width: double.infinity,
             child: Text(
               'O PDF sempre inclui a estufada completa.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
               textAlign: TextAlign.center,
             ),
           ),

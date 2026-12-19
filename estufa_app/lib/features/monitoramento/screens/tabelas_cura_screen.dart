@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 class TabelasCuraScreen extends StatelessWidget {
   const TabelasCuraScreen({super.key});
@@ -24,19 +25,19 @@ class TabelasCuraScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: const Text('Tabelas de cura'),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
           children: [
-            const Text(
+            Text(
               'Escolha o tipo de estufa e a forma de medir a umidade.',
-              style: TextStyle(color: Colors.white70, fontSize: 14),
+              style: TextStyle(color: Cores.texto70, fontSize: 14),
             ),
             const SizedBox(height: 6),
             const _AvisoReferencia(),
@@ -60,7 +61,7 @@ class _CartaoTabelaCura extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF1C1C1E),
+      color: Cores.cartao,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -84,7 +85,7 @@ class _CartaoTabelaCura extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
               child: Row(
                 children: [
-                  const Icon(Icons.table_chart_outlined, color: Colors.white70),
+                  Icon(Icons.table_chart_outlined, color: Cores.texto70),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -92,8 +93,8 @@ class _CartaoTabelaCura extends StatelessWidget {
                       children: [
                         Text(
                           tabela.titulo,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: Cores.texto,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -101,15 +102,12 @@ class _CartaoTabelaCura extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           tabela.medida,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: Cores.texto54, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.zoom_in_rounded, color: Colors.white38),
+                  Icon(Icons.zoom_in_rounded, color: Cores.texto38),
                 ],
               ),
             ),
@@ -165,8 +163,8 @@ class _VisualizarTabelaCuraScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: Text(tabela.titulo),
       ),
       body: SafeArea(
@@ -177,15 +175,11 @@ class _VisualizarTabelaCuraScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
-                    Icons.pinch_rounded,
-                    color: Colors.white54,
-                    size: 18,
-                  ),
+                  Icon(Icons.pinch_rounded, color: Cores.texto54, size: 18),
                   const SizedBox(width: 7),
                   Text(
                     '${tabela.medida} · amplie com dois dedos',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: Cores.texto54, fontSize: 12),
                   ),
                 ],
               ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import '../tema/cores.dart';
 
 class GraficoSteam extends StatelessWidget {
   final List<FlSpot> pontos;
@@ -49,7 +50,7 @@ class GraficoSteam extends StatelessWidget {
         lineTouchData: LineTouchData(
           handleBuiltInTouches: true,
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xFF252830),
+            getTooltipColor: (_) => Cores.elevado,
             fitInsideHorizontally: true,
             fitInsideVertically: true,
             getTooltipItems: (touchedBarSpots) {
@@ -81,10 +82,10 @@ class GraficoSteam extends StatelessWidget {
                   ),
                   children: [
                     if (ajuste != null)
-                      const TextSpan(
+                      TextSpan(
                         text: 'Ajuste: ',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: Cores.texto70,
                           fontWeight: FontWeight.normal,
                           fontSize: 11,
                         ),
@@ -100,8 +101,8 @@ class GraficoSteam extends StatelessWidget {
                       ),
                     TextSpan(
                       text: DateFormat('HH:mm').format(date),
-                      style: const TextStyle(
-                        color: Colors.white54,
+                      style: TextStyle(
+                        color: Cores.texto54,
                         fontWeight: FontWeight.normal,
                         fontSize: 11,
                       ),
@@ -150,7 +151,7 @@ class GraficoSteam extends StatelessWidget {
                         radius: 7,
                         color: corNoPonto,
                         strokeWidth: 2,
-                        strokeColor: Colors.white,
+                        strokeColor: Cores.texto,
                       ),
                 ),
               );
@@ -191,7 +192,7 @@ class GraficoSteam extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
                     '$valorInt$unidade',
-                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                    style: TextStyle(color: Cores.texto54, fontSize: 10),
                     textAlign: TextAlign.right,
                   ),
                 );
@@ -217,7 +218,7 @@ class GraficoSteam extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     DateFormat('HH:mm').format(date),
-                    style: const TextStyle(color: Colors.white54, fontSize: 9),
+                    style: TextStyle(color: Cores.texto54, fontSize: 9),
                   ),
                 );
               },
@@ -253,7 +254,7 @@ class GraficoSteam extends StatelessWidget {
                   radius: 3.8,
                   color: corNoPonto,
                   strokeWidth: 1.4,
-                  strokeColor: const Color(0xFF0E1012),
+                  strokeColor: Cores.fundo,
                 );
               },
             ),
@@ -277,7 +278,7 @@ class GraficoSteam extends StatelessWidget {
               isCurved: false,
               isStepLineChart: true,
               barWidth: 1.4,
-              color: Colors.white.withValues(alpha: 0.45),
+              color: Cores.texto.withValues(alpha: 0.45),
               dashArray: const [6, 5],
               dotData: const FlDotData(show: false),
             ),

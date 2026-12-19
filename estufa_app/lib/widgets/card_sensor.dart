@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../tema/cores.dart';
 
 class CardSensor extends StatelessWidget {
   final String titulo;
@@ -38,7 +39,7 @@ class CardSensor extends StatelessWidget {
             vertical: paddingVertical,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFF1C1C1E),
+            color: Cores.cartao,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: cor.withValues(alpha: 0.3)),
           ),
@@ -102,7 +103,7 @@ class CardSensor extends StatelessWidget {
                       valor,
                       maxLines: 1,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: Cores.texto,
                         fontSize: valueFontSize,
                         fontWeight: FontWeight.w500,
                       ),

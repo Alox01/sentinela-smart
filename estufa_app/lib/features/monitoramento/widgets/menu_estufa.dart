@@ -14,6 +14,7 @@ import '../../notificacoes/services/silenciamento_estufas.dart';
 import '../../relatorio_estufada/screens/gerenciar_estufadas_screen.dart';
 import '../screens/tabelas_cura_screen.dart';
 import 'itens_menu_estufa.dart';
+import '../../../tema/cores.dart';
 
 /// A casca do menu (gaveta) da tela de monitoramento, com todos os seus itens.
 ///
@@ -56,7 +57,7 @@ class MenuEstufa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF17191D),
+      backgroundColor: Cores.barra,
       child: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -74,17 +75,17 @@ class MenuEstufa extends StatelessWidget {
                     dados.nomeEstufa,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Cores.texto,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     'AÇÕES',
                     style: TextStyle(
-                      color: Colors.white38,
+                      color: Cores.texto38,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
@@ -93,16 +94,13 @@ class MenuEstufa extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(color: Colors.white12, height: 1),
+            Divider(color: Cores.texto12, height: 1),
             const TituloMenu('CONEXÃO'),
             ListTile(
-              leading: const Icon(
-                Icons.info_outline_rounded,
-                color: Colors.white70,
-              ),
-              title: const Text(
+              leading: Icon(Icons.info_outline_rounded, color: Cores.texto70),
+              title: Text(
                 'Detalhes da conexão',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: Cores.texto),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -110,24 +108,21 @@ class MenuEstufa extends StatelessWidget {
               },
             ),
             ListTile(
-              leading: const Icon(
-                Icons.settings_outlined,
-                color: Colors.white70,
-              ),
-              title: const Text(
+              leading: Icon(Icons.settings_outlined, color: Cores.texto70),
+              title: Text(
                 // "Re-" porque aqui o aparelho JA esta configurado e
                 // reportando: a primeira vez tem lugar proprio, no "Adicionar
                 // estufa". E o prefixo avisa que se vai mexer no que funciona —
                 // quem entrou por engano le a palavra e pensa duas vezes.
                 'Reconfigurar aparelho',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: Cores.texto),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 // A chave saiu: nao ha mais campo para ela em tela nenhuma do
                 // app, e o aparelho a gera sozinho. Wi-Fi e endereco e o que
                 // sobrou de verdade aqui.
                 'Trocar o Wi-Fi ou o endereço na rede',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(color: Cores.texto38, fontSize: 12),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -154,13 +149,10 @@ class MenuEstufa extends StatelessWidget {
             // navegador do aparelho, atras de "avancado" — o caminho existia e
             // era invisivel.
             ListTile(
-              leading: const Icon(
-                Icons.person_remove_outlined,
-                color: Colors.white70,
-              ),
-              title: const Text(
+              leading: Icon(Icons.person_remove_outlined, color: Cores.texto70),
+              title: Text(
                 'Tirar acesso dos outros celulares',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: Cores.texto),
               ),
               subtitle: Text(
                 // Sem o compartilhamento por QR Code na tela, citar o QR Code
@@ -172,7 +164,7 @@ class MenuEstufa extends StatelessWidget {
                           'celulares perdem o controle'
                     : 'Troca a chave da estufa. Quem tem o QR Code antigo perde '
                           'o controle',
-                style: const TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(color: Cores.texto38, fontSize: 12),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -181,7 +173,7 @@ class MenuEstufa extends StatelessWidget {
             ),
             // Secao propria: silenciar aviso nao e assunto de conexao, e ficava
             // solto no fim daquela lista.
-            const Divider(color: Colors.white12, height: 1),
+            Divider(color: Cores.texto12, height: 1),
             const TituloMenu('AVISOS'),
             _ItemSilenciarAvisos(
               idHardware: dados.idHardware,
@@ -192,20 +184,17 @@ class MenuEstufa extends StatelessWidget {
               semIdHardware: (dados.idHardware?.trim() ?? '').isEmpty,
             ),
             ItemSireneDoAparelho(ativa: dados.buzzerAparelhoAtivo),
-            const Divider(color: Colors.white12, height: 1),
+            Divider(color: Cores.texto12, height: 1),
             const TituloMenu('REFERÊNCIA'),
             ListTile(
-              leading: const Icon(
-                Icons.table_chart_outlined,
-                color: Colors.white70,
-              ),
-              title: const Text(
+              leading: Icon(Icons.table_chart_outlined, color: Cores.texto70),
+              title: Text(
                 'Tabelas de cura',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: Cores.texto),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Temperatura, umidade e tempo de cada fase',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(color: Cores.texto38, fontSize: 12),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -234,21 +223,18 @@ class MenuEstufa extends StatelessWidget {
             //
             // Sem os três, a seção fica vazia; o título e o divisor saem junto.
             if (!dados.escopoReduzido) ...[
-              const Divider(color: Colors.white12, height: 1),
+              Divider(color: Cores.texto12, height: 1),
               const TituloMenu('AÇÕES RÁPIDAS'),
               ListTile(
-                leading: const Icon(
-                  Icons.alarm_add_outlined,
-                  color: Colors.white70,
-                ),
-                title: const Text(
+                leading: Icon(Icons.alarm_add_outlined, color: Cores.texto70),
+                title: Text(
                   'Agendar ajuste',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: Cores.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Agenda ajustes de temperatura/umidade para um determinado '
                   'tempo',
-                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                  style: TextStyle(color: Cores.texto38, fontSize: 12),
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -267,16 +253,16 @@ class MenuEstufa extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.restart_alt, color: Colors.white70),
-                title: const Text(
+                leading: Icon(Icons.restart_alt, color: Cores.texto70),
+                title: Text(
                   'Reiniciar ajustes do aparelho',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: Cores.texto),
                 ),
                 subtitle: Text(
                   'Reinicia os valores de temperatura e umidade para '
                   '${dados.temperaturaNovaEstufada.toStringAsFixed(0)}°F e '
                   '${dados.umidadeNovaEstufada.toStringAsFixed(0)}%',
-                  style: const TextStyle(color: Colors.white38, fontSize: 12),
+                  style: TextStyle(color: Cores.texto38, fontSize: 12),
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -284,17 +270,14 @@ class MenuEstufa extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(
-                  Icons.delete_outline,
-                  color: Colors.white70,
-                ),
-                title: const Text(
+                leading: Icon(Icons.delete_outline, color: Cores.texto70),
+                title: Text(
                   'Apagar estufadas',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: Cores.texto),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Remove relatórios',
-                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                  style: TextStyle(color: Cores.texto38, fontSize: 12),
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -425,19 +408,16 @@ class _ItemSilenciarAvisos extends StatelessWidget {
             silenciada
                 ? Icons.notifications_off_outlined
                 : Icons.notifications_active_outlined,
-            color: Colors.white70,
+            color: Cores.texto70,
           ),
           // Curto como os vizinhos: o cabecalho do menu ja diz de qual estufa
           // sao estas acoes, e a secao acima ja diz que sao avisos.
-          title: const Text(
-            'Silenciar avisos',
-            style: TextStyle(color: Colors.white),
-          ),
+          title: Text('Silenciar avisos', style: TextStyle(color: Cores.texto)),
           subtitle: Text(
             idHw == null
                 ? 'Conecte o aparelho uma vez para poder silenciar.'
                 : _legenda(),
-            style: const TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
           value: silenciada,
           onChanged: idHw == null
@@ -505,18 +485,15 @@ class _ItemCompartilharAcesso extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: const Icon(Icons.group_add_outlined, color: Colors.white70),
-      title: const Text(
-        'Compartilhar acesso',
-        style: TextStyle(color: Colors.white),
-      ),
-      subtitle: const Text(
+      leading: Icon(Icons.group_add_outlined, color: Cores.texto70),
+      title: Text('Compartilhar acesso', style: TextStyle(color: Cores.texto)),
+      subtitle: Text(
         // "celular", nao "aparelho": neste app "aparelho" e sempre o ESP32 —
         // "Configurar aparelho", "Sirene do aparelho", "Reiniciar ajustes do
         // aparelho" —, e "adicionar esta estufa em outro aparelho" leria como
         // ligar a estufa a um segundo ESP.
         'QR Code para adicionar esta estufa em outro celular',
-        style: TextStyle(color: Colors.white38, fontSize: 12),
+        style: TextStyle(color: Cores.texto38, fontSize: 12),
       ),
       onTap: () {
         Navigator.of(context).pop();

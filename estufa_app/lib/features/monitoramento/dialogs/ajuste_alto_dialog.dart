@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../limiar_incendio.dart';
 import '../limites_ajuste.dart';
+import '../../../tema/cores.dart';
 
 /// Verdadeiro quando ir de [atual] para [proximo] atravessa o topo
 /// recomendado (165 °F) para cima. So a travessia pede confirmacao: quem ja
@@ -25,17 +26,17 @@ Future<bool> confirmarAjusteAcimaDoRecomendado(
   final confirmar = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
+      backgroundColor: Cores.cartaoEstufa,
       title: Text(
         'Subir acima de $recomendado °F?',
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Cores.texto),
       ),
       content: Text(
         '$recomendado °F é o topo recomendado para a cura. Acima disso a '
         'folha pode passar do ponto e o risco de incêndio aumenta.\n\n'
         'Com $alvoTexto °F de ajuste, o alarme de incêndio toca acima de '
         '$fogo °F.',
-        style: const TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         TextButton(

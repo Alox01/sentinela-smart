@@ -1,19 +1,19 @@
+import 'configuracoes_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../escopo.dart';
-import '../features/hub/screens/conexao_local_screen.dart';
 import '../features/home/models/convite_estufa.dart';
 import '../features/home/models/modelo_estufa.dart';
 import '../features/home/services/estufas_repository.dart';
 import '../features/home/widgets/adicionar_estufa_card.dart';
 import '../features/home/widgets/estufa_resumo_card.dart';
 import '../features/home/widgets/ouvinte_convite_link.dart';
-import '../features/notificacoes/screens/notificacoes_screen.dart';
 import '../services/isar_service.dart';
 import '../services/monitor_estufas.dart';
 import 'estufa_form_screen.dart';
+import '../tema/cores.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -65,10 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHome(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
         centerTitle: true,
-        backgroundColor: const Color(0xFF0E1012),
+        backgroundColor: Cores.fundo,
         elevation: 0,
         actions: [
           // "Configurar aparelho" na primeira vez vive dentro de "Adicionar
@@ -77,32 +77,23 @@ class _HomeScreenState extends State<HomeScreen> {
           // As preferencias de notificacao sao globais, entao o lugar natural
           // delas e aqui, na lista de todas as estufas. Pelo menu de uma estufa
           // so, o produtor esperaria que valessem apenas para aquela.
+          // Ajustes que valem para todas as estufas (notificacoes, conexao
+          // local, tema) ficam juntos na engrenagem, e nao no menu de uma
+          // estufa, onde o produtor esperaria que valessem so para ela.
           IconButton(
-            icon: const Icon(
-              Icons.notifications_active_outlined,
-              color: Colors.white70,
-            ),
-            tooltip: 'Notificações',
+            icon: Icon(Icons.settings_outlined, color: Cores.texto70),
+            tooltip: 'Configurações',
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const NotificacoesScreen()),
-            ),
-          ),
-          // Como Notificacoes: vale para todas as estufas (o Hub atende a
-          // propriedade inteira), entao mora aqui e nao no menu de uma estufa.
-          IconButton(
-            icon: const Icon(Icons.router_outlined, color: Colors.white70),
-            tooltip: 'Conexão local',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ConexaoLocalScreen()),
+              MaterialPageRoute(builder: (_) => const ConfiguracoesScreen()),
             ),
           ),
         ],
         title: Column(
           children: [
-            const Text(
+            Text(
               'SENTINELA',
               style: TextStyle(
-                color: Colors.white,
+                color: Cores.texto,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 3.0,
                 fontSize: 22,
@@ -111,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               'SISTEMA DE CURA',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.4),
+                color: Cores.texto.withValues(alpha: 0.4),
                 fontSize: 10,
                 letterSpacing: 1.5,
                 fontWeight: FontWeight.w400,
@@ -128,10 +119,10 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'MINHAS ESTUFAS',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Cores.texto,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.0,
@@ -208,14 +199,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text(
-          'Remover Estufa',
-          style: TextStyle(color: Colors.white),
-        ),
+        backgroundColor: Cores.cartao,
+        title: Text('Remover Estufa', style: TextStyle(color: Cores.texto)),
         content: Text(
           'Remover "${estufa.nome}" da lista local?',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           TextButton(

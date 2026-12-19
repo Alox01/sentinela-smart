@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 /// Soprador centrifugo desenhado pelo produtor a partir do simbolo do painel
 /// fisico. O PNG preto e branco vira uma mascara, por isso o mesmo desenho pode
@@ -15,15 +16,16 @@ class IconeVentoinha extends StatelessWidget {
 
   /// Cor do fundo onde o icone esta. O risco leva uma borda nela, para nao se
   /// confundir com as pas que ele atravessa.
-  final Color corFundo;
+  final Color? _corFundo;
+  Color get corFundo => _corFundo ?? Cores.elevado;
 
   const IconeVentoinha({
     super.key,
     required this.cor,
     this.tamanho = 32,
     this.riscada = false,
-    this.corFundo = const Color(0xFF252830),
-  });
+    Color? corFundo,
+  }) : _corFundo = corFundo; // sem cor: a do tema, que nao e constante
 
   @override
   Widget build(BuildContext context) {

@@ -6,6 +6,7 @@ import '../../../widgets/card_sensor.dart';
 import '../../../widgets/painel_controle.dart';
 import '../margem_ajuste.dart';
 import 'icone_ventoinha.dart';
+import '../../../tema/cores.dart';
 
 class LeituraAparelhoCard extends StatelessWidget {
   final double temperatura;
@@ -70,9 +71,9 @@ class LeituraAparelhoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E2129),
+        color: Cores.cartaoEstufa,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
         boxShadow: const [
           BoxShadow(color: Colors.black45, offset: Offset(0, 4), blurRadius: 4),
         ],
@@ -109,7 +110,7 @@ class LeituraAparelhoCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const Divider(color: Colors.white10, thickness: 1),
+          Divider(color: Cores.texto10, thickness: 1),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.only(top: 8.0),
@@ -128,10 +129,7 @@ class LeituraAparelhoCard extends StatelessWidget {
                           baixa: estadoTemperaturaAparelho == 'baixa',
                         ),
                       ),
-                      const VerticalDivider(
-                        color: Colors.white10,
-                        thickness: 1,
-                      ),
+                      VerticalDivider(color: Cores.texto10, thickness: 1),
                       Expanded(
                         child: _IndicadoresGrandeza(
                           titulo: 'UMIDADE',
@@ -149,7 +147,7 @@ class LeituraAparelhoCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Divider(color: Colors.white10, thickness: 1),
+                Divider(color: Cores.texto10, thickness: 1),
                 const SizedBox(height: 18),
                 IntrinsicHeight(
                   child: Row(
@@ -166,10 +164,7 @@ class LeituraAparelhoCard extends StatelessWidget {
                         ),
                       ),
                       if (ventoinha != null) ...[
-                        const VerticalDivider(
-                          color: Colors.white10,
-                          thickness: 1,
-                        ),
+                        VerticalDivider(color: Cores.texto10, thickness: 1),
                         Expanded(
                           child: _VentoinhaStatus(
                             estado: ventoinha!,
@@ -183,12 +178,12 @@ class LeituraAparelhoCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   '1 toque: travar ou destravar\n'
                   'Segure 3 s: ligar ou desligar',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white38,
+                    color: Cores.texto38,
                     fontSize: 9,
                     height: 1.45,
                     letterSpacing: 0.2,
@@ -208,12 +203,12 @@ class _TituloLeitura extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Text(
         'LEITURA DO APARELHO',
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Colors.white70,
+          color: Cores.texto70,
           fontSize: 12,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.2,
@@ -246,7 +241,7 @@ class _AlarmeStatus extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
-        const FittedBox(
+        FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -260,7 +255,7 @@ class _AlarmeStatus extends StatelessWidget {
               Text(
                 'ALARME',
                 style: TextStyle(
-                  color: Colors.white70,
+                  color: Cores.texto70,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.6,
@@ -277,21 +272,21 @@ class _AlarmeStatus extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: !ativo
-                  ? const Color(0xFF252830)
+                  ? Cores.elevado
                   : pausado
                   ? Colors.orange.withValues(alpha: 0.15)
                   : sireneLigada
                   ? Colors.red.withValues(alpha: 0.15)
-                  : const Color(0xFF252830),
+                  : Cores.elevado,
               shape: BoxShape.circle,
               border: Border.all(
                 color: !ativo
-                    ? Colors.white12
+                    ? Cores.texto12
                     : pausado
                     ? Colors.orangeAccent.withValues(alpha: 0.5)
                     : sireneLigada
                     ? Colors.redAccent.withValues(alpha: 0.5)
-                    : Colors.white12,
+                    : Cores.texto12,
                 width: 1.0,
               ),
             ),
@@ -305,12 +300,12 @@ class _AlarmeStatus extends StatelessWidget {
                     : Icons.campaign_outlined,
                 size: 34,
                 color: !ativo
-                    ? Colors.white24
+                    ? Cores.texto24
                     : pausado
                     ? Colors.orangeAccent
                     : sireneLigada
                     ? Colors.redAccent
-                    : Colors.white38,
+                    : Cores.texto38,
               ),
             ),
           ),
@@ -326,12 +321,12 @@ class _AlarmeStatus extends StatelessWidget {
               : 'Armado',
           style: TextStyle(
             color: !ativo
-                ? Colors.white24
+                ? Cores.texto24
                 : pausado
                 ? Colors.orangeAccent
                 : sireneLigada
                 ? Colors.redAccent
-                : Colors.white54,
+                : Cores.texto54,
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -400,7 +395,7 @@ class _VentoinhaStatus extends StatelessWidget {
     final Color cor;
     final String rotulo;
     if (!estado.ativa) {
-      cor = Colors.white24;
+      cor = Cores.texto24;
       rotulo = 'Desligada';
     } else if (estado.travada) {
       cor = Colors.orangeAccent;
@@ -422,14 +417,14 @@ class _VentoinhaStatus extends StatelessWidget {
       cor = Colors.lightGreenAccent;
       rotulo = 'Ligada';
     } else {
-      cor = Colors.white38;
+      cor = Cores.texto38;
       rotulo = 'Armada';
     }
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
-        const FittedBox(
+        FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -437,13 +432,13 @@ class _VentoinhaStatus extends StatelessWidget {
               IconeVentoinha(
                 cor: Colors.lightGreenAccent,
                 tamanho: 13,
-                corFundo: Color(0xFF1E2129),
+                corFundo: Cores.cartaoEstufa,
               ),
               SizedBox(width: 4),
               Text(
                 'VENTOINHA',
                 style: TextStyle(
-                  color: Colors.white70,
+                  color: Cores.texto70,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.6,
@@ -464,21 +459,21 @@ class _VentoinhaStatus extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: !estado.ativa
-                  ? const Color(0xFF252830)
+                  ? Cores.elevado
                   : segurada
                   ? Colors.orange.withValues(alpha: 0.15)
                   : estado.ligada
                   ? Colors.lightGreen.withValues(alpha: 0.12)
-                  : const Color(0xFF252830),
+                  : Cores.elevado,
               shape: BoxShape.circle,
               border: Border.all(
                 color: !estado.ativa
-                    ? Colors.white12
+                    ? Cores.texto12
                     : segurada
                     ? Colors.orangeAccent.withValues(alpha: 0.5)
                     : estado.ligada
                     ? Colors.lightGreenAccent.withValues(alpha: 0.4)
-                    : Colors.white12,
+                    : Cores.texto12,
                 width: 1.0,
               ),
             ),
@@ -620,8 +615,8 @@ class _IndicadoresGrandeza extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 titulo,
-                style: const TextStyle(
-                  color: Colors.white70,
+                style: TextStyle(
+                  color: Cores.texto70,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.6,

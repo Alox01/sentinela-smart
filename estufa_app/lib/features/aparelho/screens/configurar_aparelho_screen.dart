@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../../../escopo.dart';
 import '../../../services/api_service.dart';
 import '../prefixo_da_rede.dart';
+import '../../../tema/cores.dart';
 
 /// Configura a rede do aparelho pelo app, sem digitar endereco.
 ///
@@ -137,16 +138,16 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Pronto para usar neste celular',
             style: TextStyle(
-              color: Colors.white,
+              color: Cores.texto,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -154,7 +155,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           SizedBox(height: 10),
           Text(
             'Este celular vai passar a comandar o aparelho também.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.4),
           ),
           SizedBox(height: 8),
           // O aparelho NAO reinicia neste modo — nada foi gravado nele. Entao
@@ -169,7 +170,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             'Depois de tocar o botão abaixo, o aparelho continua no modo de '
             'configuração: segure qualquer botão por 2 segundos para ele voltar '
             'ao normal (ou espere 5 minutos).',
-            style: TextStyle(color: Colors.white38, fontSize: 12, height: 1.4),
+            style: TextStyle(color: Cores.texto38, fontSize: 12, height: 1.4),
           ),
         ],
       ),
@@ -576,17 +577,17 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
     final confirmou = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text(
+        backgroundColor: Cores.cartao,
+        title: Text(
           'A rede não tem senha?',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Cores.texto),
         ),
         content: Text(
           'Você deixou a senha em branco, então o aparelho vai entrar na rede '
           '"${_rede.text.trim()}" sem senha nenhuma. '
           'Se a rede tiver senha, ele não vai conseguir conectar e a estufa '
           'vai ficar sem sinal.',
-          style: const TextStyle(color: Colors.white70, height: 1.4),
+          style: TextStyle(color: Cores.texto70, height: 1.4),
         ),
         actions: [
           TextButton(
@@ -743,10 +744,10 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         if (!saiu && mounted) setState(() => _concluido = false);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0E1012),
+        backgroundColor: Cores.fundo,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF17191D),
-          foregroundColor: Colors.white,
+          backgroundColor: Cores.barra,
+          foregroundColor: Cores.texto,
           title: Text(
             _revogando
                 ? 'Tirar acesso'
@@ -786,7 +787,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                   ? 'Os outros celulares perderam o acesso'
                   : 'Configuração enviada',
               style: TextStyle(
-                color: Colors.white,
+                color: Cores.texto,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -823,7 +824,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                   : 'O aparelho está reiniciando e vai entrar na rede nova. '
                         'A rede "Sentinela-Config" vai sumir — reconecte o '
                         'celular no Wi-Fi da propriedade.',
-              style: const TextStyle(color: Colors.white54, fontSize: 13),
+              style: TextStyle(color: Cores.texto54, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -899,17 +900,17 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             SelectableText(
               _diagnosticoRevogacao!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+              style: TextStyle(color: Cores.texto38, fontSize: 11),
             ),
           ],
           const SizedBox(height: 8),
           // O nome so resolve com os dois na mesma rede. Como o botao acima
           // confere antes de seguir, o aviso passa a ser sobre a ORDEM: trocar
           // de Wi-Fi primeiro, apertar depois.
-          const Text(
+          Text(
             'Reconecte o celular no Wi-Fi da propriedade antes de continuar — '
             'o endereço só responde quando os dois estão na mesma rede.',
-            style: TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: Cores.texto38, fontSize: 12),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
@@ -953,7 +954,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             (achou
                     ? Colors.greenAccent
                     : aindaNaoTentou
-                    ? Colors.white
+                    ? Cores.texto
                     : Colors.orangeAccent)
                 .withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
@@ -969,7 +970,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             color: achou
                 ? Colors.greenAccent
                 : aindaNaoTentou
-                ? Colors.white54
+                ? Cores.texto54
                 : Colors.orangeAccent,
             size: 20,
           ),
@@ -1008,7 +1009,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                 color: achou
                     ? Colors.greenAccent
                     : aindaNaoTentou
-                    ? Colors.white60
+                    ? Cores.texto60
                     : Colors.orangeAccent,
                 fontSize: 12,
               ),
@@ -1035,7 +1036,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.25)),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1062,13 +1063,13 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           Text(
             'O aparelho bloqueou o PIN e saiu do modo de configuração — o visor '
             'voltou ao normal e a rede "Sentinela-Config" sumiu.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.4),
           ),
           SizedBox(height: 10),
           Text(
             'Vá até o aparelho, segure o botão verde e o vermelho juntos por '
             '3 s de novo e refaça. O visor mostra um PIN novo.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.4),
           ),
         ],
       ),
@@ -1091,16 +1092,16 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'O que vai acontecer',
             style: TextStyle(
-              color: Colors.white,
+              color: Cores.texto,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -1116,13 +1117,13 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                       'controle. Este celular continua com acesso — para '
                       'devolver para outro celular, é só compartilhar um QR '
                       'Code novo. O Wi-Fi do aparelho não muda.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.5),
           ),
           SizedBox(height: 10),
           Text(
             'As estufadas e relatórios não somem — o que muda é só quem pode '
             'comandar.',
-            style: TextStyle(color: Colors.white38, fontSize: 12, height: 1.4),
+            style: TextStyle(color: Cores.texto38, fontSize: 12, height: 1.4),
           ),
         ],
       ),
@@ -1137,7 +1138,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.25)),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1165,14 +1166,14 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             'Ele respondeu, mas é de uma versão anterior ao PIN e não consegue '
             'se apresentar ao app. Configurar por aqui deixaria o aparelho sem '
             'chave e ele sumiria da nuvem.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.4),
           ),
           SizedBox(height: 10),
           Text(
             'Com o celular ainda na rede "Sentinela-Config", abra o navegador '
             'em 192.168.4.1 e configure por lá. Depois disso, atualize o '
             'programa do aparelho para usar esta tela.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+            style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.4),
           ),
         ],
       ),
@@ -1186,16 +1187,16 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: Cores.texto10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Endereço deste aparelho',
-            style: TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(color: Cores.texto54, fontSize: 12),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1203,8 +1204,8 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
               Expanded(
                 child: SelectableText(
                   nome,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Cores.texto,
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1212,7 +1213,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
               ),
               IconButton(
                 tooltip: 'Copiar',
-                icon: const Icon(Icons.copy_rounded, color: Colors.white54),
+                icon: Icon(Icons.copy_rounded, color: Cores.texto54),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: nome));
                   if (!mounted) return;
@@ -1246,7 +1247,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                 : _apenasAcesso
                 ? 'É este o aparelho que este celular vai passar a comandar.'
                 : 'Vai junto para o cadastro — você não precisa digitar.',
-            style: const TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
         ],
       ),
@@ -1266,9 +1267,9 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
+              color: Cores.texto.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: Cores.texto10),
             ),
             child: Text(
               // "Antes de preencher" nao serve a quem nao vai preencher nada.
@@ -1284,11 +1285,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
               '3. O Android avisa que a rede não tem internet — aceite continuar '
               'conectado.\n'
               '4. Digite abaixo os 4 números que aparecem no visor do aparelho.',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 13,
-                height: 1.5,
-              ),
+              style: TextStyle(color: Cores.texto70, fontSize: 13, height: 1.5),
             ),
           ),
         const SizedBox(height: 12),
@@ -1397,7 +1394,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                 _senhaVisivel
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
-                color: Colors.white38,
+                color: Cores.texto38,
                 size: 20,
               ),
               onPressed: () => setState(() => _senhaVisivel = !_senhaVisivel),
@@ -1412,16 +1409,16 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text(
+              title: Text(
                 'Endereço fixo (opcional)',
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+                style: TextStyle(color: Cores.texto70, fontSize: 14),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Fixa o endereço do aparelho nesta rede',
-                style: TextStyle(color: Colors.white24, fontSize: 11),
+                style: TextStyle(color: Cores.texto24, fontSize: 11),
               ),
-              iconColor: Colors.white54,
-              collapsedIconColor: Colors.white54,
+              iconColor: Cores.texto54,
+              collapsedIconColor: Cores.texto54,
               childrenPadding: const EdgeInsets.only(top: 8),
               children: [
                 Padding(
@@ -1440,7 +1437,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                               'os desta rede — veja no Wi-Fi do celular, nos '
                               'detalhes da rede conectada. Se lá aparecer '
                               '192.168.0.15, use 192.168.0.220.',
-                    style: const TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ),
                 _campo(
@@ -1485,10 +1482,10 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'O aparelho reinicia sozinho depois de salvar. O alarme continua '
             'funcionando durante todo o processo.',
-            style: TextStyle(color: Colors.white38, fontSize: 12),
+            style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
         ],
       ],
@@ -1514,12 +1511,12 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
         maxLength: numerico ? 4 : limite,
         textInputAction: aoConfirmar != null ? TextInputAction.done : null,
         onSubmitted: aoConfirmar == null ? null : (_) => aoConfirmar(),
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Cores.texto),
         decoration: InputDecoration(
           labelText: rotulo,
-          labelStyle: const TextStyle(color: Colors.white54),
+          labelStyle: TextStyle(color: Cores.texto54),
           helperText: dica,
-          helperStyle: const TextStyle(color: Colors.white38, fontSize: 11),
+          helperStyle: TextStyle(color: Cores.texto38, fontSize: 11),
           // O padrao e UMA linha, e a legenda mais longa (a da senha) vinha
           // cortada no fim - justo a parte que diz o que fazer numa rede sem
           // senha. Legenda que so cabe pela metade nao e legenda.
@@ -1530,7 +1527,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
           // borda visivel para separar eles parecem uma coisa so.
           contentPadding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
           filled: true,
-          fillColor: const Color(0xFF1C1C1E),
+          fillColor: Cores.cartao,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide.none,

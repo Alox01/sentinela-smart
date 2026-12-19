@@ -10,6 +10,7 @@ import '../features/home/services/atualizacao_estufa.dart';
 import '../features/home/services/estufas_repository.dart';
 import '../features/hub/screens/adicionar_por_hub_screen.dart';
 import '../services/isar_service.dart';
+import '../tema/cores.dart';
 
 /// O que o formulario fez, para quem o abriu poder anunciar a coisa certa.
 ///
@@ -177,18 +178,18 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
+        backgroundColor: Cores.cartao,
         title: Text(
           // O nome, e nao "esta estufa": com duas cadastradas, sem ele nao ha
           // como saber em qual se esta prestes a mexer.
           'Atualizar "${existente.nome}"?',
-          style: const TextStyle(color: Colors.white, fontSize: 18),
+          style: TextStyle(color: Cores.texto, fontSize: 18),
         ),
         content: Text(
           'Este convite traz ${mudanca.oQueMuda} deste aparelho.\n\n'
           'Se a chave estiver errada, a estufa para de responder até alguém ir '
           'até ele e configurar de novo.',
-          style: const TextStyle(color: Colors.white70, fontSize: 14),
+          style: TextStyle(color: Cores.texto70, fontSize: 14),
         ),
         actions: [
           TextButton(
@@ -339,15 +340,15 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
           onPressed: () => showDialog<void>(
             context: context,
             builder: (context) => AlertDialog(
-              backgroundColor: const Color(0xFF1C1C1E),
-              title: const Text(
+              backgroundColor: Cores.cartao,
+              title: Text(
                 'O que deu errado',
-                style: TextStyle(color: Colors.white, fontSize: 18),
+                style: TextStyle(color: Cores.texto, fontSize: 18),
               ),
               content: SingleChildScrollView(
                 child: SelectableText(
                   '$erro\n\n$pilha',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  style: TextStyle(color: Cores.texto70, fontSize: 12),
                 ),
               ),
               actions: [
@@ -392,10 +393,10 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: Text(_editando ? 'Editar estufa' : 'Adicionar estufa'),
       ),
       body: SafeArea(
@@ -408,17 +409,17 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C1C1E),
+                  color: Cores.cartao,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: Colors.white10),
+                  border: Border.all(color: Cores.texto10),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       _editando ? 'Editar estufa' : 'Adicionar estufa',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: Cores.texto,
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
                       ),
@@ -535,11 +536,11 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.035),
+          color: Cores.texto.withValues(alpha: 0.035),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: Cores.texto12),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(Icons.hub_outlined, color: Colors.lightGreenAccent, size: 22),
             SizedBox(width: 12),
@@ -550,7 +551,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   Text(
                     'Adicionar pelo Sentinela Hub',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: Cores.texto70,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -558,12 +559,12 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   SizedBox(height: 4),
                   Text(
                     'Escolha uma estufa conectada ao LilyGO.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 22),
+            Icon(Icons.chevron_right_rounded, color: Cores.texto38, size: 22),
           ],
         ),
       ),
@@ -604,13 +605,13 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.035),
+          color: Cores.texto.withValues(alpha: 0.035),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: Cores.texto12),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.science_outlined, color: Colors.white54, size: 22),
+            Icon(Icons.science_outlined, color: Cores.texto54, size: 22),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -619,7 +620,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   Text(
                     'Conhecer o aplicativo',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: Cores.texto70,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -627,13 +628,13 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   SizedBox(height: 4),
                   Text(
                     'Abre uma demonstração sem precisar de aparelho.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ],
               ),
             ),
             SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 22),
+            Icon(Icons.chevron_right_rounded, color: Cores.texto38, size: 22),
           ],
         ),
       ),
@@ -663,15 +664,15 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.035),
+          color: Cores.texto.withValues(alpha: 0.035),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: Cores.texto12),
         ),
         child: Row(
           children: [
-            const Icon(Icons.key_outlined, color: Colors.white54, size: 22),
+            Icon(Icons.key_outlined, color: Cores.texto54, size: 22),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -680,7 +681,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                     // palavra para decidir se e aqui que ele toca.
                     'Adicionar aparelho já configurado',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: Cores.texto70,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -694,12 +695,12 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                     // celular precisa fazer algo, quando ele nem fica sabendo.
                     'Use o PIN do visor para adicionar o aparelho neste '
                     'celular.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Colors.white24),
+            Icon(Icons.chevron_right, color: Cores.texto24),
           ],
         ),
       ),
@@ -713,28 +714,24 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.035),
+          color: Cores.texto.withValues(alpha: 0.035),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: Cores.texto12),
         ),
         child: Row(
           children: [
             // Mesma engrenagem do "Configurar aparelho" no menu da estufa: e a
             // mesma tela, entao tem que ser o mesmo simbolo.
-            const Icon(
-              Icons.settings_outlined,
-              color: Colors.white54,
-              size: 22,
-            ),
+            Icon(Icons.settings_outlined, color: Cores.texto54, size: 22),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Configurar aparelho novo',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: Cores.texto70,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -742,17 +739,13 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
                   SizedBox(height: 4),
                   Text(
                     'Informe o nome da estufa, a rede Wi-Fi e a senha.',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: Cores.texto38, fontSize: 12),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Colors.white38,
-              size: 22,
-            ),
+            Icon(Icons.chevron_right_rounded, color: Cores.texto38, size: 22),
           ],
         ),
       ),
@@ -785,15 +778,15 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       textInputAction: TextInputAction.next,
       maxLength: _limiteNomeEstufa,
       maxLengthEnforcement: MaxLengthEnforcement.enforced,
-      style: const TextStyle(color: Colors.white),
-      decoration: const InputDecoration(
+      style: TextStyle(color: Cores.texto),
+      decoration: InputDecoration(
         labelText: 'Nome (ex: Estufa 01)',
         helperText: 'Use até 24 caracteres.',
-        helperStyle: TextStyle(color: Colors.white38),
-        counterStyle: TextStyle(color: Colors.white38),
-        labelStyle: TextStyle(color: Colors.white54),
+        helperStyle: TextStyle(color: Cores.texto38),
+        counterStyle: TextStyle(color: Cores.texto38),
+        labelStyle: TextStyle(color: Cores.texto54),
         enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Colors.white24),
+          borderSide: BorderSide(color: Cores.texto24),
         ),
       ),
     );
@@ -805,14 +798,14 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
       textInputAction: TextInputAction.next,
       keyboardType: TextInputType.url,
       textCapitalization: TextCapitalization.none,
-      style: const TextStyle(color: Colors.white),
-      decoration: const InputDecoration(
+      style: TextStyle(color: Cores.texto),
+      decoration: InputDecoration(
         labelText: 'IP ou endereço',
         hintText: 'Ex: 192.168.1.11',
-        hintStyle: TextStyle(color: Colors.white30),
-        labelStyle: TextStyle(color: Colors.white54),
+        hintStyle: TextStyle(color: Cores.texto30),
+        labelStyle: TextStyle(color: Cores.texto54),
         enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Colors.white24),
+          borderSide: BorderSide(color: Cores.texto24),
         ),
       ),
     );

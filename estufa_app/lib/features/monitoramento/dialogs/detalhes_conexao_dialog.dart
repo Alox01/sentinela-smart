@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/pending_sync_command_entity.dart';
 import '../../../services/api_service.dart';
+import '../../../tema/cores.dart';
 
 Future<void> mostrarDetalhesConexaoDialog({
   required BuildContext context,
@@ -43,7 +44,7 @@ Future<void> mostrarDetalhesConexaoDialog({
       final telaEstreita = tamanho.width < 430;
 
       return Dialog(
-        backgroundColor: const Color(0xFF1E2129),
+        backgroundColor: Cores.cartaoEstufa,
         insetPadding: EdgeInsets.symmetric(
           horizontal: telaEstreita ? 18 : 32,
           vertical: 24,
@@ -60,10 +61,10 @@ Future<void> mostrarDetalhesConexaoDialog({
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Conex\u00E3o da estufa',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Cores.texto,
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
@@ -107,10 +108,10 @@ Future<void> mostrarDetalhesConexaoDialog({
                           idHardware ?? 'N\u00E3o identificado',
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'CAMINHOS DISPONÍVEIS',
                           style: TextStyle(
-                            color: Colors.white54,
+                            color: Cores.texto54,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
@@ -124,10 +125,10 @@ Future<void> mostrarDetalhesConexaoDialog({
                         ),
                         if (pendencias.isNotEmpty) ...[
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             '\u00DALTIMAS PEND\u00CANCIAS',
                             style: TextStyle(
-                              color: Colors.white54,
+                              color: Cores.texto54,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.8,
@@ -139,16 +140,16 @@ Future<void> mostrarDetalhesConexaoDialog({
                           if (totalPendencias > pendencias.length)
                             Text(
                               'Mais ${totalPendencias - pendencias.length} comando(s) aguardando sincroniza\u00E7\u00E3o.',
-                              style: const TextStyle(
-                                color: Colors.white38,
+                              style: TextStyle(
+                                color: Cores.texto38,
                                 fontSize: 12,
                               ),
                             ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'Esses comandos ser\u00E3o enviados automaticamente quando a estufa voltar a conectar.',
                             style: TextStyle(
-                              color: Colors.white38,
+                              color: Cores.texto38,
                               fontSize: 12,
                             ),
                           ),
@@ -220,14 +221,14 @@ class _LinhaDetalhe extends StatelessWidget {
             width: telaEstreita ? 86 : 112,
             child: Text(
               label,
-              style: const TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: SelectableText(
               valor,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+              style: TextStyle(color: Cores.texto, fontSize: 12),
             ),
           ),
         ],
@@ -298,7 +299,7 @@ class _TesteDeAlcanceState extends State<_TesteDeAlcance> {
   @override
   Widget build(BuildContext context) {
     if (_testando && _probes.isEmpty) {
-      return const Row(
+      return Row(
         children: [
           SizedBox(
             width: 14,
@@ -308,16 +309,16 @@ class _TesteDeAlcanceState extends State<_TesteDeAlcance> {
           SizedBox(width: 8),
           Text(
             'Verificando conexão...',
-            style: TextStyle(color: Colors.white54, fontSize: 12),
+            style: TextStyle(color: Cores.texto54, fontSize: 12),
           ),
         ],
       );
     }
 
     if (_probes.isEmpty) {
-      return const Text(
+      return Text(
         'Não foi possível verificar agora.',
-        style: TextStyle(color: Colors.white54, fontSize: 12),
+        style: TextStyle(color: Cores.texto54, fontSize: 12),
       );
     }
 
@@ -335,7 +336,7 @@ class _TesteDeAlcanceState extends State<_TesteDeAlcance> {
                     : _quando == null
                     ? ''
                     : 'Verificado ${_desde(_quando!)}.',
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: Cores.texto38, fontSize: 11),
               ),
             ),
             TextButton(
@@ -421,7 +422,7 @@ class _PendenciaLinha extends StatelessWidget {
           Expanded(
             child: Text(
               _formatarPendencia(pendencia.payloadJson),
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: Cores.texto70, fontSize: 12),
             ),
           ),
         ],

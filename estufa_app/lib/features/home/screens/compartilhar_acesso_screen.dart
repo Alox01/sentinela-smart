@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/convite_estufa.dart';
 import '../models/link_convite.dart';
+import '../../../tema/cores.dart';
 
 /// Entrega a outro celular da familia o que ele precisa para acompanhar e
 /// comandar esta estufa.
@@ -32,10 +32,10 @@ class CompartilharAcessoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: const Text('Compartilhar acesso'),
       ),
       body: SafeArea(
@@ -52,8 +52,8 @@ class CompartilharAcessoScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Cores.texto,
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                     ),
@@ -83,19 +83,19 @@ class _CartaoQr extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: Cores.texto10),
       ),
       child: Column(
         children: [
           QrDoConvite(endereco: LinkConvite.montar(convite)),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Abra a câmera normal do outro celular e aponte para o código. '
             'Ele oferece abrir o Sentinela com a estufa já preenchida.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.35),
+            style: TextStyle(color: Cores.texto60, fontSize: 13, height: 1.35),
           ),
         ],
       ),
@@ -126,14 +126,14 @@ class QrDoConvite extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cores.texto,
         borderRadius: BorderRadius.circular(14),
       ),
       child: QrImageView(
         data: endereco,
         version: QrVersions.auto,
         size: 220,
-        backgroundColor: Colors.white,
+        backgroundColor: Cores.texto,
         // Se um dia o convite crescer a ponto de nao caber, isto diz o que
         // houve em vez de deixar um quadrado vazio na tela.
         errorStateBuilder: (context, erro) => const SizedBox(
@@ -163,16 +163,16 @@ class _AvisoDeConfianca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.info_outline, color: Colors.white38, size: 18),
+        Icon(Icons.info_outline, color: Cores.texto38, size: 18),
         SizedBox(width: 10),
         Expanded(
           child: Text(
             'Compartilhe só com quem você confia: quem tiver esta estufa no '
             'app pode comandar o aparelho de qualquer lugar.',
-            style: TextStyle(color: Colors.white38, fontSize: 13, height: 1.35),
+            style: TextStyle(color: Cores.texto38, fontSize: 13, height: 1.35),
           ),
         ),
       ],

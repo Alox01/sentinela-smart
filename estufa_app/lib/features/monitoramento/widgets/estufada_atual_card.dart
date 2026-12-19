@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../models/ciclo_secagem_entity.dart';
+import '../../../tema/cores.dart';
 
 class EstufadaAtualCard extends StatelessWidget {
   final CicloSecagemEntity? ciclo;
@@ -31,9 +32,9 @@ class EstufadaAtualCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E2129),
+        color: Cores.cartaoEstufa,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -57,7 +58,7 @@ class EstufadaAtualCard extends StatelessWidget {
             children: [
               conteudo,
               const SizedBox(height: 16),
-              const Divider(color: Colors.white10, thickness: 1, height: 1),
+              Divider(color: Cores.texto10, thickness: 1, height: 1),
               const SizedBox(height: 12),
               _BotaoRelatorioInterno(onPressed: onAbrirRelatorio),
             ],
@@ -96,8 +97,8 @@ class _EstufadaAtualMobile extends StatelessWidget {
         Text(
           inicioTexto,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: Cores.texto,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -106,7 +107,7 @@ class _EstufadaAtualMobile extends StatelessWidget {
         Text(
           apoioTexto,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(color: Cores.texto38, fontSize: 12),
         ),
         const SizedBox(height: 14),
         FilledButton.icon(
@@ -150,8 +151,8 @@ class _EstufadaAtualDesktop extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 inicioTexto,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Cores.texto,
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
@@ -159,7 +160,7 @@ class _EstufadaAtualDesktop extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 apoioTexto,
-                style: const TextStyle(color: Colors.white38, fontSize: 12),
+                style: TextStyle(color: Cores.texto38, fontSize: 12),
               ),
             ],
           ),
@@ -186,10 +187,10 @@ class _BotaoRelatorioInterno extends StatelessWidget {
       height: 44,
       child: TextButton.icon(
         onPressed: onPressed,
-        icon: const Icon(Icons.history, color: Colors.white70, size: 18),
+        icon: Icon(Icons.history, color: Cores.texto70, size: 18),
         label: const Text('VER RELAT\u00D3RIOS DAS ESTUFADAS'),
         style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
+          foregroundColor: Cores.texto,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
@@ -207,8 +208,8 @@ class _TituloEstufadaAtual extends StatelessWidget {
     return Text(
       'ESTUFADA E RELAT\u00D3RIO',
       textAlign: textAlign,
-      style: const TextStyle(
-        color: Colors.white70,
+      style: TextStyle(
+        color: Cores.texto70,
         fontSize: 12,
         fontWeight: FontWeight.bold,
         letterSpacing: 1.2,

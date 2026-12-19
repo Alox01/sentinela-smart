@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../widgets/painel_controle.dart';
 import '../models/agendamento_ajuste.dart';
 import '../services/agendamento_service.dart';
+import '../../../tema/cores.dart';
 
 /// Agenda um ajuste para mais tarde e lista o que ja esta marcado.
 ///
@@ -111,10 +112,10 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: const Text('Agendar ajuste'),
       ),
       body: SafeArea(
@@ -128,14 +129,14 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
                 // Duas metades com exigencias diferentes, e o produtor precisa
                 // saber qual e qual: o aviso e um alarme do proprio Android
                 // (nao depende de rede), a troca do ajuste passa pela nuvem.
-                const Text(
+                Text(
                   'O aviso no celular chega na hora marcada mesmo sem '
                   'internet.\n\n'
                   'Já a troca do ajuste passa pela nuvem: se o celular não '
                   'conseguir registrar até a hora marcada, ou o aparelho ficar '
                   'sem internet, o ajuste pode não ser aplicado.',
                   style: TextStyle(
-                    color: Colors.white54,
+                    color: Cores.texto54,
                     fontSize: 13,
                     height: 1.3,
                   ),
@@ -158,10 +159,10 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
                 ),
                 if (marcados.isNotEmpty) ...[
                   const SizedBox(height: 26),
-                  const Text(
+                  Text(
                     'JÁ AGENDADOS',
                     style: TextStyle(
-                      color: Colors.white54,
+                      color: Cores.texto54,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.8,
@@ -182,17 +183,17 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
   Widget _cartao({required String titulo, required Widget filho}) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF1C1C1E),
+      color: Cores.cartao,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.white10),
+      border: Border.all(color: Cores.texto10),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           titulo,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: Cores.texto,
             fontWeight: FontWeight.bold,
             fontSize: 15,
           ),
@@ -223,7 +224,7 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
         const SizedBox(height: 10),
         Text(
           'Vai avisar às ${_formato.format(_quando)}.',
-          style: const TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(color: Cores.texto38, fontSize: 12),
         ),
       ],
     ),
@@ -240,9 +241,9 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
     filho: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'O ajuste vai ficar exatamente neste valor abaixo.',
-          style: TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(color: Cores.texto38, fontSize: 12),
         ),
         const SizedBox(height: 8),
         _seletorNumero(
@@ -257,9 +258,9 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
-          title: const Text(
+          title: Text(
             'Ajustar umidade também',
-            style: TextStyle(color: Colors.white, fontSize: 14),
+            style: TextStyle(color: Cores.texto, fontSize: 14),
           ),
           value: _mexerUmidade,
           onChanged: (v) => setState(() => _mexerUmidade = v),
@@ -292,7 +293,7 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
           Expanded(
             child: Text(
               rotulo,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: TextStyle(color: Cores.texto70, fontSize: 13),
             ),
           ),
           // O limite e aplicado aqui, e nao desabilitando o botao: segurando, o
@@ -306,8 +307,8 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
             child: Text(
               valor.toStringAsFixed(0),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Cores.texto,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -326,13 +327,13 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
-      color: const Color(0xFF1C1C1E),
+      color: Cores.cartao,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.white10),
+      border: Border.all(color: Cores.texto10),
     ),
     child: Row(
       children: [
-        const Icon(Icons.schedule_rounded, color: Colors.white38, size: 18),
+        Icon(Icons.schedule_rounded, color: Cores.texto38, size: 18),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -340,15 +341,15 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
             children: [
               Text(
                 _formato.format(agendamento.quando),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Cores.texto,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 agendamento.descricao,
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                style: TextStyle(color: Cores.texto54, fontSize: 12),
               ),
               if (!agendamento.registradoNaNuvem)
                 const Text(

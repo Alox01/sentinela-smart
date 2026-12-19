@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../features/monitoramento/dialogs/ajuste_alto_dialog.dart';
 import '../features/monitoramento/limites_ajuste.dart';
+import '../tema/cores.dart';
 
 class PainelControle extends StatefulWidget {
   // O teto de verdade e do aparelho (ALVO_MAXIMO_F no firmware); aqui ele
@@ -76,9 +77,9 @@ class _PainelControleState extends State<PainelControle> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E2129),
+        color: Cores.cartaoEstufa,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
         boxShadow: const [
           BoxShadow(color: Colors.black45, offset: Offset(0, 4), blurRadius: 4),
         ],
@@ -86,12 +87,12 @@ class _PainelControleState extends State<PainelControle> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Center(
+          Center(
             child: Text(
               'AJUSTE DE TEMPERATURA\nE UMIDADE',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white70,
+                color: Cores.texto70,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.2,
@@ -102,13 +103,13 @@ class _PainelControleState extends State<PainelControle> {
           const SizedBox(height: 16),
 
           if (!baseConhecida)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
                 'Sem leitura deste aparelho ainda: o ajuste aparece quando '
                 'ele responder.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: Cores.texto38, fontSize: 11),
               ),
             ),
 
@@ -168,9 +169,9 @@ class _PainelControleState extends State<PainelControle> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF101215),
+        color: Cores.rebaixado,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: Cores.texto10),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -193,14 +194,14 @@ class _PainelControleState extends State<PainelControle> {
               // temperatura era um numero que o produtor podia acreditar.
               baseConhecida ? valor.toStringAsFixed(0) : '--',
               style: TextStyle(
-                color: baseConhecida ? Colors.white : Colors.white24,
+                color: baseConhecida ? Cores.texto : Cores.texto24,
                 fontSize: 34,
                 fontWeight: FontWeight.w300,
               ),
             ),
           ),
           const SizedBox(height: 12),
-          const Divider(color: Colors.white10, height: 1),
+          Divider(color: Cores.texto10, height: 1),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -249,7 +250,7 @@ class LedItem extends StatelessWidget {
           width: 12,
           height: 12,
           decoration: BoxDecoration(
-            color: isAtivo ? cor : const Color(0xFF2A2D35),
+            color: isAtivo ? cor : Cores.elevadoForte,
             shape: BoxShape.circle,
             border: Border.all(color: Colors.black87, width: 1.0),
             boxShadow: isAtivo
@@ -268,7 +269,7 @@ class LedItem extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: isAtivo ? Colors.white : Colors.grey,
+              color: isAtivo ? Cores.texto : Colors.grey,
               fontSize: 11,
               fontWeight: isAtivo ? FontWeight.bold : FontWeight.normal,
             ),
@@ -330,12 +331,10 @@ class _BotaoContinuoState extends State<BotaoContinuo> {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: _isPressed
-                ? const Color(0xFF3A3E4A)
-                : const Color(0xFF252830),
+            color: _isPressed ? Cores.contorno : Cores.elevado,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: _isPressed ? Colors.white30 : Colors.white12,
+              color: _isPressed ? Cores.texto30 : Cores.texto12,
             ),
             boxShadow: [
               if (!_isPressed)
@@ -348,7 +347,7 @@ class _BotaoContinuoState extends State<BotaoContinuo> {
           ),
           child: Icon(
             widget.icon,
-            color: widget.habilitado ? Colors.white : Colors.white24,
+            color: widget.habilitado ? Cores.texto : Cores.texto24,
             size: 24,
           ),
         ),

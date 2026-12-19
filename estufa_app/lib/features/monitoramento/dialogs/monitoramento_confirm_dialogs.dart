@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 Future<bool> confirmarFinalizacaoEstufada(BuildContext context) async {
   final confirmar = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
-      title: const Text(
-        'Finalizar estufada?',
-        style: TextStyle(color: Colors.white),
-      ),
-      content: const Text(
+      backgroundColor: Cores.cartaoEstufa,
+      title: Text('Finalizar estufada?', style: TextStyle(color: Cores.texto)),
+      content: Text(
         'Use esta op\u00E7\u00E3o quando o fumo j\u00E1 saiu curado da estufa. O relat\u00F3rio ficar\u00E1 fechado com as leituras desse per\u00EDodo.',
-        style: TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         TextButton(
@@ -33,14 +31,11 @@ Future<bool> confirmarSugestaoFimEstufada(BuildContext context) async {
   final confirmar = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
-      title: const Text(
-        'A estufada terminou?',
-        style: TextStyle(color: Colors.white),
-      ),
-      content: const Text(
+      backgroundColor: Cores.cartaoEstufa,
+      title: Text('A estufada terminou?', style: TextStyle(color: Cores.texto)),
+      content: Text(
         'O ajuste de temperatura caiu para abaixo de 100\u00B0F depois de trabalhar alto. Isso pode indicar o fim da cura. Deseja finalizar esta estufada?',
-        style: TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         TextButton(
@@ -62,14 +57,14 @@ Future<bool> confirmarLimpezaPendencias(BuildContext context) async {
   final confirmar = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
-      title: const Text(
+      backgroundColor: Cores.cartaoEstufa,
+      title: Text(
         'Limpar comandos pendentes?',
-        style: TextStyle(color: Colors.white),
+        style: TextStyle(color: Cores.texto),
       ),
-      content: const Text(
+      content: Text(
         'Use isso quando a fila ficou presa ou quando voc\u00EA quer descartar comandos antigos. Os ajustes atuais do servidor n\u00E3o ser\u00E3o alterados.',
-        style: TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         TextButton(
@@ -102,16 +97,16 @@ Future<bool> confirmarDestravarVentoinha(
   final confirmar = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
-      title: const Text(
+      backgroundColor: Cores.cartaoEstufa,
+      title: Text(
         'Destravar a ventoinha?',
-        style: TextStyle(color: Colors.white),
+        style: TextStyle(color: Cores.texto),
       ),
       content: Text(
         'A trava solta sozinha $quando. Se a estufa estiver fria, a ventoinha '
         'liga logo depois de destravar — confira se ninguém está '
         'mexendo na fornalha.',
-        style: const TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         TextButton(
@@ -142,16 +137,13 @@ Future<void> avisarEsperaAposChama(
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xFF1E2129),
-      title: const Text(
-        'Ventoinha em espera',
-        style: TextStyle(color: Colors.white),
-      ),
+      backgroundColor: Cores.cartaoEstufa,
+      title: Text('Ventoinha em espera', style: TextStyle(color: Cores.texto)),
       content: Text(
         'O sensor de chama disparou e voltou ao normal. A ventoinha fica '
         'parada por mais $quando antes de poder ligar. Para liberar antes, '
         'aperte o botão preto no aparelho, depois de olhar a fornalha.',
-        style: const TextStyle(color: Colors.white70),
+        style: TextStyle(color: Cores.texto70),
       ),
       actions: [
         FilledButton(

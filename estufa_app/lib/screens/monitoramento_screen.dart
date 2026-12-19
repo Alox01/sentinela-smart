@@ -27,6 +27,7 @@ import '../services/isar_service.dart';
 import '../services/monitor_estufas.dart';
 import '../widgets/painel_controle.dart';
 import 'historico_screen.dart';
+import '../tema/cores.dart';
 
 class MonitoramentoScreen extends StatefulWidget {
   // Identifica a estufa no registro de monitores, para esta tela e o card da
@@ -519,7 +520,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final corFundo = isFire ? const Color(0xFF330000) : const Color(0xFF0E1012);
+    final corFundo = isFire ? const Color(0xFF330000) : Cores.fundo;
     final isSuperaquecimentoNaoIntencional =
         temperatura >= 165.0 && temperatura > (tempAjuste + 2.0);
     final agoraLedMs = DateTime.now().millisecondsSinceEpoch;
@@ -543,8 +544,8 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
           SafeArea(
             child: RefreshIndicator(
               onRefresh: _onPullRefresh,
-              color: Colors.white,
-              backgroundColor: const Color(0xFF1C1C1E),
+              color: Cores.texto,
+              backgroundColor: Cores.cartao,
               child: SingleChildScrollView(
                 // Sempre rolavel, para o puxar-para-atualizar funcionar mesmo
                 // quando o conteudo cabe inteiro na tela.
@@ -666,7 +667,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
                     child: Text(
                       _mensagemTopo!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: TextStyle(color: Cores.texto, fontSize: 14),
                     ),
                   ),
                 ),
@@ -1030,20 +1031,20 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white10,
+        color: Cores.texto10,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white24),
+        border: Border.all(color: Cores.texto24),
       ),
       child: Row(
         children: [
-          const Icon(Icons.history_rounded, color: Colors.white54, size: 20),
+          Icon(Icons.history_rounded, color: Cores.texto54, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Sem conexão agora. Estes números são da última leitura '
               'guardada, de ${formato.format(quando)}.',
-              style: const TextStyle(
-                color: Colors.white70,
+              style: TextStyle(
+                color: Cores.texto70,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -1139,16 +1140,16 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text(
+        backgroundColor: Cores.cartao,
+        title: Text(
           'Reiniciar ajustes do aparelho',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Cores.texto),
         ),
         content: Text(
           'Reinicia os valores de temperatura e umidade para '
           '${_tempNovaEstufada.toStringAsFixed(0)}°F e '
           '${_umidNovaEstufada.toStringAsFixed(0)}%. Deseja continuar?',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Cores.texto70),
         ),
         actions: [
           TextButton(

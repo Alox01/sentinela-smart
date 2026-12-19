@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../limiar_incendio.dart';
+import '../../../tema/cores.dart';
 
 class AlertaMonitoramentoBanner extends StatelessWidget {
   final bool incendioDetectado;
@@ -46,17 +47,13 @@ class AlertaMonitoramentoBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: Colors.white,
-            size: 32,
-          ),
+          Icon(Icons.warning_amber_rounded, color: Cores.texto, size: 32),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               _textoAlerta().toUpperCase(),
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Cores.texto,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1,

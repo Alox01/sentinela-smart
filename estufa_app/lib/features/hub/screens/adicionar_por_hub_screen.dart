@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../../../tema/cores.dart';
 
 class EstufaEncontradaNoHub {
   final String nome;
@@ -93,23 +94,23 @@ class _AdicionarPorHubScreenState extends State<AdicionarPorHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1012),
+      backgroundColor: Cores.fundo,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF17191D),
-        foregroundColor: Colors.white,
+        backgroundColor: Cores.barra,
+        foregroundColor: Cores.texto,
         title: const Text('Adicionar pelo hub'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
+          Text(
             'Encontre as estufas que já estão conversando com o LilyGO.',
-            style: TextStyle(color: Colors.white70, fontSize: 16),
+            style: TextStyle(color: Cores.texto70, fontSize: 16),
           ),
           const SizedBox(height: 18),
           TextField(
             controller: _endereco,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Cores.texto),
             decoration: const InputDecoration(
               labelText: 'Endereço do Sentinela Hub',
               hintText: 'sentinela-hub.local ou 192.168.4.1',
@@ -132,16 +133,16 @@ class _AdicionarPorHubScreenState extends State<AdicionarPorHubScreen> {
           ],
           if (!_buscando && _erro == null && _estufas.isEmpty) ...[
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Ligue o modo de pareamento no aparelho e aguarde ele aparecer '
               'no hub. Esta primeira versão lista aparelhos já encontrados.',
-              style: TextStyle(color: Colors.white38, height: 1.4),
+              style: TextStyle(color: Cores.texto38, height: 1.4),
             ),
           ],
           for (final estufa in _estufas) ...[
             const SizedBox(height: 12),
             Card(
-              color: const Color(0xFF1C1C1E),
+              color: Cores.cartao,
               child: ListTile(
                 leading: Icon(
                   estufa['online'] == true
@@ -149,22 +150,19 @@ class _AdicionarPorHubScreenState extends State<AdicionarPorHubScreen> {
                       : Icons.sensors_off_rounded,
                   color: estufa['online'] == true
                       ? Colors.lightGreenAccent
-                      : Colors.white38,
+                      : Cores.texto38,
                 ),
                 title: Text(
                   estufa['nome']?.toString() ?? 'Estufa',
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: Cores.texto),
                 ),
                 subtitle: Text(
                   '${estufa['idHardware'] ?? ''}\n'
                   '${estufa['online'] == true ? 'Com sinal' : 'Sem sinal'}',
-                  style: const TextStyle(color: Colors.white54),
+                  style: TextStyle(color: Cores.texto54),
                 ),
                 isThreeLine: true,
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: Colors.white38,
-                ),
+                trailing: Icon(Icons.chevron_right, color: Cores.texto38),
                 onTap: () => _selecionar(estufa),
               ),
             ),

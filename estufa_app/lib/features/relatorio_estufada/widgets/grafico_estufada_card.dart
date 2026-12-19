@@ -7,6 +7,7 @@ import '../../../models/historico_leitura_entity.dart';
 import '../../monitoramento/margem_ajuste.dart';
 import '../../../widgets/grafico_steam.dart';
 import '../leituras_por_hora.dart';
+import '../../../tema/cores.dart';
 
 class GraficoEstufadaCard extends StatelessWidget {
   final List<HistoricoLeituraEntity> leituras;
@@ -284,9 +285,9 @@ class _MolduraGrafico extends StatelessWidget {
       height: altura,
       padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 430 ? 14 : 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
       ),
       child: Column(
         children: [
@@ -342,7 +343,7 @@ class _CabecalhoGrafico extends StatelessWidget {
                 ? Colors.orangeAccent
                 : Colors.lightBlueAccent;
           }
-          return Colors.white60;
+          return Cores.texto60;
         }),
       ),
     );
@@ -412,18 +413,18 @@ class _LegendaDoGrafico extends StatelessWidget {
         // Dois tracinhos, e nao uma linha inteira: o simbolo tem de PARECER o
         // que esta no grafico, senao a legenda vira mais uma coisa a decifrar.
         for (var i = 0; i < 2; i++) ...[
-          Container(width: 7, height: 1.5, color: Colors.white38),
+          Container(width: 7, height: 1.5, color: Cores.texto38),
           const SizedBox(width: 3),
         ],
         const SizedBox(width: 3),
         // Flexivel porque em tela de 360dp a frase nao cabe na linha e o Row
         // estourava — em release nao aparece listra nenhuma, o texto so era
         // cortado calado.
-        const Flexible(
+        Flexible(
           child: Text(
             'linha tracejada = ajuste programado',
             style: TextStyle(
-              color: Colors.white38,
+              color: Cores.texto38,
               fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
@@ -439,16 +440,16 @@ class _DicaRolagemGrafico extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.swap_horiz_rounded, size: 16, color: Colors.white38),
+        Icon(Icons.swap_horiz_rounded, size: 16, color: Cores.texto38),
         SizedBox(width: 6),
         Flexible(
           child: Text(
             'Arraste para ver mais horários',
             style: TextStyle(
-              color: Colors.white38,
+              color: Cores.texto38,
               fontSize: 11,
               fontWeight: FontWeight.w500,
             ),

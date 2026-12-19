@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../models/ciclo_secagem_entity.dart';
 import '../../../models/evento_ciclo_entity.dart';
+import '../../../tema/cores.dart';
 
 class EventosEstufadaCard extends StatelessWidget {
   final CicloSecagemEntity? cicloSelecionado;
@@ -26,9 +27,9 @@ class EventosEstufadaCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,14 +44,14 @@ class EventosEstufadaCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (cicloSelecionado == null)
-            const Text(
+            Text(
               'Selecione uma estufada para ver os eventos registrados.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
             )
           else if (eventosVisiveis.isEmpty)
-            const Text(
+            Text(
               'Nenhum evento importante registrado neste período.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(color: Cores.texto38, fontSize: 12),
             )
           else
             _ListaEventos(
@@ -167,15 +168,15 @@ class _FaixaDoDia extends StatelessWidget {
         children: [
           Text(
             DateFormat('dd/MM').format(dia),
-            style: const TextStyle(
-              color: Colors.white38,
+            style: TextStyle(
+              color: Cores.texto38,
               fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.5,
             ),
           ),
           const SizedBox(width: 8),
-          const Expanded(child: Divider(color: Colors.white12, height: 1)),
+          Expanded(child: Divider(color: Cores.texto12, height: 1)),
         ],
       ),
     );
@@ -197,7 +198,7 @@ class _EventoLinha extends StatelessWidget {
       // lugar nenhum do sistema, entao nao pode sair aqui com a marca de quem
       // acionou. Verde tambem nao serviria - diria que esta tudo bem, e o valor
       // pode estar longe do ajuste.
-      'registro' => Colors.white38,
+      'registro' => Cores.texto38,
       _ => Colors.greenAccent,
     };
     final horario = DateFormat('HH:mm').format(evento.timestamp);
@@ -218,14 +219,14 @@ class _EventoLinha extends StatelessWidget {
             width: telaEstreita ? 48 : 58,
             child: Text(
               horario,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(color: Cores.texto54, fontSize: 12),
             ),
           ),
           SizedBox(width: telaEstreita ? 6 : 8),
           Expanded(
             child: Text(
               _formatarDescricaoEvento(evento.descricao),
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: Cores.texto70, fontSize: 12),
             ),
           ),
         ],

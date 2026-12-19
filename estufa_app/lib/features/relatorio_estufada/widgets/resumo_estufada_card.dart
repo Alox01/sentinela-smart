@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 class ResumoEstufadaCard extends StatelessWidget {
   /// Quanto a ESTUFADA durou — do início do ciclo até o fim dele, ou até agora
@@ -34,9 +35,9 @@ class ResumoEstufadaCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C1E),
+        color: Cores.cartao,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Cores.texto12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,7 +53,7 @@ class ResumoEstufadaCard extends StatelessWidget {
               _ResumoCard(
                 'DURA\u00C7\u00C3O',
                 _formatarDuracao(duracao),
-                Colors.white70,
+                Cores.texto70,
                 // A duração é a única coisa aqui que NÃO acompanha o dia
                 // aberto na tela: trocar de dia muda o que se olha, não quanto
                 // tempo a estufada durou. Sem o subtítulo o número parece
@@ -131,9 +132,9 @@ class _ResumoCard extends StatelessWidget {
           vertical: telaEstreita ? 9 : 10,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1C1E),
+          color: Cores.cartao,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: Cores.texto10),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -141,7 +142,7 @@ class _ResumoCard extends StatelessWidget {
             Text(
               titulo,
               style: TextStyle(
-                color: Colors.white38,
+                color: Cores.texto38,
                 fontSize: telaEstreita ? 9 : 10,
               ),
               textAlign: TextAlign.center,
@@ -152,7 +153,7 @@ class _ResumoCard extends StatelessWidget {
             Text(
               subtitulo ?? '',
               style: TextStyle(
-                color: Colors.white30,
+                color: Cores.texto30,
                 fontSize: telaEstreita ? 8 : 9,
               ),
               textAlign: TextAlign.center,

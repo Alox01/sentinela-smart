@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 class IndicadorConexao extends StatelessWidget {
   final String modoConexao;
@@ -24,7 +25,7 @@ class IndicadorConexao extends StatelessWidget {
       // que OFFLINE (esse e o celular sem internet).
       'SEM SINAL' => Colors.orangeAccent,
       // Ainda tentando a 1a leitura: neutro, nem online nem offline.
-      'CONECTANDO' => Colors.white54,
+      'CONECTANDO' => Cores.texto54,
       _ => Colors.redAccent,
     };
     final textoPendencias = pendencias > 0 ? ' | $pendencias' : '';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'indicador_conexao.dart';
+import '../../../tema/cores.dart';
 
 /// AppBar da tela de monitoramento: nome da estufa (com balao do nome completo),
 /// indicador de conexao e acoes de detalhes/sincronizacao.
@@ -50,10 +51,10 @@ class MonitoramentoAppBar extends StatelessWidget
             showDuration: const Duration(seconds: 3),
             preferBelow: true,
             decoration: BoxDecoration(
-              color: const Color(0xFF2A2D35),
+              color: Cores.elevadoForte,
               borderRadius: BorderRadius.circular(8),
             ),
-            textStyle: const TextStyle(color: Colors.white, fontSize: 13),
+            textStyle: TextStyle(color: Cores.texto, fontSize: 13),
             child: Text(
               nomeEstufa.toUpperCase(),
               maxLines: 1,
@@ -71,14 +72,14 @@ class MonitoramentoAppBar extends StatelessWidget
             maxLines: 1,
             style: TextStyle(
               fontSize: telaEstreita ? 9 : 12,
-              color: Colors.white70,
+              color: Cores.texto70,
               letterSpacing: telaEstreita ? 1.4 : 2,
             ),
           ),
         ],
       ),
-      backgroundColor: const Color(0xFF1C1C1E),
-      foregroundColor: Colors.white,
+      backgroundColor: Cores.cartao,
+      foregroundColor: Cores.texto,
       centerTitle: false,
       titleSpacing: 0,
       elevation: 0,

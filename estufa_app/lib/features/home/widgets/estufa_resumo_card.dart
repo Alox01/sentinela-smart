@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../screens/monitoramento_screen.dart';
 import '../../../services/monitor_estufas.dart';
 import '../models/modelo_estufa.dart';
+import '../../../tema/cores.dart';
 
 class EstufaResumoCard extends StatefulWidget {
   final ModeloEstufa estufa;
@@ -113,9 +114,9 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
         },
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1C1C1E).withValues(alpha: 0.9),
+            color: Cores.cartao.withValues(alpha: 0.9),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white10),
+            border: Border.all(color: Cores.texto10),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.3),
@@ -170,7 +171,7 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
       padding: EdgeInsets.zero,
       splashRadius: 16,
 
-      color: const Color(0xFF252830),
+      color: Cores.elevado,
       onSelected: (value) {
         if (value == 'editar') {
           widget.onEditar();
@@ -200,11 +201,11 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
           ),
         ),
       ],
-      child: const SizedBox(
+      child: SizedBox(
         width: 26,
         height: 26,
         child: Center(
-          child: Icon(Icons.more_vert, color: Colors.white70, size: 16),
+          child: Icon(Icons.more_vert, color: Cores.texto70, size: 16),
         ),
       ),
     );
@@ -238,7 +239,7 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
             size: 24,
             color: temAlerta
                 ? Colors.red.withValues(alpha: 0.15)
-                : Colors.white.withValues(alpha: 0.05),
+                : Cores.texto.withValues(alpha: 0.05),
           ),
         ),
         Padding(
@@ -275,8 +276,8 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
                       padding: const EdgeInsets.only(right: 20),
                       child: Text(
                         widget.estufa.nome,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: Cores.texto,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                           height: 1.1,
@@ -304,7 +305,7 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
                           Colors.orangeAccent,
                         ),
                         const SizedBox(width: 15),
-                        Container(width: 1, height: 30, color: Colors.white10),
+                        Container(width: 1, height: 30, color: Cores.texto10),
                         const SizedBox(width: 15),
                         _buildInfoColumn(
                           'UMIDADE',
@@ -367,16 +368,16 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
             children: [
               TextSpan(
                 text: valor,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Cores.texto,
                   fontSize: 34,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               TextSpan(
                 text: unidade,
-                style: const TextStyle(
-                  color: Colors.white54,
+                style: TextStyle(
+                  color: Cores.texto54,
                   fontSize: 14,
                   fontWeight: FontWeight.w300,
                 ),
@@ -392,11 +393,10 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
   // de quem perguntar. Chamar isso de OFFLINE manda procurar problema na rede
   // quando o que falta e um campo - foi o que aconteceu com a estufa do
   // simulador, que so pode ter o id digitado (nao ha aparelho para descobrir).
-  bool get _semIdentificacao =>
-      (widget.estufa.idHardware ?? '').trim().isEmpty;
+  bool get _semIdentificacao => (widget.estufa.idHardware ?? '').trim().isEmpty;
 
   Widget _buildLayoutSemDados(bool offline) {
-    final cor = offline ? Colors.redAccent : Colors.white38;
+    final cor = offline ? Colors.redAccent : Cores.texto38;
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -430,8 +430,8 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
                   padding: const EdgeInsets.only(right: 20),
                   child: Text(
                     widget.estufa.nome,
-                    style: const TextStyle(
-                      color: Colors.white38,
+                    style: TextStyle(
+                      color: Cores.texto38,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                       height: 1.1,
@@ -450,15 +450,15 @@ class _EstufaResumoCardState extends State<EstufaResumoCard> {
                       _semIdentificacao
                           ? Icons.help_outline_rounded
                           : Icons.wifi_off_rounded,
-                      color: Colors.white24,
+                      color: Cores.texto24,
                       size: 34,
                     )
-                  : const SizedBox(
+                  : SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white24,
+                        color: Cores.texto24,
                       ),
                     ),
             ),

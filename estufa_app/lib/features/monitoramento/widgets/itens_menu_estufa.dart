@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../tema/cores.dart';
 
 /// Itens informativos do menu da estufa.
 ///
@@ -22,8 +23,8 @@ class TituloMenu extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Text(
         texto,
-        style: const TextStyle(
-          color: Colors.white38,
+        style: TextStyle(
+          color: Cores.texto38,
           fontSize: 11,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.2,
@@ -92,7 +93,7 @@ class ItemVigilancia extends StatelessWidget {
       ),
       subtitle: Text(
         legenda,
-        style: const TextStyle(color: Colors.white38, fontSize: 12),
+        style: TextStyle(color: Cores.texto38, fontSize: 12),
       ),
     );
   }
@@ -117,19 +118,19 @@ class ItemSireneDoAparelho extends StatelessWidget {
       // o mesmo assunto, então ícones diferentes sugeririam coisas diferentes.
       // Não muda com o estado, que já está escrito no título (e não existe
       // variante "campaign off" no Material).
-      leading: const Icon(Icons.campaign_outlined, color: Colors.white70),
+      leading: Icon(Icons.campaign_outlined, color: Cores.texto70),
       title: Text(
         ativa == null
             ? 'Sirene do aparelho'
             : 'Sirene do aparelho: ${ativa! ? 'ligada' : 'desligada'}',
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Cores.texto),
       ),
       subtitle: Text(
         ativa == null
             ? 'Aguardando o aparelho informar'
             : 'Para ligar e desligar, segure o botão do alarme no aparelho '
                   'por 3 s.',
-        style: const TextStyle(color: Colors.white38, fontSize: 12),
+        style: TextStyle(color: Cores.texto38, fontSize: 12),
       ),
     );
   }
