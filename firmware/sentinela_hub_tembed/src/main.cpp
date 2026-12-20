@@ -148,9 +148,13 @@ EstadoEstufa* localizar(uint64_t chipId, bool criar) {
   return livre;
 }
 
+// Estufa lembrada de antes de reiniciar, mas ainda nao ouvida: nao tem
+// leitura nenhuma e nao pode aparecer para o app como se tivesse.
+bool jaOuvida(const EstadoEstufa& e) { return e.usado && e.recebidoEmMs != 0; }
+
 EstadoEstufa* localizarPorId(const String& id) {
   for (auto& estufa : estufas) {
-    if (estufa.usado && idHardware(estufa.chipId) == id) return &estufa;
+    if (jaOuvida(estufa) && idHardware(estufa.chipId) == id) return &estufa;
   }
   return nullptr;
 }
@@ -443,9 +447,10 @@ bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
 // medir o sinal nos dois sentidos enquanto a tela de sinal esta aberta.
 void perguntarSinal(EstadoEstufa& e) {
   portENTER_CRITICAL(&mux);
-  const bool temMac = e.ultimoPacoteMs != 0 || e.recebidoEmMs != 0;
+  // MAC lembrado de antes de reiniciar tambem serve.
   uint8_t mac[6];
   memcpy(mac, e.mac, 6);
+  const bool temMac = (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]) != 0;
   const uint64_t chipId = e.chipId;
   const uint32_t id = ++proximoIdComando;
   e.idPing = id;
@@ -502,7 +507,7 @@ void rotaEstufas() {
   JsonDocument doc;
   JsonArray lista = doc["estufas"].to<JsonArray>();
   for (const auto& e : estufas) {
-    if (!e.usado) continue;
+    if (!jaOuvida(e)) continue;
     JsonObject item = lista.add<JsonObject>();
     item["idHardware"] = idHardware(e.chipId);
     item["nome"] = "Estufa " + idHardware(e.chipId).substring(12);
@@ -581,11 +586,13 @@ void rotaPagina() {
   String pagina = ESTILO_PAGINA;
   pagina += "<h1>Sentinela Hub</h1>";
   int total = 0;
-  for (const auto& e : estufas) total += e.usado ? 1 : 0;
+  for (const auto& e : estufas) total += jaOuvida(e) ? 1 : 0;
   pagina += "<p>" + String(total) + " estufa(s) encontrada(s). ";
   pagina += "<a href='/estufas'>Ver estufas (JSON)</a></p>";
   pagina += "<p><small>Bateria: " + escaparHtml(textoBateria) + ". Versao " +
-            VERSAO_HUB + ".</small></p>";
+            VERSAO_HUB + ". Radio: " + String(pacotesRecebidos) +
+            " pacotes desde que ligou (" + String(pacotesInvalidos) +
+            " recusados).</small></p>";
 
   pagina += "<h2>Wi-Fi da casa</h2>";
   if (WiFi.status() == WL_CONNECTED) {
@@ -887,12 +894,14 @@ void desenharInicio() {
   int mostradas = 0;
   for (const auto& e : estufas) {
     if (!e.usado) continue;
-    const bool on = millis() - e.recebidoEmMs <= SEM_SINAL_MS;
+    const bool on = jaOuvida(e) && millis() - e.recebidoEmMs <= SEM_SINAL_MS;
     online += on ? 1 : 0;
     if (mostradas++ >= 4) continue;
     lista += on ? "#9FE870 " LV_SYMBOL_OK "# " : "#F07070 " LV_SYMBOL_CLOSE "# ";
-    lista += nomeCurto(e.chipId) + "   " + String(e.temperaturaF) + " F   " +
-             String(e.umidade) + "%\n";
+    lista += nomeCurto(e.chipId) +
+             (jaOuvida(e) ? "   " + String(e.temperaturaF) + " F   " +
+                                String(e.umidade) + "%\n"
+                          : String("   ainda nao ouvida\n"));
   }
   if (total == 0) {
     lv_label_set_text(inicioResumo, "Procurando estufas...");
@@ -1088,6 +1097,58 @@ void atualizarTela() {
   mostrarPagina();
 }
 
+// Estufas ja ouvidas (chip e MAC) ficam gravadas: depois de reiniciar, a tela
+// de sinal ja existe e o Hub ja pergunta, mesmo antes de ouvir uma leitura.
+// E o caso de quem liga o Hub longe e anda procurando o lugar.
+struct EstufaGravada {
+  uint64_t chipId;
+  uint8_t mac[6];
+};
+
+void lembrarEstufas() {
+  if (!prefs.begin("sent-hub", true)) return;
+  EstufaGravada lista[MAX_ESTUFAS]{};
+  const size_t lidos = prefs.isKey("estufas")
+                           ? prefs.getBytes("estufas", lista, sizeof(lista))
+                           : 0;
+  prefs.end();
+  for (size_t i = 0; i < lidos / sizeof(EstufaGravada); ++i) {
+    EstadoEstufa* e = localizar(lista[i].chipId, true);
+    if (e != nullptr) memcpy(e->mac, lista[i].mac, 6);
+  }
+}
+
+void gravarEstufasSeMudou() {
+  static unsigned long ultima = 0;
+  if (millis() - ultima < 30000) return;
+  ultima = millis();
+  EstufaGravada lista[MAX_ESTUFAS]{};
+  size_t n = 0;
+  portENTER_CRITICAL(&mux);
+  for (const auto& e : estufas) {
+    if (!e.usado) continue;
+    lista[n].chipId = e.chipId;
+    memcpy(lista[n].mac, e.mac, 6);
+    ++n;
+  }
+  portEXIT_CRITICAL(&mux);
+  static EstufaGravada gravada[MAX_ESTUFAS]{};
+  static bool conferida = false;
+  if (!conferida) {
+    conferida = true;
+    if (prefs.begin("sent-hub", true)) {
+      if (prefs.isKey("estufas")) prefs.getBytes("estufas", gravada, sizeof(gravada));
+      prefs.end();
+    }
+  }
+  if (memcmp(lista, gravada, sizeof(lista)) == 0) return;
+  if (!prefs.begin("sent-hub", false)) return;
+  prefs.putBytes("estufas", lista, n * sizeof(EstufaGravada));
+  prefs.end();
+  memcpy(gravada, lista, sizeof(lista));
+  Serial.printf("[hub] %u estufa(s) gravada(s)\n", (unsigned)n);
+}
+
 void carregarConfig() {
   // Abra em leitura/escrita para criar o namespace no primeiro boot. Abrir
   // somente para leitura quando ele ainda nao existe gera NOT_FOUND no log.
@@ -1185,6 +1246,7 @@ void setup() {
   }
 
   carregarConfig();
+  lembrarEstufas();
   iniciarWifi();
   iniciarRadio();
 
@@ -1217,6 +1279,7 @@ void loop() {
   servidor.handleClient();
   responderLeituras();
   processarEventosRadio();
+  gravarEstufasSeMudou();
   anunciarHub();
   verificarBotaoLado();
   atualizarTela();
