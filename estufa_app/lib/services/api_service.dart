@@ -149,6 +149,17 @@ class ApiService {
 
   static bool _ehHub(String base) => enderecosDoHub.contains(base);
 
+  /// O Hub guarda a ultima leitura de cada estufa e continua servindo-a depois
+  /// que a estufa para de falar (sem luz, longe, desligada) - so a cor muda
+  /// para cinza, 45 s depois da ultima. Tratar isso como resposta escondia
+  /// justamente a queda: a tela congelava num numero velho, o monitor local nao
+  /// acusava "sem comunicacao" e a ponte repassava a leitura velha para a
+  /// nuvem, que tambem deixava de avisar. Leitura velha do Hub e estufa calada.
+  static bool leituraVelhaDoHub(Object? status) =>
+      status is Map &&
+      status['viaHub'] == true &&
+      status['corStatus'] == 'gray';
+
   /// A conexao ativa passa pelo hub (leitura repassada por ESP-NOW).
   bool get viaHub {
     final ativa = _baseUrlAtiva;
@@ -205,6 +216,12 @@ class ApiService {
     if (response?.statusCode == 200) {
       final dados = _decodificarMapa(response!.body);
       if (dados == null) return null;
+      if (leituraVelhaDoHub(dados['status'])) {
+        // A estufa calou e o Hub so repete o que ouviu por ultimo. Solta o Hub
+        // para a proxima leitura procurar outro caminho (a nuvem, se houver).
+        _abandonarConexaoLocal();
+        return null;
+      }
       _capturarIpReportado(dados);
       if (!_capturarIdHardwareLocal(dados)) {
         // Aparelho errado no endereco desta estufa: melhor ficar sem leitura do
@@ -954,6 +971,9 @@ class ApiService {
           .get(Uri.parse('$base$caminho'), headers: _headers())
           .timeout(timeout);
       if (response.statusCode == 200 && _pareceSentinela(response.body)) {
+        if (leituraVelhaDoHub(_decodificarMapa(response.body)?['status'])) {
+          return false;
+        }
         return !_respondeuOutroAparelho(response.body);
       }
     } catch (_) {
