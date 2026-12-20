@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <atomic>
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <LilyGoLib.h>
@@ -19,7 +20,12 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.2.2";
+constexpr char VERSAO_HUB[] = "hub-0.3.0";
+// Leituras da estufa chegam a cada 10 s; na tela de sinal o Hub pergunta a
+// cada 1,5 s para a medida andar junto com quem esta procurando o lugar.
+constexpr uint32_t PING_SINAL_MS = 1500;
+constexpr uint8_t JANELA_PING = 10;
+constexpr uint8_t JANELA_RSSI = 5;
 // Canal de reserva da rede da propriedade. Quando o Hub ainda nao tem as
 // credenciais do roteador, precisa permanecer no mesmo canal da estufa para o
 // ESP-NOW funcionar. Ao conectar no Wi-Fi salvo, o ESP32 acompanha o canal do
@@ -47,6 +53,35 @@ struct EstadoEstufa {
   bool gravarSdPendente = false;
   unsigned long recebidoEmMs = 0;
   unsigned long enviadoNuvemEmMs = 0;
+  // Sinal: o de QUALQUER pacote da estufa (leitura ou resposta), para a tela
+  // de posicionamento. Media dos ultimos, porque um so pula muito.
+  int rssiRecentes[JANELA_RSSI]{};
+  uint8_t nRssi = 0;
+  uint8_t idxRssi = 0;
+  unsigned long ultimoPacoteMs = 0;
+  // Perguntas da tela de sinal: quantas das ultimas foram respondidas.
+  uint32_t idPing = 0;
+  bool pingOk[JANELA_PING]{};
+  uint8_t idxPing = 0;
+  uint8_t nPing = 0;
+  // Ultimo comando de verdade (do app), para a tela mostrar se aplicou.
+  uint32_t idComandoPendente = 0;
+  char comandoPendente[40]{};
+  bool estavaOnline = false;
+};
+
+// Confirmacao de comando que chegou pelo radio; o registro e do laco.
+struct ConfirmacaoRecebida {
+  uint64_t chipId;
+  uint32_t idComando;
+  uint8_t aplicado;
+  uint8_t codigo;
+};
+
+struct Evento {
+  unsigned long ms = 0;
+  time_t hora = 0;
+  char texto[44]{};
 };
 
 EstadoEstufa estufas[MAX_ESTUFAS];
@@ -58,10 +93,43 @@ uint32_t pacotesInvalidos = 0;
 int ultimoTamanho = 0;
 uint8_t ultimoMac[6]{};
 int ultimoRssi = 0;
+ConfirmacaoRecebida filaConfirmacoes[4];
+uint8_t nFilaConfirmacoes = 0;
+Evento eventos[8];
+uint8_t nEventos = 0;
+String textoBateria = "";
+
+// Telas: 0 = inicio; depois, para cada estufa, sinal e leituras.
+int paginaTela = 0;
+std::atomic<int> passosGiro{0};
+std::atomic<int> cliquesGiro{0};
 lv_obj_t* titulo = nullptr;
-lv_obj_t* resumo = nullptr;
-lv_obj_t* rodape = nullptr;
+lv_obj_t* indicePagina = nullptr;
 lv_obj_t* bateria = nullptr;
+lv_obj_t* painelInicio = nullptr;
+lv_obj_t* inicioResumo = nullptr;
+lv_obj_t* inicioLista = nullptr;
+lv_obj_t* inicioRodape = nullptr;
+lv_obj_t* painelSinal = nullptr;
+lv_obj_t* sinalDbm = nullptr;
+lv_obj_t* sinalQualidade = nullptr;
+lv_obj_t* sinalBarra = nullptr;
+lv_obj_t* sinalDetalhe = nullptr;
+lv_obj_t* painelLeituras = nullptr;
+lv_obj_t* leituraTemp = nullptr;
+lv_obj_t* leituraAjuste = nullptr;
+lv_obj_t* leituraLinhas = nullptr;
+lv_obj_t* leituraEventos = nullptr;
+lv_obj_t* avisoTela = nullptr;
+lv_obj_t* telaMenu = nullptr;
+// Menu de comandos do botao do meio.
+enum class Menu : uint8_t { fechado, lista, ajuste, umidade };
+Menu menu = Menu::fechado;
+int itemMenu = 0;
+int valorEditado = 0;
+std::atomic<int> voltasPedidas{0};
+uint64_t chipMenu = 0;
+unsigned long menuMexidoEm = 0;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
 String wifiSsid;
@@ -89,9 +157,13 @@ EstadoEstufa* localizar(uint64_t chipId, bool criar) {
   return livre;
 }
 
+// Estufa lembrada de antes de reiniciar, mas ainda nao ouvida: nao tem
+// leitura nenhuma e nao pode aparecer para o app como se tivesse.
+bool jaOuvida(const EstadoEstufa& e) { return e.usado && e.recebidoEmMs != 0; }
+
 EstadoEstufa* localizarPorId(const String& id) {
   for (auto& estufa : estufas) {
-    if (estufa.usado && idHardware(estufa.chipId) == id) return &estufa;
+    if (jaOuvida(estufa) && idHardware(estufa.chipId) == id) return &estufa;
   }
   return nullptr;
 }
@@ -176,6 +248,15 @@ void anexarSd(const EstadoEstufa& e) {
   arquivo.close();
 }
 
+// Chamado com o mux preso.
+void anotarSinal(EstadoEstufa* e, int rssi) {
+  if (e == nullptr || rssi == 0) return;
+  e->rssiRecentes[e->idxRssi] = rssi;
+  e->idxRssi = (e->idxRssi + 1) % JANELA_RSSI;
+  if (e->nRssi < JANELA_RSSI) ++e->nRssi;
+  e->ultimoPacoteMs = millis();
+}
+
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 void aoReceber(const esp_now_recv_info_t* info, const uint8_t* dados,
                int tamanho) {
@@ -205,6 +286,7 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     }
     portENTER_CRITICAL(&mux);
     EstadoEstufa* e = localizar(pacote.cabecalho.chipId, true);
+    anotarSinal(e, rssi);
     // Confirme tambem uma repeticao valida. Ela normalmente significa que a
     // leitura chegou, mas a confirmacao anterior se perdeu; sem responder de
     // novo a estufa fica presa reenviando o mesmo pacote.
@@ -229,6 +311,31 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
       e->gravarSdPendente = true;
     }
     portEXIT_CRITICAL(&mux);
+  } else if (tamanho == sizeof(Confirmacao)) {
+    // A estufa responde todo comando, inclusive a pergunta vazia da tela de
+    // sinal. Antes o Hub descartava essas respostas.
+    Confirmacao resposta{};
+    memcpy(&resposta, dados, sizeof(resposta));
+    if (!valido(resposta, Tipo::confirmacao)) {
+      portENTER_CRITICAL(&mux);
+      ++pacotesInvalidos;
+      portEXIT_CRITICAL(&mux);
+      return;
+    }
+    portENTER_CRITICAL(&mux);
+    EstadoEstufa* e = localizar(resposta.cabecalho.chipId, false);
+    if (e != nullptr) {
+      anotarSinal(e, rssi);
+      if (resposta.idComando != 0 && resposta.idComando == e->idPing) {
+        e->pingOk[(e->idxPing + JANELA_PING - 1) % JANELA_PING] = true;
+        e->idPing = 0;
+      } else if (resposta.idComando != 0 && nFilaConfirmacoes < 4) {
+        filaConfirmacoes[nFilaConfirmacoes++] = {
+            resposta.cabecalho.chipId, resposta.idComando, resposta.aplicado,
+            resposta.codigo};
+      }
+    }
+    portEXIT_CRITICAL(&mux);
   }
 }
 
@@ -241,7 +348,54 @@ void garantirPeer(const uint8_t* mac) {
   esp_now_add_peer(&peer);
 }
 
-bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
+// Historico curto para a tela de leituras. So do laco (usa snprintf).
+void registrarEvento(const char* formato, ...) {
+  if (nEventos == 8) {
+    memmove(&eventos[0], &eventos[1], sizeof(Evento) * 7);
+    --nEventos;
+  }
+  Evento& ev = eventos[nEventos++];
+  ev.ms = millis();
+  ev.hora = time(nullptr);
+  va_list args;
+  va_start(args, formato);
+  vsnprintf(ev.texto, sizeof(ev.texto), formato, args);
+  va_end(args);
+  Serial.printf("[hub] evento: %s\n", ev.texto);
+}
+
+String nomeCurto(uint64_t chipId) {
+  char buffer[16];
+  snprintf(buffer, sizeof(buffer), "Estufa %06llX",
+           static_cast<unsigned long long>(chipId & 0xFFFFFF));
+  return String(buffer);
+}
+
+void descreverComando(const Comando& c, char* saida, size_t tamanho) {
+  saida[0] = 0;
+  auto juntar = [&](const char* parte) {
+    if (saida[0]) strlcat(saida, ", ", tamanho);
+    strlcat(saida, parte, tamanho);
+  };
+  char parte[24];
+  if (c.mascara & alterarTemperatura) {
+    snprintf(parte, sizeof(parte), "ajuste %d F", c.temperaturaAlvoF);
+    juntar(parte);
+  }
+  if (c.mascara & alterarUmidade) {
+    snprintf(parte, sizeof(parte), "umidade %d%%", c.umidadeAlvo);
+    juntar(parte);
+  }
+  if (c.mascara & alterarSilencio) juntar(c.silenciar ? "silenciar" : "tirar silencio");
+  if (c.mascara & alterarBuzzer) juntar(c.buzzerAtivo ? "som ligado" : "som desligado");
+  if (c.mascara & alterarTravaVentoinha)
+    juntar(c.ventoinhaBloqueada ? "travar ventoinha" : "destravar ventoinha");
+  if (c.mascara & alterarVentoinhaAtiva)
+    juntar(c.ventoinhaAtiva ? "ventoinha auto" : "ventoinha desligada");
+}
+
+bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada,
+                   const char* origem = "App:") {
   Comando comando{};
   comando.cabecalho.tipo = Tipo::comando;
   comando.cabecalho.sequencia = ++proximoIdComando;
@@ -286,15 +440,84 @@ bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
   if (comando.mascara == 0) return false;
   assinar(comando);
   garantirPeer(e.mac);
-  return esp_now_send(e.mac, reinterpret_cast<const uint8_t*>(&comando),
-                      sizeof(comando)) == ESP_OK;
+  const bool enviado =
+      esp_now_send(e.mac, reinterpret_cast<const uint8_t*>(&comando),
+                   sizeof(comando)) == ESP_OK;
+  char texto[40];
+  descreverComando(comando, texto, sizeof(texto));
+  portENTER_CRITICAL(&mux);
+  e.idComandoPendente = enviado ? comando.idComando : 0;
+  strlcpy(e.comandoPendente, texto, sizeof(e.comandoPendente));
+  portEXIT_CRITICAL(&mux);
+  registrarEvento("%s %s", enviado ? origem : "Falhou:", texto);
+  return enviado;
+}
+
+// Pergunta vazia (mascara 0): a estufa nao muda nada, so responde. Serve para
+// medir o sinal nos dois sentidos enquanto a tela de sinal esta aberta.
+void perguntarSinal(EstadoEstufa& e) {
+  portENTER_CRITICAL(&mux);
+  // MAC lembrado de antes de reiniciar tambem serve.
+  uint8_t mac[6];
+  memcpy(mac, e.mac, 6);
+  const bool temMac = (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]) != 0;
+  const uint64_t chipId = e.chipId;
+  const uint32_t id = ++proximoIdComando;
+  e.idPing = id;
+  e.pingOk[e.idxPing] = false;
+  e.idxPing = (e.idxPing + 1) % JANELA_PING;
+  if (e.nPing < JANELA_PING) ++e.nPing;
+  portEXIT_CRITICAL(&mux);
+  if (!temMac) return;
+  Comando pergunta{};
+  pergunta.cabecalho.tipo = Tipo::comando;
+  pergunta.cabecalho.sequencia = id;
+  pergunta.cabecalho.chipId = chipId;
+  pergunta.idComando = id;
+  pergunta.mascara = 0;
+  assinar(pergunta);
+  garantirPeer(mac);
+  esp_now_send(mac, reinterpret_cast<const uint8_t*>(&pergunta),
+               sizeof(pergunta));
+}
+
+// Confirmacoes de comandos do app e mudancas de online, no historico.
+void processarEventosRadio() {
+  ConfirmacaoRecebida fila[4];
+  portENTER_CRITICAL(&mux);
+  const uint8_t n = nFilaConfirmacoes;
+  memcpy(fila, filaConfirmacoes, sizeof(fila));
+  nFilaConfirmacoes = 0;
+  portEXIT_CRITICAL(&mux);
+  for (uint8_t i = 0; i < n; ++i) {
+    EstadoEstufa* e = localizar(fila[i].chipId, false);
+    if (e == nullptr) continue;
+    char texto[40] = "comando";
+    portENTER_CRITICAL(&mux);
+    const bool eDoApp = fila[i].idComando == e->idComandoPendente;
+    if (eDoApp) {
+      strlcpy(texto, e->comandoPendente, sizeof(texto));
+      e->idComandoPendente = 0;
+    }
+    portEXIT_CRITICAL(&mux);
+    if (!eDoApp) continue;
+    registrarEvento("%s %s", fila[i].aplicado ? "Aplicado:" : "Ignorado:", texto);
+  }
+  for (auto& e : estufas) {
+    if (!e.usado || e.recebidoEmMs == 0) continue;
+    const bool online = millis() - e.recebidoEmMs <= SEM_SINAL_MS;
+    if (online == e.estavaOnline) continue;
+    e.estavaOnline = online;
+    registrarEvento("%s %s", nomeCurto(e.chipId).c_str(),
+                    online ? "ouvida" : "sem sinal");
+  }
 }
 
 void rotaEstufas() {
   JsonDocument doc;
   JsonArray lista = doc["estufas"].to<JsonArray>();
   for (const auto& e : estufas) {
-    if (!e.usado) continue;
+    if (!jaOuvida(e)) continue;
     JsonObject item = lista.add<JsonObject>();
     item["idHardware"] = idHardware(e.chipId);
     item["nome"] = "Estufa " + idHardware(e.chipId).substring(12);
@@ -373,9 +596,13 @@ void rotaPagina() {
   String pagina = ESTILO_PAGINA;
   pagina += "<h1>Sentinela Hub</h1>";
   int total = 0;
-  for (const auto& e : estufas) total += e.usado ? 1 : 0;
+  for (const auto& e : estufas) total += jaOuvida(e) ? 1 : 0;
   pagina += "<p>" + String(total) + " estufa(s) encontrada(s). ";
   pagina += "<a href='/estufas'>Ver estufas (JSON)</a></p>";
+  pagina += "<p><small>Bateria: " + escaparHtml(textoBateria) + ". Versao " +
+            VERSAO_HUB + ". Radio: " + String(pacotesRecebidos) +
+            " pacotes desde que ligou (" + String(pacotesInvalidos) +
+            " recusados).</small></p>";
 
   pagina += "<h2>Wi-Fi da casa</h2>";
   if (WiFi.status() == WL_CONNECTED) {
@@ -488,9 +715,9 @@ void responderLeituras() {
   }
 }
 
-// Canto de cima, a direita: icone em 5 niveis, porcentagem e raio quando
-// carregando. Le o medidor BQ27220 e o carregador BQ25896 a cada 5 s; a
-// leitura e por I2C e nao precisa ser mais frequente que isso.
+// Canto de cima, a direita. Na bateria: icone e porcentagem (vermelho abaixo
+// de 15%). No USB: o simbolo do USB e, com bateria, a carga com um raio. Le o
+// medidor BQ27220 e o carregador BQ25896 a cada 5 s, por I2C.
 void atualizarBateria() {
   static unsigned long ultima = 0;
   static int ultimoPctValido = -1;
@@ -499,67 +726,612 @@ void atualizarBateria() {
 
   LilyGoPowerSnapshot energia{};
   const bool snapshotOk = instance.readPowerSnapshot(energia);
-  const bool bateriaValida =
-      snapshotOk && energia.batteryPercent.valid &&
-      (!energia.batteryPresentValid || energia.batteryPresent);
-  if (bateriaValida) {
+  const bool temBateria =
+      snapshotOk && (!energia.batteryPresentValid || energia.batteryPresent);
+  const bool noUsb = snapshotOk && energia.vbusPresent;
+  if (temBateria && energia.batteryPercent.valid &&
+      energia.batteryPercent.value >= 0 && energia.batteryPercent.value <= 100) {
     ultimoPctValido = (int)(energia.batteryPercent.value + 0.5f);
-  } else if (ultimoPctValido < 0) {
-    // Nunca houve uma leitura valida: provavelmente esta ligado apenas no USB.
-    lv_label_set_text(bateria,
-                      snapshotOk && energia.vbusPresent ? LV_SYMBOL_USB : "");
-    return;
+  } else if (temBateria && energia.batteryMv.valid &&
+             energia.batteryMv.value > 2500) {
+    // Medidor sem porcentagem (acontece logo depois de ligar): estima pela
+    // tensao, 3,30 V vazia a 4,15 V cheia. Grosseiro, mas melhor que nada.
+    const float v = energia.batteryMv.value;
+    ultimoPctValido = constrain((int)((v - 3300.0f) / 8.5f), 0, 100);
   }
 
-  // Ao retirar o USB, o BQ27220 pode devolver uma leitura invalida por um
-  // ciclo. Manter o ultimo valor evita que o indicador suma por 5 segundos.
-  int pct = ultimoPctValido;
-  if (pct < 0) pct = 0;
-  if (pct > 100) pct = 100;
+  if (ultimoPctValido < 0) {
+    lv_label_set_text(bateria, noUsb ? LV_SYMBOL_USB : "");
+    textoBateria = noUsb ? "no USB, sem leitura da bateria" : "sem leitura";
+    return;
+  }
+  const int pct = constrain(ultimoPctValido, 0, 100);
   const char* icone = pct >= 90   ? LV_SYMBOL_BATTERY_FULL
                       : pct >= 65 ? LV_SYMBOL_BATTERY_3
                       : pct >= 40 ? LV_SYMBOL_BATTERY_2
                       : pct >= 15 ? LV_SYMBOL_BATTERY_1
                                   : LV_SYMBOL_BATTERY_EMPTY;
-  const char* raio = energia.charging ? LV_SYMBOL_CHARGE " " : "";
-  lv_label_set_text_fmt(bateria, "%s%s %d%%", raio, icone, pct);
+  if (noUsb) {
+    lv_label_set_text_fmt(bateria, "%s %s %d%%", LV_SYMBOL_USB,
+                          energia.charging ? LV_SYMBOL_CHARGE : icone, pct);
+  } else {
+    lv_label_set_text_fmt(bateria, "%s %d%%", icone, pct);
+  }
+  textoBateria = String(pct) + "% " +
+                 (noUsb ? (energia.charging ? "(carregando no USB)" : "(no USB)")
+                        : "(na bateria)");
 
   static int pctAnterior = -1;
-  static bool carregandoAntes = false;
-  if (pct != pctAnterior || energia.charging != carregandoAntes) {
+  static bool usbAntes = false;
+  if (pct != pctAnterior || noUsb != usbAntes) {
     pctAnterior = pct;
-    carregandoAntes = energia.charging;
-    Serial.printf("[hub] bateria: %d%% %s (USB %s)\n", pct,
-                  energia.charging ? "carregando" : "sem carregar",
-                  energia.vbusPresent ? "ligado" : "desligado");
+    usbAntes = noUsb;
+    Serial.printf("[hub] bateria: %d%% %s, %.0f mV\n", pct,
+                  noUsb ? "no USB" : "na bateria",
+                  energia.batteryMv.valid ? energia.batteryMv.value : 0.0f);
   }
-
-  lv_color_t cor = energia.charging ? lv_palette_main(LV_PALETTE_GREEN)
-                   : pct < 15       ? lv_palette_main(LV_PALETTE_RED)
-                                    : lv_color_white();
+  lv_color_t cor = noUsb      ? lv_palette_main(LV_PALETTE_GREEN)
+                   : pct < 15 ? lv_palette_main(LV_PALETTE_RED)
+                   : pct < 30 ? lv_palette_main(LV_PALETTE_AMBER)
+                              : lv_color_white();
   lv_obj_set_style_text_color(bateria, cor, 0);
+}
+
+// ---------------------------------------------------------------- telas
+
+const lv_color_t COR_FUNDO = lv_color_hex(0x000000);
+const lv_color_t COR_TEXTO = lv_color_hex(0xEEEEEE);
+const lv_color_t COR_APAGADA = lv_color_hex(0x8A8F98);
+const lv_color_t COR_VERDE = lv_color_hex(0x9FE870);
+const lv_color_t COR_AMARELA = lv_color_hex(0xF0B45A);
+const lv_color_t COR_VERMELHA = lv_color_hex(0xF07070);
+
+lv_obj_t* criarRotulo(lv_obj_t* pai, const lv_font_t* fonte, lv_color_t cor) {
+  lv_obj_t* r = lv_label_create(pai);
+  lv_obj_set_style_text_font(r, fonte, 0);
+  lv_obj_set_style_text_color(r, cor, 0);
+  lv_label_set_text(r, "");
+  return r;
+}
+
+lv_obj_t* criarPainel() {
+  lv_obj_t* p = lv_obj_create(lv_screen_active());
+  lv_obj_remove_style_all(p);
+  lv_obj_set_size(p, 320, 148);
+  lv_obj_align(p, LV_ALIGN_BOTTOM_MID, 0, 0);
+  lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+  return p;
+}
+
+void montarTelas() {
+  lv_obj_t* tela = lv_screen_active();
+  lv_obj_set_style_bg_color(tela, COR_FUNDO, 0);
+  lv_obj_set_style_bg_opa(tela, LV_OPA_COVER, 0);
+  lv_obj_set_style_text_color(tela, COR_TEXTO, 0);
+
+  titulo = criarRotulo(tela, &lv_font_montserrat_14, COR_VERDE);
+  lv_obj_align(titulo, LV_ALIGN_TOP_LEFT, 8, 4);
+  lv_label_set_text(titulo, "SENTINELA HUB");
+  indicePagina = criarRotulo(tela, &lv_font_montserrat_12, COR_APAGADA);
+  lv_obj_align(indicePagina, LV_ALIGN_TOP_MID, 30, 6);
+  bateria = criarRotulo(tela, &lv_font_montserrat_14, COR_TEXTO);
+  lv_obj_align(bateria, LV_ALIGN_TOP_RIGHT, -8, 4);
+
+  painelInicio = criarPainel();
+  inicioResumo = criarRotulo(painelInicio, &lv_font_montserrat_18, COR_TEXTO);
+  lv_obj_align(inicioResumo, LV_ALIGN_TOP_LEFT, 10, 2);
+  lv_label_set_text(inicioResumo, "Procurando estufas...");
+  inicioLista = criarRotulo(painelInicio, &lv_font_montserrat_14, COR_TEXTO);
+  lv_obj_align(inicioLista, LV_ALIGN_TOP_LEFT, 10, 30);
+  lv_label_set_recolor(inicioLista, true);
+  inicioRodape = criarRotulo(painelInicio, &lv_font_montserrat_12, COR_APAGADA);
+  lv_obj_align(inicioRodape, LV_ALIGN_BOTTOM_LEFT, 10, -4);
+  lv_label_set_text(inicioRodape, "Iniciando rede...");
+
+  painelSinal = criarPainel();
+  sinalDbm = criarRotulo(painelSinal, &lv_font_montserrat_28, COR_TEXTO);
+  lv_obj_align(sinalDbm, LV_ALIGN_TOP_LEFT, 10, 2);
+  sinalQualidade = criarRotulo(painelSinal, &lv_font_montserrat_20, COR_TEXTO);
+  lv_obj_align(sinalQualidade, LV_ALIGN_TOP_RIGHT, -10, 8);
+  sinalBarra = lv_bar_create(painelSinal);
+  lv_obj_set_size(sinalBarra, 300, 12);
+  lv_obj_align(sinalBarra, LV_ALIGN_TOP_MID, 0, 42);
+  lv_bar_set_range(sinalBarra, 0, 100);
+  lv_obj_set_style_bg_color(sinalBarra, lv_color_hex(0x262A31), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(sinalBarra, LV_OPA_COVER, LV_PART_MAIN);
+  sinalDetalhe = criarRotulo(painelSinal, &lv_font_montserrat_14, COR_TEXTO);
+  lv_obj_align(sinalDetalhe, LV_ALIGN_TOP_LEFT, 10, 62);
+
+  painelLeituras = criarPainel();
+  leituraTemp = criarRotulo(painelLeituras, &lv_font_montserrat_28, COR_TEXTO);
+  lv_obj_align(leituraTemp, LV_ALIGN_TOP_LEFT, 10, 0);
+  leituraAjuste = criarRotulo(painelLeituras, &lv_font_montserrat_14, COR_APAGADA);
+  lv_obj_align(leituraAjuste, LV_ALIGN_TOP_RIGHT, -10, 4);
+  leituraLinhas = criarRotulo(painelLeituras, &lv_font_montserrat_14, COR_TEXTO);
+  lv_obj_align(leituraLinhas, LV_ALIGN_TOP_LEFT, 10, 34);
+  lv_label_set_recolor(leituraLinhas, true);
+  leituraEventos = criarRotulo(painelLeituras, &lv_font_montserrat_12, COR_APAGADA);
+  lv_obj_align(leituraEventos, LV_ALIGN_TOP_LEFT, 10, 88);
+
+  telaMenu = lv_label_create(tela);
+  lv_obj_set_size(telaMenu, 320, 170);
+  lv_obj_align(telaMenu, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_set_style_bg_color(telaMenu, COR_FUNDO, 0);
+  lv_obj_set_style_bg_opa(telaMenu, LV_OPA_COVER, 0);
+  lv_obj_set_style_text_font(telaMenu, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_pad_all(telaMenu, 10, 0);
+  lv_label_set_recolor(telaMenu, true);
+  lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+
+  avisoTela = lv_label_create(tela);
+  lv_obj_set_size(avisoTela, 320, 170);
+  lv_obj_align(avisoTela, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_set_style_bg_color(avisoTela, COR_FUNDO, 0);
+  lv_obj_set_style_bg_opa(avisoTela, LV_OPA_COVER, 0);
+  lv_obj_set_style_text_font(avisoTela, &lv_font_montserrat_20, 0);
+  lv_obj_set_style_text_align(avisoTela, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_pad_top(avisoTela, 50, 0);
+  lv_obj_add_flag(avisoTela, LV_OBJ_FLAG_HIDDEN);
+}
+
+int estufasUsadas() {
+  int n = 0;
+  for (const auto& e : estufas) n += e.usado ? 1 : 0;
+  return n;
+}
+
+EstadoEstufa* estufaDaPagina(int p) {
+  if (p <= 0) return nullptr;
+  int k = (p - 1) / 2;
+  for (auto& e : estufas) {
+    if (!e.usado) continue;
+    if (k-- == 0) return &e;
+  }
+  return nullptr;
+}
+
+String haQuanto(unsigned long desdeMs) {
+  const unsigned long s = (millis() - desdeMs) / 1000;
+  if (s < 60) return String(s) + " s";
+  if (s < 3600) return String(s / 60) + " min";
+  return String(s / 3600) + " h";
+}
+
+// Faixas do ESP-NOW: abaixo de -85 dBm ja se perde boa parte; a -94 (o que a
+// estufa da Bay mostrou em 20/12) chegava menos da metade.
+const char* qualidadeSinal(int rssi, lv_color_t& cor) {
+  if (rssi >= -70) { cor = COR_VERDE; return "Otimo"; }
+  if (rssi >= -78) { cor = COR_VERDE; return "Bom"; }
+  if (rssi >= -85) { cor = COR_AMARELA; return "Fraco"; }
+  cor = COR_VERMELHA;
+  return "Ruim";
+}
+
+void desenharInicio() {
+  const int total = estufasUsadas();
+  int online = 0;
+  String lista;
+  int mostradas = 0;
+  for (const auto& e : estufas) {
+    if (!e.usado) continue;
+    const bool on = jaOuvida(e) && millis() - e.recebidoEmMs <= SEM_SINAL_MS;
+    online += on ? 1 : 0;
+    if (mostradas++ >= 4) continue;
+    lista += on ? "#9FE870 " LV_SYMBOL_OK "# " : "#F07070 " LV_SYMBOL_CLOSE "# ";
+    lista += nomeCurto(e.chipId) +
+             (jaOuvida(e) ? "   " + String(e.temperaturaF) + " F   " +
+                                String(e.umidade) + "%\n"
+                          : String("   ainda nao ouvida\n"));
+  }
+  if (total == 0) {
+    lv_label_set_text(inicioResumo, "Procurando estufas...");
+    lista = "Nenhuma estufa ouvida ainda.\nO Hub precisa estar no mesmo\ncanal "
+            "do Wi-Fi das estufas.";
+  } else {
+    lv_label_set_text_fmt(inicioResumo, "%d estufa(s), %d no ar", total, online);
+  }
+  lv_label_set_text(inicioLista, lista.c_str());
+  const bool casa = WiFi.status() == WL_CONNECTED;
+  const String ip = casa ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
+  lv_label_set_text_fmt(inicioRodape, "%s  %s   SD %s\nGire o botao: sinal e leituras",
+                        casa ? "Wi-Fi da casa" : "Rede propria", ip.c_str(),
+                        sdOk ? "ok" : "ausente");
+}
+
+void desenharSinal(EstadoEstufa& e) {
+  portENTER_CRITICAL(&mux);
+  int soma = 0;
+  const uint8_t n = e.nRssi;
+  for (uint8_t i = 0; i < n; ++i) soma += e.rssiRecentes[i];
+  const unsigned long ultimo = e.ultimoPacoteMs;
+  uint8_t respondidas = 0;
+  const uint8_t perguntas = e.nPing;
+  for (uint8_t i = 0; i < perguntas; ++i) respondidas += e.pingOk[i] ? 1 : 0;
+  // A ultima pergunta ainda pode estar a caminho: nao conta como perdida.
+  const uint8_t contadas =
+      perguntas > 0 && e.idPing != 0 ? perguntas - 1 : perguntas;
+  portEXIT_CRITICAL(&mux);
+
+  lv_label_set_text_fmt(titulo, "SINAL  %s", nomeCurto(e.chipId).c_str());
+  const bool semSinal = n == 0 || millis() - ultimo > 15000;
+  if (semSinal) {
+    lv_label_set_text(sinalDbm, "-- dBm");
+    lv_label_set_text(sinalQualidade, "Sem sinal");
+    lv_obj_set_style_text_color(sinalQualidade, COR_VERMELHA, 0);
+    lv_bar_set_value(sinalBarra, 0, LV_ANIM_OFF);
+  } else {
+    const int media = soma / n;
+    lv_color_t cor;
+    const char* nome = qualidadeSinal(media, cor);
+    lv_label_set_text_fmt(sinalDbm, "%d dBm", media);
+    lv_label_set_text(sinalQualidade, nome);
+    lv_obj_set_style_text_color(sinalQualidade, cor, 0);
+    lv_obj_set_style_bg_color(sinalBarra, cor, LV_PART_INDICATOR);
+    lv_bar_set_value(sinalBarra, constrain((media + 100) * 2, 0, 100),
+                     LV_ANIM_ON);
+  }
+  String detalhe = "Respostas: ";
+  detalhe += contadas == 0 ? String("medindo...")
+                           : String(respondidas) + " de " + String(contadas);
+  detalhe += "\nUltimo pacote: ";
+  detalhe += ultimo == 0 ? String("nenhum") : "ha " + haQuanto(ultimo);
+  detalhe += "\nBom acima de -78 dBm e 9 de 10.";
+  lv_label_set_text(sinalDetalhe, detalhe.c_str());
+}
+
+void desenharLeituras(EstadoEstufa& e) {
+  portENTER_CRITICAL(&mux);
+  const EstadoEstufa c = e;
+  portEXIT_CRITICAL(&mux);
+  lv_label_set_text_fmt(titulo, "LEITURAS  %s", nomeCurto(c.chipId).c_str());
+  const bool on = c.recebidoEmMs != 0 && millis() - c.recebidoEmMs <= SEM_SINAL_MS;
+  lv_label_set_text_fmt(leituraTemp, "%d F", c.temperaturaF);
+  lv_obj_set_style_text_color(leituraTemp, on ? COR_TEXTO : COR_APAGADA, 0);
+  lv_label_set_text_fmt(leituraAjuste, "ajuste %d F\numidade %d%% / %d%%",
+                        c.temperaturaAlvoF, c.umidade, c.umidadeAlvo);
+
+  String linhas;
+  if (c.flags & FlagsLeitura::alertaIncendio) linhas += "#F07070 INCENDIO#  ";
+  if (c.flags & FlagsLeitura::alertaTemperatura) linhas += "#F0B45A Fora do ajuste#  ";
+  if (c.flags & FlagsLeitura::sensorTemperaturaMudo) linhas += "#F07070 Sensor mudo#  ";
+  if (c.flags & FlagsLeitura::ventoinhaBloqueada) linhas += "Ventoinha travada";
+  else if (!(c.flags & FlagsLeitura::ventoinhaAtiva)) linhas += "Ventoinha desligada";
+  else linhas += (c.flags & FlagsLeitura::ventoinhaLigada) ? "#9FE870 Ventoinha ligando#"
+                                                           : "Ventoinha parada";
+  if (c.flags & FlagsLeitura::buzzerSilenciado) linhas += "  Silencio";
+  linhas += "\n";
+  linhas += c.recebidoEmMs == 0 ? String("Sem leitura ainda")
+                                : "Leitura ha " + haQuanto(c.recebidoEmMs);
+  if (!on && c.recebidoEmMs != 0) linhas += "  #F07070 (sem sinal)#";
+  lv_label_set_text(leituraLinhas, linhas.c_str());
+
+  String historico;
+  const int inicio = nEventos > 4 ? nEventos - 4 : 0;
+  for (int i = nEventos - 1; i >= inicio; --i) {
+    char quando[12];
+    struct tm t;
+    if (eventos[i].hora > 1700000000 && localtime_r(&eventos[i].hora, &t)) {
+      strftime(quando, sizeof(quando), "%H:%M", &t);
+    } else {
+      snprintf(quando, sizeof(quando), "%s", haQuanto(eventos[i].ms).c_str());
+    }
+    historico += String(quando) + "  " + eventos[i].texto + "\n";
+  }
+  if (historico.isEmpty()) historico = "Nenhum comando pelo Hub ainda.";
+  lv_label_set_text(leituraEventos, historico.c_str());
+}
+
+void mostrarPagina() {
+  const int total = 1 + 2 * estufasUsadas();
+  if (paginaTela >= total) paginaTela = 0;
+  if (paginaTela < 0) paginaTela = total - 1;
+  EstadoEstufa* e = estufaDaPagina(paginaTela);
+  const bool sinal = e != nullptr && paginaTela % 2 == 1;
+  const bool leituras = e != nullptr && paginaTela % 2 == 0;
+  lv_obj_add_flag(painelInicio, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(painelSinal, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(painelLeituras, LV_OBJ_FLAG_HIDDEN);
+  if (sinal) {
+    lv_obj_remove_flag(painelSinal, LV_OBJ_FLAG_HIDDEN);
+    desenharSinal(*e);
+  } else if (leituras) {
+    lv_obj_remove_flag(painelLeituras, LV_OBJ_FLAG_HIDDEN);
+    desenharLeituras(*e);
+  } else {
+    lv_obj_remove_flag(painelInicio, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(titulo, "SENTINELA HUB");
+    desenharInicio();
+  }
+  lv_label_set_text_fmt(indicePagina, total > 1 ? "%d/%d" : "", paginaTela + 1, total);
+}
+
+// ------------------------------------------------------- comandos pelo Hub
+
+enum ItemMenu { itemAjuste, itemUmidade, itemSilencio, itemVentoinha, itemVoltar };
+constexpr int N_ITENS_MENU = 5;
+
+long long agoraEpochMs() {
+  const time_t t = time(nullptr);
+  // Sem relogio (sem internet), 0: a estufa usa o horario dela.
+  return t > 1700000000 ? static_cast<long long>(t) * 1000LL : 0;
+}
+
+String nomeItem(int i, const EstadoEstufa& e) {
+  switch (i) {
+    case itemAjuste: return "Mudar ajuste (" + String(e.temperaturaAlvoF) + " F)";
+    case itemUmidade: return "Mudar umidade (" + String(e.umidadeAlvo) + "%)";
+    case itemSilencio:
+      return (e.flags & FlagsLeitura::buzzerSilenciado) ? "Tirar silencio"
+                                                        : "Silenciar alarme";
+    case itemVentoinha:
+      return (e.flags & FlagsLeitura::ventoinhaAtiva) ? "Desligar ventoinha"
+                                                      : "Ligar ventoinha";
+    default: return "Voltar";
+  }
+}
+
+void desenharMenu() {
+  EstadoEstufa* e = localizar(chipMenu, false);
+  if (e == nullptr) {
+    menu = Menu::fechado;
+    lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_remove_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+  String t = "#9FE870 COMANDOS#  " + nomeCurto(e->chipId) + "\n";
+  if (menu == Menu::ajuste || menu == Menu::umidade) {
+    const bool ajuste = menu == Menu::ajuste;
+    const char* unidade = ajuste ? " F" : "%";
+    t += String(ajuste ? "\nAjuste" : "\nUmidade") + " atual: " +
+         String(ajuste ? e->temperaturaAlvoF : e->umidadeAlvo) + unidade + "\n\n";
+    t += "        #F0B45A <  " + String(valorEditado) + unidade + "  >#\n\n";
+    t += "#8A8F98 Gire para mudar, aperte para enviar.#";
+  } else {
+    // 5 itens nao cabem com folga: mostra 4, rolando com a escolha.
+    const int primeiro = constrain(itemMenu - 2, 0, N_ITENS_MENU - 4);
+    for (int i = primeiro; i < primeiro + 4; ++i) {
+      const String nome = nomeItem(i, *e);
+      t += i == itemMenu ? "#F0B45A > " + nome + "#\n" : "   " + nome + "\n";
+    }
+    t += "#8A8F98 Lado: voltar. Meio: confirmar.#";
+  }
+  lv_label_set_text(telaMenu, t.c_str());
+}
+
+void fecharMenu() {
+  menu = Menu::fechado;
+  lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+}
+
+void abrirMenu(EstadoEstufa& e) {
+  chipMenu = e.chipId;
+  menu = Menu::lista;
+  itemMenu = 0;
+  menuMexidoEm = millis();
+  desenharMenu();
+}
+
+void enviarDoHub(EstadoEstufa& e, JsonDocument& pedido) {
+  if (!enviarComando(e, pedido.as<JsonObjectConst>(), "Hub:")) {
+    registrarEvento("Falhou: estufa sem MAC ainda");
+  }
+}
+
+void tratarMenu(int giro, int cliques, int voltas) {
+  if (giro != 0 || cliques != 0 || voltas != 0) menuMexidoEm = millis();
+  if (voltas > 0) {
+    if (menu == Menu::lista) {
+      fecharMenu();
+      return;
+    }
+    menu = Menu::lista;
+    giro = 0;
+    cliques = 0;
+  }
+  // Esquecido aberto: fecha sozinho sem mandar nada.
+  if (millis() - menuMexidoEm > 20000) {
+    fecharMenu();
+    return;
+  }
+  EstadoEstufa* e = localizar(chipMenu, false);
+  if (e == nullptr) {
+    fecharMenu();
+    return;
+  }
+  if (menu == Menu::ajuste || menu == Menu::umidade) {
+    const bool ajuste = menu == Menu::ajuste;
+    valorEditado = ajuste ? constrain(valorEditado + giro, 50, 200)
+                          : constrain(valorEditado + giro, 10, 100);
+    if (cliques > 0) {
+      const int atual = ajuste ? e->temperaturaAlvoF : e->umidadeAlvo;
+      if (valorEditado != atual) {
+        JsonDocument pedido;
+        pedido[ajuste ? "temperaturaMeta" : "umidadeMeta"] = valorEditado;
+        pedido[ajuste ? "tempTimestamp" : "umidTimestamp"] = agoraEpochMs();
+        enviarDoHub(*e, pedido);
+      }
+      fecharMenu();
+      return;
+    }
+  } else {
+    itemMenu = ((itemMenu + giro) % N_ITENS_MENU + N_ITENS_MENU) % N_ITENS_MENU;
+    if (cliques > 0) {
+      JsonDocument pedido;
+      switch (itemMenu) {
+        case itemAjuste:
+          menu = Menu::ajuste;
+          valorEditado = e->temperaturaAlvoF;
+          break;
+        case itemUmidade:
+          menu = Menu::umidade;
+          valorEditado = e->umidadeAlvo;
+          break;
+        case itemSilencio:
+          pedido["modoSilencioso"] = !(e->flags & FlagsLeitura::buzzerSilenciado);
+          pedido["modoSilenciosoTimestamp"] = agoraEpochMs();
+          enviarDoHub(*e, pedido);
+          fecharMenu();
+          return;
+        case itemVentoinha:
+          pedido["ventoinhaAtiva"] = !(e->flags & FlagsLeitura::ventoinhaAtiva);
+          pedido["ventoinhaAtivaTimestamp"] = agoraEpochMs();
+          enviarDoHub(*e, pedido);
+          fecharMenu();
+          return;
+        default:
+          fecharMenu();
+          return;
+      }
+    }
+  }
+  // Chamado a cada volta do laco: so redesenha quando mexe ou a cada 1 s.
+  static unsigned long ultimoDesenho = 0;
+  if (giro != 0 || cliques != 0 || voltas != 0 ||
+      millis() - ultimoDesenho > 1000) {
+    ultimoDesenho = millis();
+    desenharMenu();
+  }
+}
+
+// Botao giratorio (em cima): girar troca de tela. Apertar abre os comandos
+// nas telas de uma estufa; na tela inicial vai para a proxima.
+// A LilyGoLib entrega o giro numa fila que so se le esperando ate 50 ms; uma
+// tarefa propria le, para nao travar o laco do servidor e do radio.
+void tarefaGiro(void*) {
+  for (;;) {
+    const RotaryMsg_t m = instance.getRotary();
+    if (m.dir == ROTARY_DIR_DOWN) ++passosGiro;
+    else if (m.dir == ROTARY_DIR_UP) --passosGiro;
+    if (m.centerBtnClicked) ++cliquesGiro;
+  }
+}
+
+void desligar() {
+  lv_obj_remove_flag(avisoTela, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text(avisoTela, "Desligado.\n\nAperte o botao do lado\npara ligar.");
+  for (int i = 0; i < 20; ++i) {
+    lv_timer_handler();
+    delay(50);
+  }
+  Serial.println("[hub] desligando (acorda pelo botao do lado)");
+  Serial.flush();
+  esp_now_deinit();
+  WiFi.mode(WIFI_OFF);
+  // Sono profundo com a tela e os perifericos desligados; o botao do lado
+  // (GPIO6) acorda, e acordar e ligar de novo do zero.
+  instance.sleep(WAKEUP_SRC_BUTTON);
+}
+
+// Botao do lado: segurar 2 s desliga (ao soltar). Ao ligar por ele, ele ainda
+// esta apertado: so vale depois de soltar uma vez.
+void verificarBotaoLado() {
+  static bool liberado = false;
+  static unsigned long apertadoDesde = 0;
+  static bool armado = false;
+  const bool apertado = digitalRead(BOARD_USER_KEY) == LOW;
+  if (!liberado) {
+    liberado = !apertado;
+    return;
+  }
+  if (apertado) {
+    if (apertadoDesde == 0) apertadoDesde = millis();
+    if (!armado && millis() - apertadoDesde >= 2000) {
+      armado = true;
+      lv_obj_remove_flag(avisoTela, LV_OBJ_FLAG_HIDDEN);
+      lv_label_set_text(avisoTela, "Solte para desligar");
+    }
+    return;
+  }
+  if (armado) desligar();
+  // Clique curto (soltou antes dos 2 s): voltar.
+  if (apertadoDesde != 0 && millis() - apertadoDesde >= 30) ++voltasPedidas;
+  apertadoDesde = 0;
 }
 
 void atualizarTela() {
   atualizarBateria();
+  const int giro = passosGiro.exchange(0);
+  const int cliques = cliquesGiro.exchange(0);
+  const int voltas = voltasPedidas.exchange(0);
+  const bool mudou = giro != 0 || cliques != 0 || voltas != 0;
+  if (menu != Menu::fechado) {
+    tratarMenu(giro, cliques, voltas);
+    if (menu != Menu::fechado) return;
+  } else {
+    // Voltar fora do menu: para a tela inicial.
+    if (voltas > 0) paginaTela = 0;
+    paginaTela += giro;
+    EstadoEstufa* alvo = estufaDaPagina(paginaTela);
+    if (cliques > 0 && alvo != nullptr) {
+      abrirMenu(*alvo);
+      return;
+    }
+    paginaTela += cliques;
+  }
   static unsigned long ultima = 0;
-  if (millis() - ultima < 1000) return;
+  EstadoEstufa* e = estufaDaPagina(paginaTela);
+  const bool naTelaDeSinal = e != nullptr && paginaTela % 2 == 1;
+  // Na tela de sinal pergunta a estufa a cada 1,5 s.
+  static unsigned long ultimoPing = 0;
+  if (naTelaDeSinal && millis() - ultimoPing >= PING_SINAL_MS) {
+    ultimoPing = millis();
+    perguntarSinal(*e);
+  }
+  if (!mudou && millis() - ultima < (naTelaDeSinal ? 300u : 1000u)) return;
   ultima = millis();
-  int total = 0;
-  int online = 0;
+  mostrarPagina();
+}
+
+// Estufas ja ouvidas (chip e MAC) ficam gravadas: depois de reiniciar, a tela
+// de sinal ja existe e o Hub ja pergunta, mesmo antes de ouvir uma leitura.
+// E o caso de quem liga o Hub longe e anda procurando o lugar.
+struct EstufaGravada {
+  uint64_t chipId;
+  uint8_t mac[6];
+};
+
+void lembrarEstufas() {
+  if (!prefs.begin("sent-hub", true)) return;
+  EstufaGravada lista[MAX_ESTUFAS]{};
+  const size_t lidos = prefs.isKey("estufas")
+                           ? prefs.getBytes("estufas", lista, sizeof(lista))
+                           : 0;
+  prefs.end();
+  for (size_t i = 0; i < lidos / sizeof(EstufaGravada); ++i) {
+    EstadoEstufa* e = localizar(lista[i].chipId, true);
+    if (e != nullptr) memcpy(e->mac, lista[i].mac, 6);
+  }
+}
+
+void gravarEstufasSeMudou() {
+  static unsigned long ultima = 0;
+  if (millis() - ultima < 30000) return;
+  ultima = millis();
+  EstufaGravada lista[MAX_ESTUFAS]{};
+  size_t n = 0;
+  portENTER_CRITICAL(&mux);
   for (const auto& e : estufas) {
     if (!e.usado) continue;
-    ++total;
-    if (millis() - e.recebidoEmMs <= SEM_SINAL_MS) ++online;
+    lista[n].chipId = e.chipId;
+    memcpy(lista[n].mac, e.mac, 6);
+    ++n;
   }
-  lv_label_set_text_fmt(resumo, "%d estufa(s)  |  %d online\nradio: %u pacotes",
-                        total, online, (unsigned)pacotesRecebidos);
-  const String ip = WiFi.status() == WL_CONNECTED
-                        ? WiFi.localIP().toString()
-                        : WiFi.softAPIP().toString();
-  lv_label_set_text_fmt(rodape, "Wi-Fi: %s   SD: %s\n%s",
-                        WiFi.status() == WL_CONNECTED ? "casa" : "proprio",
-                        sdOk ? "OK" : "ausente", ip.c_str());
+  portEXIT_CRITICAL(&mux);
+  static EstufaGravada gravada[MAX_ESTUFAS]{};
+  static bool conferida = false;
+  if (!conferida) {
+    conferida = true;
+    if (prefs.begin("sent-hub", true)) {
+      if (prefs.isKey("estufas")) prefs.getBytes("estufas", gravada, sizeof(gravada));
+      prefs.end();
+    }
+  }
+  if (memcmp(lista, gravada, sizeof(lista)) == 0) return;
+  if (!prefs.begin("sent-hub", false)) return;
+  prefs.putBytes("estufas", lista, n * sizeof(EstufaGravada));
+  prefs.end();
+  memcpy(gravada, lista, sizeof(lista));
+  Serial.printf("[hub] %u estufa(s) gravada(s)\n", (unsigned)n);
 }
 
 void carregarConfig() {
@@ -583,6 +1355,9 @@ void iniciarWifi() {
     // Relogio para o timestampLeitura do /status. Pega sozinho quando a
     // conexao sair; sem internet o hub so nao informa o horario.
     configTime(0, 0, "pool.ntp.org", "a.st1.ntp.br");
+    // Horario de Brasilia so para a tela; o timestampLeitura segue em UTC.
+    setenv("TZ", "<-03>3", 1);
+    tzset();
   }
 }
 
@@ -641,19 +1416,11 @@ void setup() {
   beginLvglHelper(instance);
   instance.setBrightness(DEVICE_MAX_BRIGHTNESS_LEVEL);
 
-  titulo = lv_label_create(lv_screen_active());
-  lv_label_set_text(titulo, "SENTINELA HUB");
-  lv_obj_align(titulo, LV_ALIGN_TOP_MID, 0, 14);
-  resumo = lv_label_create(lv_screen_active());
-  lv_label_set_text(resumo, "Aguardando estufas...");
-  lv_obj_align(resumo, LV_ALIGN_CENTER, 0, -5);
-  rodape = lv_label_create(lv_screen_active());
-  lv_obj_set_style_text_align(rodape, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(rodape, LV_ALIGN_BOTTOM_MID, 0, -12);
-  lv_label_set_text(rodape, "Iniciando rede...");
-  bateria = lv_label_create(lv_screen_active());
-  lv_obj_align(bateria, LV_ALIGN_TOP_RIGHT, -6, 4);
-  lv_label_set_text(bateria, "");
+  montarTelas();
+  // O giro e lido pela tarefaGiro; o leitor do LVGL disputaria a mesma fila.
+  if (lv_indev_t* giro = lv_get_encoder_indev()) lv_indev_delete(giro);
+  xTaskCreate(tarefaGiro, "giro", 3072, nullptr, 2, nullptr);
+  pinMode(BOARD_USER_KEY, INPUT_PULLUP);
 
   // Entrega a primeira tela antes de tocar no radio ou no microSD. No modelo
   // Plus, SD/CC1101/nRF24 compartilham o SPI; uma falha de montagem nao pode
@@ -664,6 +1431,7 @@ void setup() {
   }
 
   carregarConfig();
+  lembrarEstufas();
   iniciarWifi();
   iniciarRadio();
 
@@ -695,7 +1463,10 @@ void setup() {
 void loop() {
   servidor.handleClient();
   responderLeituras();
+  processarEventosRadio();
+  gravarEstufasSeMudou();
   anunciarHub();
+  verificarBotaoLado();
   atualizarTela();
   lv_timer_handler();
   delay(2);
