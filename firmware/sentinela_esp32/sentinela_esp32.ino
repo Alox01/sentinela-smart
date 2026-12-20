@@ -171,11 +171,7 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 // Quanto a temperatura precisa afastar do ajuste para a ventoinha entrar e para
 // ela sair. Ver atualizarEstadoTemperatura() para o porque de serem diferentes.
 const int VENTOINHA_LIGA_ABAIXO_F = 1;
-// Versao pessoal: desliga AO CHEGAR no ajuste, e nao 1 F acima como nas outras
-// versoes. A faixa morta cai de 2 F para 1 F (liga em ajuste - 1, desliga no
-// ajuste), entao o contator pode partir mais vezes com a leitura parada na
-// fronteira; a espera de 5 s entre partidas continua valendo.
-const int VENTOINHA_DESLIGA_ACIMA_F = 0;
+const int VENTOINHA_DESLIGA_ACIMA_F = 1;
 
 // Teto do que se pode PEDIR. Vale para os botoes do aparelho e para o que
 // chega da nuvem, porque os dois passam por definirTemperaturaAlvo().

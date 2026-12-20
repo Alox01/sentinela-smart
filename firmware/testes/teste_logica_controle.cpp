@@ -79,15 +79,6 @@ static void limiteDeIncendio() {
   CONFERE_IGUAL(limiteFogoF(172), 177);
 }
 
-// Versao pessoal: DESLIGA = 0, a ventoinha para ao chegar no ajuste.
-static void termostatoDesligaNoAjuste() {
-  const int LIGA = 1, DESLIGA = 0;
-  CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
-  CONFERE(!termostato(true, 100, 100, LIGA, DESLIGA));
-  CONFERE(!termostato(false, 100, 100, LIGA, DESLIGA));
-  CONFERE(termostato(false, 99, 100, LIGA, DESLIGA));
-}
-
 static void histereseDoTermostato() {
   const int LIGA = 1, DESLIGA = 1;
   // Desligado: liga ao perder 1 F.
@@ -196,7 +187,6 @@ int main() {
   folgaDaAcomodacao();
   limiteDeIncendio();
   histereseDoTermostato();
-  termostatoDesligaNoAjuste();
   recuperacaoTermicaMemorizada();
   decisaoDaVentoinha();
   prazosEVoltaDoRelogio();

@@ -368,11 +368,12 @@ void atualizarEstadoTemperatura() {
   alertaTemperatura = logica::temperaturaForaDaFaixa(
       temperaturaF, temperaturaAlvoF, margemVigente(), margemVigenteAbaixo());
 
-  // Histerese da ventoinha: ela so entra quando a estufa perdeu 1 F, e sai
-  // VENTOINHA_DESLIGA_ACIMA_F acima do ajuste. Nas outras versoes e 1 F, com
-  // uma faixa morta de 2 F contra o liga-desliga seguido. Nesta versao pessoal
-  // e 0: para no proprio ajuste, e a faixa cai para 1 F. A espera de 5 s entre
-  // partidas (ESPERA_ENTRE_PARTIDAS_MS) continua valendo.
+  // Histerese da ventoinha, assimetrica de proposito: ela so entra quando a
+  // estufa perdeu 1 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
+  // (depende do fogo pegar), esquentar demais e rapido - entao o lado de cima
+  // corta mais cedo. A faixa morta de 2 F e quem evita o liga-desliga seguido;
+  // a espera de 5 s entre partidas (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida
+  // de dois toques rapidos no botao.
   ledControleLigado = logica::termostato(ledControleLigado, temperaturaF,
                                          temperaturaAlvoF,
                                          VENTOINHA_LIGA_ABAIXO_F,
