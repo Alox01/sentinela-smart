@@ -28,7 +28,7 @@
     http.ino             rotas /status, /dados, /sincronizar
     controle.ino         botoes, sensores, termostato, ventoinha, saidas
     visor.ino            TM1637
-    espnow.ino           radio para o Sentinela Hub, so com -DSENTINELA_ESPNOW
+    espnow.ino           radio para o Sentinela Hub (sai com -DSENTINELA_SEM_ESPNOW)
     logica_controle.h    regras puras, testadas no PC (firmware/testes/)
 
   ATENCAO:
@@ -51,8 +51,13 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
-// Variante com o Sentinela Hub: compilar com -DSENTINELA_ESPNOW (ver
-// firmware/README.md). Sem a marca, o binario e o de sempre, sem radio.
+// O radio para o Sentinela Hub (ESP-NOW) vem ligado em todas as versoes: custa
+// ~12 KB de memoria e, sem Hub por perto, so escuta. Para um binario sem ele,
+// compilar com -DSENTINELA_SEM_ESPNOW (ver firmware/README.md). A marca antiga,
+// -DSENTINELA_ESPNOW, continua aceita.
+#if !defined(SENTINELA_SEM_ESPNOW) && !defined(SENTINELA_ESPNOW)
+#define SENTINELA_ESPNOW
+#endif
 // Os includes ficam aqui porque os prototipos que o Arduino gera para as abas
 // usam estes tipos e vem antes da primeira funcao.
 #ifdef SENTINELA_ESPNOW

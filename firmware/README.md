@@ -67,19 +67,19 @@ com a última leitura, em vez de fingir que está tudo ativo.
 A lógica local continua funcionando **sem Wi-Fi** (edge-first): botões, display,
 LEDs e buzzer operam offline; a rede é uma camada adicional.
 
-## Variante com o Sentinela Hub (ESP-NOW)
+## Rádio para o Sentinela Hub (ESP-NOW)
 
-O mesmo sketch, compilado com a marca `SENTINELA_ESPNOW`, também conversa com o
-Hub por ESP-NOW (`espnow.ino`). Sem a marca o binário é o de sempre, sem rádio:
-antes era uma pasta copiada inteira (`sentinela_esp32_espnow`), e toda mudança
-precisava ser feita duas vezes.
+Desde 19/12/2026 o rádio vem **ligado em todas as versões** (`espnow.ino`):
+custa cerca de 12 KB e, sem Hub por perto, só escuta. Antes era uma pasta
+copiada inteira (`sentinela_esp32_espnow`), depois uma marca opcional.
+
+Para um binário sem o rádio, a marca `SENTINELA_SEM_ESPNOW`:
 
 ```
-arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DSENTINELA_ESPNOW" firmware/sentinela_esp32
+arduino-cli compile --fqbn esp32:esp32:esp32 --build-property "compiler.cpp.extra_flags=-DSENTINELA_SEM_ESPNOW" firmware/sentinela_esp32
 ```
 
-Para juntar com o fogo alto, as duas marcas no mesmo `extra_flags`
-(`-DSENTINELA_ESPNOW -DSENTINELA_TETO_AJUSTE_F=200`).
+O fogo alto continua sendo só `-DSENTINELA_TETO_AJUSTE_F=200`, já com o rádio.
 
 - Validado em bancada em 18/12/2026 com o Hub `hub-0.2.0`: as leituras chegam
   ao Hub, e silenciar/reativar o alarme pelo Hub é aplicado.

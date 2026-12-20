@@ -9,7 +9,7 @@ ela substitui o Launcher e é gravada diretamente pela USB, conforme decisão de
 
 1. O ESP32 da estufa mantém todo o controle de segurança local, sensores,
    alarme e ventoinha. Nada disso depende do Hub.
-2. O firmware da estufa compilado com `-DSENTINELA_ESPNOW` também transmite
+2. O firmware da estufa (todas as versões desde 19/12/2026) também transmite
    leituras e recebe comandos pelo ESP-NOW (ver `firmware/README.md`).
 3. O LilyGO recebe até oito estufas, guarda leituras no microSD e oferece uma
    API HTTP local compatível com o aplicativo.
@@ -124,7 +124,7 @@ interna até serem reinstalados.
 
 ## Pastas
 
-- `firmware/sentinela_esp32/espnow.ino`: rádio da estufa, só com `-DSENTINELA_ESPNOW`;
+- `firmware/sentinela_esp32/espnow.ino`: rádio da estufa, ligado por padrão (sai com `-DSENTINELA_SEM_ESPNOW`);
 - `firmware/sentinela_hub_tembed`: projeto PlatformIO do LilyGO;
 - `firmware/sentinela_radio_protocol.h`: protocolo compartilhado;
 - `estufa_app/lib/features/hub`: descoberta/adicionamento pelo Hub.
