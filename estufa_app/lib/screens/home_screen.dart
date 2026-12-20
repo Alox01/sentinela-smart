@@ -16,6 +16,7 @@ import '../services/isar_service.dart';
 import '../services/monitor_estufas.dart';
 import 'estufa_form_screen.dart';
 import '../tema/cores.dart';
+import '../widgets/aviso_topo.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -221,15 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
     // Quem diz o que aconteceu e o formulario, nao esta tela: um convite de
     // aparelho ja cadastrado entra por "Adicionar estufa" e termina em
     // atualizacao, e anunciar "cadastrada" ali seria contar outra historia.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          resultado == ResultadoFormEstufa.cadastrada
-              ? 'Estufa cadastrada.'
-              : 'Estufa atualizada.',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    mostrarAvisoTopo(
+      context,
+      resultado == ResultadoFormEstufa.cadastrada
+          ? 'Estufa cadastrada.'
+          : 'Estufa atualizada.',
+      duracao: Duration(seconds: 2),
     );
   }
 

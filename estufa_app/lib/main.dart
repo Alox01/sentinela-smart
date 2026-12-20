@@ -51,6 +51,18 @@ class EstufaApp extends StatelessWidget {
         primarySwatch: Colors.green,
         useMaterial3: true,
         brightness: Cores.escuro ? Brightness.dark : Brightness.light,
+        // So sobrou um SnackBar no app, o que tem botao ("Detalhes" na falha do
+        // cadastro); os outros recados usam o aviso do topo. Este fica com a
+        // mesma cara dele, e nao o branco padrao do Material no tema escuro.
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: Cores.aviso,
+          contentTextStyle: TextStyle(color: Cores.textoAviso, fontSize: 14),
+          actionTextColor: Colors.lightGreenAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       ),
       home: const _BootstrapScreen(),
       debugShowCheckedModeBanner: false,

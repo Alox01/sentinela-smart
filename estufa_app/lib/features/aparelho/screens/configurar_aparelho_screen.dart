@@ -9,6 +9,7 @@ import '../../../escopo.dart';
 import '../../../services/api_service.dart';
 import '../prefixo_da_rede.dart';
 import '../../../tema/cores.dart';
+import '../../../widgets/aviso_topo.dart';
 
 /// Configura a rede do aparelho pelo app, sem digitar endereco.
 ///
@@ -1227,9 +1228,7 @@ class _ConfigurarAparelhoScreenState extends State<ConfigurarAparelhoScreen> {
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: nome));
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Endereço copiado')),
-                  );
+                  mostrarAvisoTopo(context, 'Endereço copiado');
                 },
               ),
             ],

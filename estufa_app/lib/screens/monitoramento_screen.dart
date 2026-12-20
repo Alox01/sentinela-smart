@@ -28,6 +28,7 @@ import '../services/monitor_estufas.dart';
 import '../widgets/painel_controle.dart';
 import 'historico_screen.dart';
 import '../tema/cores.dart';
+import '../widgets/aviso_topo.dart';
 
 class MonitoramentoScreen extends StatefulWidget {
   // Identifica a estufa no registro de monitores, para esta tela e o card da
@@ -141,8 +142,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
 
   Timer? _debounceTemperatura;
   Timer? _debounceUmidade;
-  Timer? _timerMensagemTopo;
-  String? _mensagemTopo;
   // Os dados da estufa que esta tela usa. Nascem da copia que o card entregou —
   // para a tela abrir preenchida, sem esperar o banco — e sao corrigidos pela
   // releitura logo em seguida. O banco vence: ver `credenciais_de_agora.dart`.
@@ -255,7 +254,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     _monitor.desassinar(_aoMudarLeitura);
     _debounceTemperatura?.cancel();
     _debounceUmidade?.cancel();
-    _timerMensagemTopo?.cancel();
     super.dispose();
   }
 
@@ -649,30 +647,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
               ),
             ),
           ),
-          if (_mensagemTopo != null)
-            Positioned(
-              top: 12,
-              left: 20,
-              right: 20,
-              child: SafeArea(
-                child: Material(
-                  elevation: 8,
-                  color: const Color(0xFF353039),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
-                    ),
-                    child: Text(
-                      _mensagemTopo!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Cores.texto, fontSize: 14),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -915,11 +889,10 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     // A tela ja esta montada com o endereco e a chave antigos, e o monitor
     // guarda um ApiService criado com eles. Voltar para a lista e o caminho
     // honesto: ao entrar de novo, tudo nasce com os dados novos.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Estufa atualizada. Abra ela de novo para reconectar.'),
-        duration: Duration(seconds: 4),
-      ),
+    mostrarAvisoTopo(
+      context,
+      'Estufa atualizada. Abra ela de novo para reconectar.',
+      duracao: Duration(seconds: 4),
     );
     Navigator.of(context).pop();
   }
@@ -1261,9 +1234,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       descricao: 'Estufada iniciada pelo operador.',
       registrarLeitura: false,
     );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Estufada iniciada.')));
+    mostrarAvisoTopo(context, 'Estufada iniciada.');
     _registrarHistoricoSeNecessario(
       temperaturaAtual: temperatura,
       umidadeAtual: umidade,
@@ -1298,9 +1269,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       _sugestaoFimCicloExibida = false;
       _detectorOscilacao.reiniciar();
     });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Estufada finalizada.')));
+    mostrarAvisoTopo(context, 'Estufada finalizada.');
   }
 
   Future<void> _sugerirFinalizacaoPorQuedaAjuste() async {
@@ -1537,9 +1506,7 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     );
     await _atualizarPendencias();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Pend\u00EAncias removidas: $removidas')),
-    );
+    mostrarAvisoTopo(context, 'Pend\u00EAncias removidas: $removidas');
   }
 
   Future<void> _atualizarPendencias() async {
@@ -1609,13 +1576,12 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
     return sucesso;
   }
 
+  // O mesmo aviso do topo das outras telas (widgets/aviso_topo.dart). Nasceu
+  // aqui e foi para la quando as outras telas, com o SnackBar branco do
+  // Material, pediram a mesma cara.
   void _mostrarMensagemTopo(String mensagem) {
     if (!mounted) return;
-    _timerMensagemTopo?.cancel();
-    setState(() => _mensagemTopo = mensagem);
-    _timerMensagemTopo = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _mensagemTopo = null);
-    });
+    mostrarAvisoTopo(context, mensagem);
   }
 
   String _mensagemEnvioComando({

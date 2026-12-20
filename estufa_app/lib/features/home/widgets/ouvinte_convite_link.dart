@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/convite_estufa.dart';
 import '../models/link_convite.dart';
+import '../../../widgets/aviso_topo.dart';
 
 /// Escuta os enderecos que o sistema entrega ao app e avisa quando um deles e
 /// um convite de estufa.
@@ -98,11 +99,10 @@ class _OuvinteConviteLinkState extends State<OuvinteConviteLink> {
     if (convite == null) {
       // O mesmo aviso do "Colar convite", pela mesma razao: o conserto e o
       // mesmo, e duas frases para a mesma situacao acabam divergindo.
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text(ConviteEstufa.avisoIlegivel),
-          duration: Duration(seconds: 5),
-        ),
+      mostrarAvisoTopo(
+        context,
+        ConviteEstufa.avisoIlegivel,
+        duracao: Duration(seconds: 5),
       );
       return;
     }

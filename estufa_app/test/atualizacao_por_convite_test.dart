@@ -273,6 +273,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(repositorio.atualizacoes, isEmpty);
       expect(find.textContaining('Não há o que atualizar'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3)); // o aviso sai sozinho
     });
 
     testWidgets('cadastro não mostra nome, IP, chave nem id', (tester) async {
