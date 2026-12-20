@@ -85,7 +85,7 @@ void main() {
       await tester.pump();
 
       expect(recebidos, isEmpty);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(ConviteEstufa.avisoIlegivel), findsNothing);
     });
 
     testWidgets('convite nosso que chegou estragado NÃO falha em silêncio', (
@@ -100,10 +100,11 @@ void main() {
 
       sistema.add(Uri.parse('sentinela://convite?c=bom%20dia'));
       await tester.pump();
-      await tester.pump(); // deixa o SnackBar entrar
+      await tester.pump(); // deixa o aviso entrar
 
       expect(recebidos, isEmpty, reason: 'nao da para cadastrar meia estufa');
       expect(find.text(ConviteEstufa.avisoIlegivel), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5)); // o aviso sai sozinho
     });
 
     testWidgets('endereço nosso sem convite nenhum também avisa', (
@@ -119,6 +120,7 @@ void main() {
 
       expect(recebidos, isEmpty);
       expect(find.text(ConviteEstufa.avisoIlegivel), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('o aviso é o mesmo do caminho de "Colar convite"', (
@@ -132,10 +134,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      final aviso = tester.widget<Text>(
-        find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)),
-      );
-      expect(aviso.data, ConviteEstufa.avisoIlegivel);
+      // O unico texto do aviso do topo e a constante, palavra por palavra.
+      expect(find.text(ConviteEstufa.avisoIlegivel), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets('leitura dupla do mesmo QR não abre dois cadastros', (

@@ -11,6 +11,7 @@ import '../features/home/services/estufas_repository.dart';
 import '../features/hub/screens/adicionar_por_hub_screen.dart';
 import '../services/isar_service.dart';
 import '../tema/cores.dart';
+import '../widgets/aviso_topo.dart';
 
 /// O que o formulario fez, para quem o abriu poder anunciar a coisa certa.
 ///
@@ -164,13 +165,10 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     // Convite igual ao que ja esta gravado. Pedir confirmacao sobre coisa
     // nenhuma ensina a aceitar sem ler.
     if (mudanca == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Não há o que atualizar: "${existente.nome}" já está com esta '
-            'chave e este endereço.',
-          ),
-        ),
+      mostrarAvisoTopo(
+        context,
+        'Não há o que atualizar: "${existente.nome}" já está com esta '
+        'chave e este endereço.',
       );
       return;
     }
@@ -232,19 +230,14 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
     final idHardware = idHardwareTexto.isEmpty ? null : idHardwareTexto;
 
     if (nome.isEmpty || ip.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe o nome e o endereço da estufa.')),
-      );
+      mostrarAvisoTopo(context, 'Informe o nome e o endereço da estufa.');
       return;
     }
 
     if (!_enderecoValido(ip)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Endereço inválido. Use algo como 192.168.1.9 ou 192.168.1.9:80.',
-          ),
-        ),
+      mostrarAvisoTopo(
+        context,
+        'Endereço inválido. Use algo como 192.168.1.9 ou 192.168.1.9:80.',
       );
       return;
     }
@@ -268,22 +261,19 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
         await _oferecerAtualizacao(conflito.estufa, ip, chave, idHardware);
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          // Mensagens diferentes porque os consertos sao diferentes: endereco
-          // repetido se resolve trocando o endereco; aparelho repetido nao se
-          // resolve — a estufa ja esta ai, com outro nome.
-          content: Text(
-            conflito.mesmoAparelho
-                ? 'Este aparelho já está cadastrado como '
-                      '"${conflito.estufa.nome}". Cadastrar de novo criaria '
-                      'duas estufas mostrando o mesmo aparelho.'
-                : 'A estufa "${conflito.estufa.nome}" já usa este endereço. '
-                      'Duas estufas no mesmo endereço passam a mostrar os dados '
-                      'do mesmo aparelho.',
-          ),
-          duration: const Duration(seconds: 6),
-        ),
+      // Mensagens diferentes porque os consertos sao diferentes: endereco
+      // repetido se resolve trocando o endereco; aparelho repetido nao se
+      // resolve — a estufa ja esta ai, com outro nome.
+      mostrarAvisoTopo(
+        context,
+        conflito.mesmoAparelho
+            ? 'Este aparelho já está cadastrado como '
+                  '"${conflito.estufa.nome}". Cadastrar de novo criaria '
+                  'duas estufas mostrando o mesmo aparelho.'
+            : 'A estufa "${conflito.estufa.nome}" já usa este endereço. '
+                  'Duas estufas no mesmo endereço passam a mostrar os dados '
+                  'do mesmo aparelho.',
+        duracao: Duration(seconds: 6),
       );
       return;
     }

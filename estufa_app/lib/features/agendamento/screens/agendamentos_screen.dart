@@ -9,6 +9,7 @@ import '../../../widgets/painel_controle.dart';
 import '../models/agendamento_ajuste.dart';
 import '../services/agendamento_service.dart';
 import '../../../tema/cores.dart';
+import '../../../widgets/aviso_topo.dart';
 
 /// Agenda um ajuste para mais tarde e lista o que ja esta marcado.
 ///
@@ -92,16 +93,13 @@ class _AgendamentosScreenState extends State<AgendamentosScreen> {
 
     // Honesto sobre o alcance: sem registro na nuvem o aviso sai na hora, mas o
     // ajuste nao muda sozinho com o app fechado.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          agendamento.registradoNaNuvem
-              ? 'Agendado para ${_formato.format(agendamento.quando)}.'
-              : 'Aviso agendado. Sem internet agora, o ajuste será registrado '
-                    'assim que o celular reconectar.',
-        ),
-        duration: const Duration(seconds: 4),
-      ),
+    mostrarAvisoTopo(
+      context,
+      agendamento.registradoNaNuvem
+          ? 'Agendado para ${_formato.format(agendamento.quando)}.'
+          : 'Aviso agendado. Sem internet agora, o ajuste será registrado '
+                'assim que o celular reconectar.',
+      duracao: Duration(seconds: 4),
     );
   }
 

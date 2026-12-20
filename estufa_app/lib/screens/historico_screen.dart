@@ -21,6 +21,7 @@ import '../features/relatorio_estufada/widgets/eventos_estufada_card.dart';
 import '../features/relatorio_estufada/widgets/resumo_estufada_card.dart';
 import '../features/relatorio_estufada/widgets/seletor_estufada_periodo_card.dart';
 import '../tema/cores.dart';
+import '../widgets/aviso_topo.dart';
 
 class HistoricoScreen extends StatefulWidget {
   final String nomeEstufa;
@@ -591,9 +592,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
 
     await _relatorioRepository.apagarCiclo(id);
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Estufada apagada.')));
+    mostrarAvisoTopo(context, 'Estufada apagada.');
     setState(() {
       _resetarExibicaoGrafico();
       _cicloSelecionadoId = null;
@@ -714,20 +713,21 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
   /// chegando. A tela abre com o que o celular gravou e completa depois; quem
   /// exportava nesse meio-tempo levava um arquivo sem as horas em que o app
   /// esteve fechado, e nada avisava.
-  Future<List<HistoricoLeituraEntity>> _leiturasParaExportar(
-    ScaffoldMessengerState messenger,
-  ) async {
+  Future<List<HistoricoLeituraEntity>> _leiturasParaExportar() async {
     final carga = _cargaNuvem;
     if (carga != null && _cicloNuvemEmProgresso != null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Buscando as leituras da nuvem...')),
+      mostrarAvisoTopo(
+        context,
+        'Buscando as leituras da nuvem...',
+        // Fica ate a busca terminar; quem tira e o esconderAvisoTopo abaixo.
+        duracao: const Duration(minutes: 1),
       );
       try {
         await carga;
       } catch (_) {
         // Sem a nuvem, exporta o que o celular tem.
       }
-      messenger.hideCurrentSnackBar();
+      esconderAvisoTopo();
     }
     // Inteiras, e nao as afinadas do grafico. O afinamento (5 min ou mudanca de
     // 5) existe para o desenho nao embolar; no arquivo ele sumia com leitura de
@@ -737,14 +737,11 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
   }
 
   Future<void> _exportarPdf() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final leiturasFiltradas = await _leiturasParaExportar(messenger);
+    final leiturasFiltradas = await _leiturasParaExportar();
     if (!mounted) return;
 
     if (leiturasFiltradas.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Sem dados para gerar o relatório.')),
-      );
+      mostrarAvisoTopo(context, 'Sem dados para gerar o relatório.');
       return;
     }
 
@@ -771,9 +768,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
       await Printing.sharePdf(bytes: pdf, filename: '$nomeArquivo.pdf');
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Falha ao gerar o PDF: $e')),
-      );
+      mostrarAvisoTopo(context, 'Falha ao gerar o PDF: $e');
     }
   }
 

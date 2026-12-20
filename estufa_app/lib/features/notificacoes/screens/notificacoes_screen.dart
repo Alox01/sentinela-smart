@@ -10,6 +10,7 @@ import '../services/preferencias_notificacao_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/monitor_local_service.dart';
 import '../../../tema/cores.dart';
+import '../../../widgets/aviso_topo.dart';
 
 /// Preferencias de notificacao (o que avisar / tocar) — globais, valem para
 /// todas as estufas. O alarme fisico (buzzer de temperatura) tambem e global:
@@ -114,10 +115,9 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
     if (!mounted || alcancou || ativo) return;
     // Desligou e nenhuma respondeu agora: avisa que vale quando reconectarem
     // (sem desfazer — a intencao global continua valendo).
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Aplicado. As estufas offline recebem ao reconectar.'),
-      ),
+    mostrarAvisoTopo(
+      context,
+      'Aplicado. As estufas offline recebem ao reconectar.',
     );
   }
 
@@ -223,23 +223,37 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            // Icone EM CIMA do texto. Lado a lado, numa tela de celular comum
+            // cada segmento ficava com ~110 px e as palavras quebravam no meio
+            // ("Norma / l", "Silenci / oso").
             SegmentedButton<ModoAvisos>(
               showSelectedIcon: false,
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                ),
+              ),
               segments: const [
                 ButtonSegment(
                   value: ModoAvisos.normal,
-                  label: Text('Normal'),
-                  icon: Icon(Icons.notifications_active_outlined),
+                  label: _RotuloModo(
+                    Icons.notifications_active_outlined,
+                    'Normal',
+                  ),
                 ),
                 ButtonSegment(
                   value: ModoAvisos.silencioso,
-                  label: Text('Silencioso'),
-                  icon: Icon(Icons.notifications_paused_outlined),
+                  label: _RotuloModo(
+                    Icons.notifications_paused_outlined,
+                    'Silencioso',
+                  ),
                 ),
                 ButtonSegment(
                   value: ModoAvisos.desligado,
-                  label: Text('Desligado'),
-                  icon: Icon(Icons.notifications_off_outlined),
+                  label: _RotuloModo(
+                    Icons.notifications_off_outlined,
+                    'Desligado',
+                  ),
                 ),
               ],
               selected: {modo},
@@ -406,14 +420,11 @@ class _NotificacoesScreenState extends State<NotificacoesScreen> {
               onChanged: (valor) async {
                 await _monitorLocal.definir(valor);
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      valor
-                          ? 'Monitoramento local ativado.'
-                          : 'Monitoramento local desativado.',
-                    ),
-                  ),
+                mostrarAvisoTopo(
+                  context,
+                  valor
+                      ? 'Monitoramento local ativado.'
+                      : 'Monitoramento local desativado.',
                 );
               },
             ),
@@ -598,6 +609,30 @@ class _CartaoEvento extends StatelessWidget {
           const SizedBox(height: 4),
         ],
       ),
+    );
+  }
+}
+
+/// Icone em cima, palavra embaixo e numa linha so: se ainda faltar espaco
+/// (fonte do celular aumentada), a palavra encolhe em vez de quebrar.
+class _RotuloModo extends StatelessWidget {
+  final IconData icone;
+  final String texto;
+
+  const _RotuloModo(this.icone, this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icone, size: 20),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(texto, maxLines: 1, softWrap: false),
+        ),
+      ],
     );
   }
 }

@@ -45,6 +45,15 @@ class Cores {
   static Color get contorno =>
       escuro ? const Color(0xFF3A3E4A) : const Color(0xFFC5CAD3);
 
+  /// Fundo do aviso curto do topo (widgets/aviso_topo.dart). Escuro nos dois
+  /// temas, como os avisos do proprio Android: no claro, um cartao branco sobre
+  /// a tela branca sumia.
+  static Color get aviso =>
+      escuro ? const Color(0xFF353039) : const Color(0xFF2E3138);
+
+  /// Texto sobre o [aviso]: branco nos dois temas, porque o fundo e escuro.
+  static Color get textoAviso => Colors.white;
+
   /// Texto e icones. As versoes com numero sao as transparencias que o tema
   /// escuro usava (white70, white54...), aplicadas a cor de texto do tema.
   static Color get texto => escuro ? Colors.white : const Color(0xFF16181C);
