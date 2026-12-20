@@ -952,7 +952,8 @@ void desenharSinal(EstadoEstufa& e) {
       perguntas > 0 && e.idPing != 0 ? perguntas - 1 : perguntas;
   portEXIT_CRITICAL(&mux);
 
-  lv_label_set_text_fmt(titulo, "SINAL  %s", nomeCurto(e.chipId).c_str());
+  lv_label_set_text_fmt(titulo, "SINAL %06llX",
+                        static_cast<unsigned long long>(e.chipId & 0xFFFFFF));
   const bool semSinal = n == 0 || millis() - ultimo > 15000;
   if (semSinal) {
     lv_label_set_text(sinalDbm, "-- dBm");
@@ -983,7 +984,8 @@ void desenharLeituras(EstadoEstufa& e) {
   portENTER_CRITICAL(&mux);
   const EstadoEstufa c = e;
   portEXIT_CRITICAL(&mux);
-  lv_label_set_text_fmt(titulo, "LEITURAS  %s", nomeCurto(c.chipId).c_str());
+  lv_label_set_text_fmt(titulo, "LEITURAS %06llX",
+                        static_cast<unsigned long long>(c.chipId & 0xFFFFFF));
   const bool on = c.recebidoEmMs != 0 && millis() - c.recebidoEmMs <= SEM_SINAL_MS;
   lv_label_set_text_fmt(leituraTemp, "%d F", c.temperaturaF);
   lv_obj_set_style_text_color(leituraTemp, on ? COR_TEXTO : COR_APAGADA, 0);
@@ -1043,6 +1045,10 @@ void mostrarPagina() {
     desenharInicio();
   }
   lv_label_set_text_fmt(indicePagina, total > 1 ? "%d/%d" : "", paginaTela + 1, total);
+  // Logo depois do titulo, com folga: no meio fixo ficava colado no
+  // "LEITURAS Estufa ..." (20/12/2026).
+  lv_obj_update_layout(titulo);
+  lv_obj_align_to(indicePagina, titulo, LV_ALIGN_OUT_RIGHT_MID, 12, 1);
 }
 
 // ------------------------------------------------------- comandos pelo Hub
@@ -1058,7 +1064,7 @@ long long agoraEpochMs() {
 
 String nomeItem(int i, const EstadoEstufa& e) {
   switch (i) {
-    case itemAjuste: return "Mudar ajuste (" + String(e.temperaturaAlvoF) + " F)";
+    case itemAjuste: return "Mudar temperatura (" + String(e.temperaturaAlvoF) + " F)";
     case itemUmidade: return "Mudar umidade (" + String(e.umidadeAlvo) + "%)";
     case itemSilencio:
       return (e.flags & FlagsLeitura::buzzerSilenciado) ? "Tirar silencio"
@@ -1082,7 +1088,7 @@ void desenharMenu() {
   if (menu == Menu::ajuste || menu == Menu::umidade) {
     const bool ajuste = menu == Menu::ajuste;
     const char* unidade = ajuste ? " F" : "%";
-    t += String(ajuste ? "\nAjuste" : "\nUmidade") + " atual: " +
+    t += String(ajuste ? "\nTemperatura" : "\nUmidade") + " atual: " +
          String(ajuste ? e->temperaturaAlvoF : e->umidadeAlvo) + unidade + "\n\n";
     t += "        #F0B45A <  " + String(valorEditado) + unidade + "  >#\n\n";
     t += "#8A8F98 Gire para mudar, aperte para enviar.#";
@@ -1093,7 +1099,7 @@ void desenharMenu() {
       const String nome = nomeItem(i, *e);
       t += i == itemMenu ? "#F0B45A > " + nome + "#\n" : "   " + nome + "\n";
     }
-    t += "#8A8F98 Lado: voltar. Meio: confirmar.#";
+    t += "#8A8F98 Cima: voltar. Roda: confirmar.#";
   }
   lv_label_set_text(telaMenu, t.c_str());
 }
@@ -1200,29 +1206,31 @@ void tratarMenu(int giro, int cliques, int voltas) {
 void tarefaGiro(void*) {
   for (;;) {
     const RotaryMsg_t m = instance.getRotary();
-    if (m.dir == ROTARY_DIR_DOWN) ++passosGiro;
-    else if (m.dir == ROTARY_DIR_UP) --passosGiro;
+    // Horario aumenta o numero e avanca a tela. Na placa do usuario o
+    // horario chega como UP (testado em 20/12/2026).
+    if (m.dir == ROTARY_DIR_UP) ++passosGiro;
+    else if (m.dir == ROTARY_DIR_DOWN) --passosGiro;
     if (m.centerBtnClicked) ++cliquesGiro;
   }
 }
 
 void desligar() {
   lv_obj_remove_flag(avisoTela, LV_OBJ_FLAG_HIDDEN);
-  lv_label_set_text(avisoTela, "Desligado.\n\nAperte o botao do lado\npara ligar.");
+  lv_label_set_text(avisoTela, "Desligado.\n\nAperte o botao de cima\npara ligar.");
   for (int i = 0; i < 20; ++i) {
     lv_timer_handler();
     delay(50);
   }
-  Serial.println("[hub] desligando (acorda pelo botao do lado)");
+  Serial.println("[hub] desligando (acorda pelo botao de cima)");
   Serial.flush();
   esp_now_deinit();
   WiFi.mode(WIFI_OFF);
-  // Sono profundo com a tela e os perifericos desligados; o botao do lado
+  // Sono profundo com a tela e os perifericos desligados; o botao de cima
   // (GPIO6) acorda, e acordar e ligar de novo do zero.
   instance.sleep(WAKEUP_SRC_BUTTON);
 }
 
-// Botao do lado: segurar 2 s desliga (ao soltar). Ao ligar por ele, ele ainda
+// Botao de cima (o unico alem da roda): segurar 2 s desliga (ao soltar). Ao ligar por ele, ele ainda
 // esta apertado: so vale depois de soltar uma vez.
 void verificarBotaoLado() {
   static bool liberado = false;
