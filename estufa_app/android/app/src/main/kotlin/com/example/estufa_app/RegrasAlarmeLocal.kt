@@ -27,6 +27,14 @@ object RegrasAlarmeLocal {
         return "ESP32_${achado.groupValues[1].uppercase()}"
     }
 
+    /**
+     * Igual a ApiService.leituraVelhaDoHub: o Hub continua servindo a ultima
+     * leitura de uma estufa que calou, so com a cor cinza. Contar isso como
+     * contato calava o "sem comunicacao" justamente na falta de luz.
+     */
+    fun leituraVelhaDoHub(viaHub: Boolean, corStatus: String): Boolean =
+        viaHub && corStatus == "gray"
+
     /** Igual a idsDoMesmoAparelho (identidade_aparelho.dart). */
     fun mesmoAparelho(esperado: String, recebido: String): Boolean {
         val a = esperado.trim().uppercase()

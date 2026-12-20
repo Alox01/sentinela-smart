@@ -54,6 +54,15 @@ class RegrasAlarmeLocalTest {
     }
 
     @Test
+    fun `leitura velha do Hub nao conta como contato`() {
+        assertTrue(RegrasAlarmeLocal.leituraVelhaDoHub(true, "gray"))
+        assertFalse(RegrasAlarmeLocal.leituraVelhaDoHub(true, "green"))
+        assertFalse(RegrasAlarmeLocal.leituraVelhaDoHub(true, "red"))
+        // A estufa direto tambem manda cor; cinza ali nao e leitura repetida.
+        assertFalse(RegrasAlarmeLocal.leituraVelhaDoHub(false, "gray"))
+    }
+
+    @Test
     fun `versao de 200 F trabalhando a 185 F nao e temperatura muito alta`() {
         // O aparelho manda riscoIncendio=false: o limite dele e ajuste + 5.
         val eventos = RegrasAlarmeLocal.eventos(

@@ -215,6 +215,11 @@ class LocalAlarmMonitorService : Service() {
             if (esperado != null && lido.isNotEmpty() &&
                 !RegrasAlarmeLocal.mesmoAparelho(esperado, lido)
             ) continue
+            // Leitura que o Hub so repete: a estufa nao respondeu de verdade.
+            if (RegrasAlarmeLocal.leituraVelhaDoHub(
+                    status.optBoolean("viaHub", false), status.optString("corStatus"),
+                )
+            ) continue
             return corpo
         }
         return null
