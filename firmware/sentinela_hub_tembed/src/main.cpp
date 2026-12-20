@@ -123,10 +123,11 @@ lv_obj_t* leituraEventos = nullptr;
 lv_obj_t* avisoTela = nullptr;
 lv_obj_t* telaMenu = nullptr;
 // Menu de comandos do botao do meio.
-enum class Menu : uint8_t { fechado, lista, ajuste };
+enum class Menu : uint8_t { fechado, lista, ajuste, umidade };
 Menu menu = Menu::fechado;
 int itemMenu = 0;
-int ajusteEditado = 0;
+int valorEditado = 0;
+std::atomic<int> voltasPedidas{0};
 uint64_t chipMenu = 0;
 unsigned long menuMexidoEm = 0;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -1046,13 +1047,27 @@ void mostrarPagina() {
 
 // ------------------------------------------------------- comandos pelo Hub
 
-const char* ITENS_MENU[] = {"Mudar ajuste", "", "Voltar"};
-constexpr int N_ITENS_MENU = 3;
+enum ItemMenu { itemAjuste, itemUmidade, itemSilencio, itemVentoinha, itemVoltar };
+constexpr int N_ITENS_MENU = 5;
 
 long long agoraEpochMs() {
   const time_t t = time(nullptr);
   // Sem relogio (sem internet), 0: a estufa usa o horario dela.
   return t > 1700000000 ? static_cast<long long>(t) * 1000LL : 0;
+}
+
+String nomeItem(int i, const EstadoEstufa& e) {
+  switch (i) {
+    case itemAjuste: return "Mudar ajuste (" + String(e.temperaturaAlvoF) + " F)";
+    case itemUmidade: return "Mudar umidade (" + String(e.umidadeAlvo) + "%)";
+    case itemSilencio:
+      return (e.flags & FlagsLeitura::buzzerSilenciado) ? "Tirar silencio"
+                                                        : "Silenciar alarme";
+    case itemVentoinha:
+      return (e.flags & FlagsLeitura::ventoinhaAtiva) ? "Desligar ventoinha"
+                                                      : "Ligar ventoinha";
+    default: return "Voltar";
+  }
 }
 
 void desenharMenu() {
@@ -1063,20 +1078,22 @@ void desenharMenu() {
     return;
   }
   lv_obj_remove_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
-  String t = "#9FE870 COMANDOS#  " + nomeCurto(e->chipId) + "\n\n";
-  if (menu == Menu::ajuste) {
-    t += "Ajuste atual: " + String(e->temperaturaAlvoF) + " F\n\n";
-    t += "        #F0B45A <  " + String(ajusteEditado) + " F  >#\n\n";
+  String t = "#9FE870 COMANDOS#  " + nomeCurto(e->chipId) + "\n";
+  if (menu == Menu::ajuste || menu == Menu::umidade) {
+    const bool ajuste = menu == Menu::ajuste;
+    const char* unidade = ajuste ? " F" : "%";
+    t += String(ajuste ? "\nAjuste" : "\nUmidade") + " atual: " +
+         String(ajuste ? e->temperaturaAlvoF : e->umidadeAlvo) + unidade + "\n\n";
+    t += "        #F0B45A <  " + String(valorEditado) + unidade + "  >#\n\n";
     t += "#8A8F98 Gire para mudar, aperte para enviar.#";
   } else {
-    const bool silenciado = e->flags & FlagsLeitura::buzzerSilenciado;
-    for (int i = 0; i < N_ITENS_MENU; ++i) {
-      String nome = i == 0 ? "Mudar ajuste (" + String(e->temperaturaAlvoF) + " F)"
-                  : i == 1 ? String(silenciado ? "Tirar silencio" : "Silenciar alarme")
-                           : String(ITENS_MENU[i]);
+    // 5 itens nao cabem com folga: mostra 4, rolando com a escolha.
+    const int primeiro = constrain(itemMenu - 2, 0, N_ITENS_MENU - 4);
+    for (int i = primeiro; i < primeiro + 4; ++i) {
+      const String nome = nomeItem(i, *e);
       t += i == itemMenu ? "#F0B45A > " + nome + "#\n" : "   " + nome + "\n";
     }
-    t += "\n#8A8F98 Gire para escolher, aperte para confirmar.#";
+    t += "#8A8F98 Lado: voltar. Meio: confirmar.#";
   }
   lv_label_set_text(telaMenu, t.c_str());
 }
@@ -1100,8 +1117,17 @@ void enviarDoHub(EstadoEstufa& e, JsonDocument& pedido) {
   }
 }
 
-void tratarMenu(int giro, int cliques) {
-  if (giro != 0 || cliques != 0) menuMexidoEm = millis();
+void tratarMenu(int giro, int cliques, int voltas) {
+  if (giro != 0 || cliques != 0 || voltas != 0) menuMexidoEm = millis();
+  if (voltas > 0) {
+    if (menu == Menu::lista) {
+      fecharMenu();
+      return;
+    }
+    menu = Menu::lista;
+    giro = 0;
+    cliques = 0;
+  }
   // Esquecido aberto: fecha sozinho sem mandar nada.
   if (millis() - menuMexidoEm > 20000) {
     fecharMenu();
@@ -1112,13 +1138,16 @@ void tratarMenu(int giro, int cliques) {
     fecharMenu();
     return;
   }
-  if (menu == Menu::ajuste) {
-    ajusteEditado = constrain(ajusteEditado + giro, 50, 200);
+  if (menu == Menu::ajuste || menu == Menu::umidade) {
+    const bool ajuste = menu == Menu::ajuste;
+    valorEditado = ajuste ? constrain(valorEditado + giro, 50, 200)
+                          : constrain(valorEditado + giro, 10, 100);
     if (cliques > 0) {
-      if (ajusteEditado != e->temperaturaAlvoF) {
+      const int atual = ajuste ? e->temperaturaAlvoF : e->umidadeAlvo;
+      if (valorEditado != atual) {
         JsonDocument pedido;
-        pedido["temperaturaMeta"] = ajusteEditado;
-        pedido["tempTimestamp"] = agoraEpochMs();
+        pedido[ajuste ? "temperaturaMeta" : "umidadeMeta"] = valorEditado;
+        pedido[ajuste ? "tempTimestamp" : "umidTimestamp"] = agoraEpochMs();
         enviarDoHub(*e, pedido);
       }
       fecharMenu();
@@ -1127,26 +1156,38 @@ void tratarMenu(int giro, int cliques) {
   } else {
     itemMenu = ((itemMenu + giro) % N_ITENS_MENU + N_ITENS_MENU) % N_ITENS_MENU;
     if (cliques > 0) {
-      if (itemMenu == 0) {
-        menu = Menu::ajuste;
-        ajusteEditado = e->temperaturaAlvoF;
-      } else if (itemMenu == 1) {
-        const bool silenciado = e->flags & FlagsLeitura::buzzerSilenciado;
-        JsonDocument pedido;
-        pedido["modoSilencioso"] = !silenciado;
-        pedido["modoSilenciosoTimestamp"] = agoraEpochMs();
-        enviarDoHub(*e, pedido);
-        fecharMenu();
-        return;
-      } else {
-        fecharMenu();
-        return;
+      JsonDocument pedido;
+      switch (itemMenu) {
+        case itemAjuste:
+          menu = Menu::ajuste;
+          valorEditado = e->temperaturaAlvoF;
+          break;
+        case itemUmidade:
+          menu = Menu::umidade;
+          valorEditado = e->umidadeAlvo;
+          break;
+        case itemSilencio:
+          pedido["modoSilencioso"] = !(e->flags & FlagsLeitura::buzzerSilenciado);
+          pedido["modoSilenciosoTimestamp"] = agoraEpochMs();
+          enviarDoHub(*e, pedido);
+          fecharMenu();
+          return;
+        case itemVentoinha:
+          pedido["ventoinhaAtiva"] = !(e->flags & FlagsLeitura::ventoinhaAtiva);
+          pedido["ventoinhaAtivaTimestamp"] = agoraEpochMs();
+          enviarDoHub(*e, pedido);
+          fecharMenu();
+          return;
+        default:
+          fecharMenu();
+          return;
       }
     }
   }
   // Chamado a cada volta do laco: so redesenha quando mexe ou a cada 1 s.
   static unsigned long ultimoDesenho = 0;
-  if (giro != 0 || cliques != 0 || millis() - ultimoDesenho > 1000) {
+  if (giro != 0 || cliques != 0 || voltas != 0 ||
+      millis() - ultimoDesenho > 1000) {
     ultimoDesenho = millis();
     desenharMenu();
   }
@@ -1201,19 +1242,24 @@ void verificarBotaoLado() {
     }
     return;
   }
-  apertadoDesde = 0;
   if (armado) desligar();
+  // Clique curto (soltou antes dos 2 s): voltar.
+  if (apertadoDesde != 0 && millis() - apertadoDesde >= 30) ++voltasPedidas;
+  apertadoDesde = 0;
 }
 
 void atualizarTela() {
   atualizarBateria();
   const int giro = passosGiro.exchange(0);
   const int cliques = cliquesGiro.exchange(0);
-  const bool mudou = giro != 0 || cliques != 0;
+  const int voltas = voltasPedidas.exchange(0);
+  const bool mudou = giro != 0 || cliques != 0 || voltas != 0;
   if (menu != Menu::fechado) {
-    tratarMenu(giro, cliques);
+    tratarMenu(giro, cliques, voltas);
     if (menu != Menu::fechado) return;
   } else {
+    // Voltar fora do menu: para a tela inicial.
+    if (voltas > 0) paginaTela = 0;
     paginaTela += giro;
     EstadoEstufa* alvo = estufaDaPagina(paginaTela);
     if (cliques > 0 && alvo != nullptr) {
