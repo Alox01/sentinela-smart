@@ -1,5 +1,5 @@
-// Transporte ESP-NOW para o Sentinela Hub. So entra no binario compilado com
-// -DSENTINELA_ESPNOW; sem a marca este arquivo fica vazio para o compilador.
+// Transporte ESP-NOW para o Sentinela Hub. Entra em todo binario; compilado com
+// -DSENTINELA_SEM_ESPNOW este arquivo fica vazio para o compilador.
 #ifdef SENTINELA_ESPNOW
 //
 // Os includes do protocolo e do esp_now ficam no arquivo principal: o Arduino
@@ -228,6 +228,11 @@ void manterEspNow() {
   if (temComando) {
     cadastrarPeerHub(macComando);
     aplicarComandoRadio(comando);
+    // Leitura nova ja com o comando aplicado. Esperar o ritmo normal (10 s)
+    // deixava o Hub mostrando o valor antigo, e no app o ajuste parecia voltar
+    // sozinho ate a proxima leitura.
+    ultimaLeituraRadioMs = millis();
+    enviarLeituraEspNow();
   }
 
   const unsigned long agora = millis();
