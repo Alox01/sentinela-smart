@@ -48,6 +48,17 @@ inline bool termostato(bool ligadoAntes, int temperatura, int alvo,
   return ligado;
 }
 
+// O mesmo termostato com a leitura em decimal, sem arredondar. Liga com
+// `temperatura <= alvo - ligaAbaixo`, desliga com `temperatura >= alvo +
+// desligaAcima`. Usado pela versao pessoal (liga 0,5 abaixo, desliga no ajuste).
+inline bool termostatoDecimal(bool ligadoAntes, float temperatura, int alvo,
+                              float ligaAbaixo, float desligaAcima) {
+  bool ligado = ligadoAntes;
+  if (temperatura <= alvo - ligaAbaixo) ligado = true;
+  if (temperatura >= alvo + desligaAcima) ligado = false;
+  return ligado;
+}
+
 // A recuperacao entra com uma queda grande e fica memorizada ate quase o alvo.
 // Os limites separados evitam sair depois de recuperar apenas um grau.
 inline bool modoRecuperacao(bool ativoAntes, int temperatura, int alvo,

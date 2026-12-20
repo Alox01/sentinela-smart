@@ -79,6 +79,20 @@ static void limiteDeIncendio() {
   CONFERE_IGUAL(limiteFogoF(172), 177);
 }
 
+// Versao pessoal: liga 0,5 abaixo, desliga no ajuste, sem arredondar.
+static void termostatoDecimalPessoal() {
+  const float LIGA = 0.5f, DESLIGA = 0.0f;
+  // Desligado: 109,6 ainda nao liga; 109,5 liga.
+  CONFERE(!termostatoDecimal(false, 109.6f, 110, LIGA, DESLIGA));
+  CONFERE(termostatoDecimal(false, 109.5f, 110, LIGA, DESLIGA));
+  // Ligado: segue ate 109,9 e para em 110,0.
+  CONFERE(termostatoDecimal(true, 109.9f, 110, LIGA, DESLIGA));
+  CONFERE(!termostatoDecimal(true, 110.0f, 110, LIGA, DESLIGA));
+  // Na folga, mantem o que estava.
+  CONFERE(termostatoDecimal(true, 109.7f, 110, LIGA, DESLIGA));
+  CONFERE(!termostatoDecimal(false, 109.7f, 110, LIGA, DESLIGA));
+}
+
 static void histereseDoTermostato() {
   const int LIGA = 1, DESLIGA = 1;
   // Desligado: liga ao perder 1 F.
@@ -187,6 +201,7 @@ int main() {
   folgaDaAcomodacao();
   limiteDeIncendio();
   histereseDoTermostato();
+  termostatoDecimalPessoal();
   recuperacaoTermicaMemorizada();
   decisaoDaVentoinha();
   prazosEVoltaDoRelogio();

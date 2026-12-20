@@ -170,8 +170,16 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 
 // Quanto a temperatura precisa afastar do ajuste para a ventoinha entrar e para
 // ela sair. Ver atualizarEstadoTemperatura() para o porque de serem diferentes.
-const int VENTOINHA_LIGA_ABAIXO_F = 1;
-const int VENTOINHA_DESLIGA_ACIMA_F = 1;
+//
+// Versao pessoal: em DECIMAL, com a leitura sem arredondar. Liga com 0,5 F
+// abaixo do ajuste e desliga ao chegar nele (ajuste 110: liga em 109,5,
+// desliga em 110,0). Nas outras versoes a conta e em inteiro, liga 1 abaixo e
+// desliga 1 acima - o que, com o arredondamento, da 109,5 e 110,5.
+//
+// A folga entre ligar e desligar fica em 0,5 F, pouco mais que um passo do
+// sensor (0,45 F a 10 bits). Menos que isso e o contator batendo.
+const float VENTOINHA_LIGA_ABAIXO_F = 0.5f;
+const float VENTOINHA_DESLIGA_ACIMA_F = 0.0f;
 
 // Teto do que se pode PEDIR. Vale para os botoes do aparelho e para o que
 // chega da nuvem, porque os dois passam por definirTemperaturaAlvo().
@@ -423,6 +431,9 @@ bool tempIncendioCobertaPeloSilencio = false;
 // Leituras em numeros inteiros: o display tem 4 digitos e as casas decimais do
 // DHT22 nao acrescentam nada util para o produtor.
 int temperaturaF = 0;
+// A leitura sem arredondar, so para o termostato da ventoinha (versao
+// pessoal). Visor, app e alarmes continuam com o inteiro.
+float temperaturaFDecimal = 0;
 int umidade = 0;
 
 // Dois sensores, duas flags. Perder a umidade nao pode derrubar o alarme de
