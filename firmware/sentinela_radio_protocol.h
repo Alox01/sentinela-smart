@@ -22,7 +22,14 @@ enum FlagsLeitura : uint16_t {
   ventoinhaAtiva = 1 << 7,
   buzzerAtivo = 1 << 8,
   buzzerSilenciado = 1 << 9,
+  // A estufa recebe o modo de longo alcance (LR) da Espressif e aceita que o
+  // hub mande nele. Firmware antigo nao marca e continua a 1 Mbps.
+  longoAlcance = 1 << 10,
 };
+
+// No campo `codigo` da confirmacao do hub (anuncio e resposta a leitura):
+// "este hub recebe longo alcance". Hub antigo manda 0.
+constexpr uint8_t CODIGO_HUB_LONGO_ALCANCE = 0x4C;
 
 enum MascaraComando : uint16_t {
   alterarTemperatura = 1 << 0,

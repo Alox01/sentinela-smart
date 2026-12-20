@@ -32,6 +32,19 @@ bool haComandoRecebido = false;
 uint8_t macComandoRecebido[6];
 bool haRespostaDoHub = false;
 uint8_t macRespostaDoHub[6];
+// Longo alcance (LR, 250 kbps): cada lado so manda nele para quem disse que
+// recebe. Dentro de casa o hub ouvia a estufa a -90 dBm e perdia leituras
+// (20/12/2026); o LR aguenta uns 6 a 8 dB a mais.
+bool hubLongoAlcance = false;
+bool haHubLongoAlcance = false;
+
+void aplicarTaxaHub() {
+  if (!hubConhecido || !hubLongoAlcance) return;
+  esp_now_rate_config_t taxa{};
+  taxa.phymode = WIFI_PHY_MODE_LR;
+  taxa.rate = WIFI_PHY_RATE_LORA_250K;
+  esp_now_set_peer_rate_config(macHub, &taxa);
+}
 
 void cadastrarPeerHub(const uint8_t* mac) {
   if (!hubConhecido || memcmp(macHub, mac, 6) != 0) {
@@ -45,6 +58,7 @@ void cadastrarPeerHub(const uint8_t* mac) {
       esp_now_add_peer(&peer);
     }
     hubConhecido = true;
+    aplicarTaxaHub();
     registrar(F("ESP-NOW: hub encontrado"));
   }
   ultimaRespostaHubMs = millis();
@@ -131,6 +145,10 @@ void aoReceberEspNow(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     portENTER_CRITICAL(&muxRadio);
     memcpy(macRespostaDoHub, mac, 6);
     haRespostaDoHub = true;
+    if (resposta.idComando == 0 &&
+        resposta.codigo == sr::CODIGO_HUB_LONGO_ALCANCE) {
+      haHubLongoAlcance = true;
+    }
     portEXIT_CRITICAL(&muxRadio);
   }
 }
@@ -143,6 +161,12 @@ void iniciarEspNow() {
     registrar(F("ESP-NOW falhou ao iniciar"));
     return;
   }
+  // Recebe tambem longo alcance, sem deixar de falar 11b/g/n com o roteador.
+  if (WiFi.getMode() & WIFI_MODE_STA) {
+    esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                           WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
+  }
+  hubLongoAlcance = false;
   esp_now_register_recv_cb(aoReceberEspNow);
   esp_now_peer_info_t broadcast{};
   memset(broadcast.peer_addr, 0xFF, 6);
@@ -175,6 +199,7 @@ void enviarLeituraEspNow() {
   if (ventoinhaAtiva) pacote.flags |= sr::FlagsLeitura::ventoinhaAtiva;
   if (buzzerTemperaturaAtivo) pacote.flags |= sr::FlagsLeitura::buzzerAtivo;
   if (estaSilenciado()) pacote.flags |= sr::FlagsLeitura::buzzerSilenciado;
+  pacote.flags |= sr::FlagsLeitura::longoAlcance;
   pacote.ligadoHaSegundos = millis() / 1000;
   pacote.configRevisao = configRevisao;
   sr::assinar(pacote);
@@ -224,7 +249,17 @@ void manterEspNow() {
     temResposta = true;
   }
   portEXIT_CRITICAL(&muxRadio);
+  bool hubAvisouLongoAlcance = false;
+  portENTER_CRITICAL(&muxRadio);
+  hubAvisouLongoAlcance = haHubLongoAlcance;
+  haHubLongoAlcance = false;
+  portEXIT_CRITICAL(&muxRadio);
   if (temResposta) cadastrarPeerHub(macResposta);
+  if (hubAvisouLongoAlcance && !hubLongoAlcance && hubConhecido) {
+    hubLongoAlcance = true;
+    aplicarTaxaHub();
+    registrar(F("ESP-NOW: longo alcance com o hub"));
+  }
   if (temComando) {
     cadastrarPeerHub(macComando);
     aplicarComandoRadio(comando);
