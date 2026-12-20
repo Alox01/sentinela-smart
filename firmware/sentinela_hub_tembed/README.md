@@ -38,10 +38,11 @@ O namespace NVS `sent-hub` é criado automaticamente no primeiro boot.
 
 ## Telas e botões (hub-0.3.0, 20/12/2026)
 
-Tema escuro. **Girar o botão de cima** troca de tela. **Apertar** abre os
-comandos da estufa (nas telas de Sinal e Leituras): mudar o ajuste ou a
+Tema escuro. **Girar a roda** troca de tela (horário avança e aumenta os
+números). **Apertar a roda** abre os
+comandos da estufa (nas telas de Sinal e Leituras): mudar a temperatura (ajuste) ou a
 umidade (gira o número, aperta para enviar), silenciar ou tirar o silêncio,
-desligar ou ligar a ventoinha, voltar. Clique curto no botão do lado volta
+desligar ou ligar a ventoinha, voltar. Clique curto no botão de cima volta
 um nível (número → menu → tela → início). O menu
 fecha sozinho em 20 s sem mexer. Na tela inicial, apertar vai para a próxima. Para cada estufa ouvida há duas telas, depois da inicial:
 
@@ -56,7 +57,7 @@ Na tela de sinal o Hub manda à estufa, a cada 1,5 s, um comando vazio
 anda com o Hub procurando o lugar, em vez de esperar a leitura de 10 em 10 s.
 Bom é acima de −78 dBm com 9 de 10 respostas.
 
-**Botão do lado** (GPIO6): clique curto volta; segurar 2 s e soltar desliga (sono profundo, tela
+**Botão de cima** (GPIO6, o único além da roda): clique curto volta; segurar 2 s e soltar desliga (sono profundo, tela
 e rádio desligados); apertar de novo liga. **Reset** reinicia. Bateria no
 canto: só ícone e porcentagem na bateria; no USB, o símbolo do USB e a carga.
 
