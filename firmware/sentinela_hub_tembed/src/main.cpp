@@ -1377,6 +1377,11 @@ void carregarConfig() {
 
 void iniciarWifi() {
   WiFi.mode(WIFI_AP_STA);
+  // Recebe longo alcance (LR) alem de 11b/g/n, para o ESP-NOW. Tem de vir
+  // ANTES de entrar no roteador: ligado depois, o Hub caiu da rede da casa e
+  // nao voltou (20/12/2026). A estufa liga no boot e reconecta em 2 s.
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                         WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
   WiFi.softAP("Sentinela-Hub", "sentinela123", CANAL_WIFI_RESERVA);
   if (!wifiSsid.isEmpty()) {
     WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
@@ -1403,9 +1408,6 @@ void iniciarRadio() {
     Serial.printf("[hub] canal ESP-NOW de reserva: %u (%s)\n",
                   CANAL_WIFI_RESERVA, esp_err_to_name(canal));
   }
-  // Recebe longo alcance (LR) alem de 11b/g/n: o roteador nao percebe.
-  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
-                                         WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
   esp_now_register_recv_cb(aoReceber);
   esp_now_peer_info_t broadcast{};
   memset(broadcast.peer_addr, 0xFF, 6);
@@ -1494,8 +1496,25 @@ void setup() {
   }
 }
 
+// Se cair do roteador, tenta de novo a cada 30 s. Antes o Hub dependia so da
+// reconexao automatica, e ficava fora sem aviso.
+void vigiarWifiCasa() {
+  static unsigned long foraDesde = 0;
+  if (wifiSsid.isEmpty() || WiFi.status() == WL_CONNECTED) {
+    foraDesde = 0;
+    return;
+  }
+  if (foraDesde == 0) foraDesde = millis();
+  if (millis() - foraDesde < 30000) return;
+  foraDesde = millis();
+  Serial.println("[hub] Wi-Fi da casa fora; tentando de novo");
+  WiFi.disconnect();
+  WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
+}
+
 void loop() {
   servidor.handleClient();
+  vigiarWifiCasa();
   responderLeituras();
   processarEventosRadio();
   gravarEstufasSeMudou();
