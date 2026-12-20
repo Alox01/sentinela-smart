@@ -20,7 +20,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.3.0";
+constexpr char VERSAO_HUB[] = "hub-0.3.1";
 // Leituras da estufa chegam a cada 10 s; na tela de sinal o Hub pergunta a
 // cada 1,5 s para a medida andar junto com quem esta procurando o lugar.
 constexpr uint32_t PING_SINAL_MS = 1500;
@@ -68,6 +68,8 @@ struct EstadoEstufa {
   uint32_t idComandoPendente = 0;
   char comandoPendente[40]{};
   bool estavaOnline = false;
+  // A estufa marcou na leitura que recebe longo alcance (firmware novo).
+  bool longoAlcance = false;
 };
 
 // Confirmacao de comando que chegou pelo radio; o registro e do laco.
@@ -306,6 +308,7 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
       e->flags = pacote.flags;
       e->sequencia = pacote.cabecalho.sequencia;
       e->configRevisao = pacote.configRevisao;
+      e->longoAlcance = (pacote.flags & FlagsLeitura::longoAlcance) != 0;
       e->rssi = rssi;
       e->recebidoEmMs = millis();
       e->gravarSdPendente = true;
@@ -337,6 +340,15 @@ void aoReceber(const uint8_t* mac, const uint8_t* dados, int tamanho) {
     }
     portEXIT_CRITICAL(&mux);
   }
+}
+
+// Longo alcance so para estufa que avisou que recebe; as antigas seguem a
+// 1 Mbps. A taxa vale por peer, entao e reaplicada a cada envio (barato).
+void ajustarTaxa(const uint8_t* mac, bool longoAlcance) {
+  esp_now_rate_config_t taxa{};
+  taxa.phymode = longoAlcance ? WIFI_PHY_MODE_LR : WIFI_PHY_MODE_11B;
+  taxa.rate = longoAlcance ? WIFI_PHY_RATE_LORA_250K : WIFI_PHY_RATE_1M_L;
+  esp_now_set_peer_rate_config(mac, &taxa);
 }
 
 void garantirPeer(const uint8_t* mac) {
@@ -440,6 +452,7 @@ bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada,
   if (comando.mascara == 0) return false;
   assinar(comando);
   garantirPeer(e.mac);
+  ajustarTaxa(e.mac, e.longoAlcance);
   const bool enviado =
       esp_now_send(e.mac, reinterpret_cast<const uint8_t*>(&comando),
                    sizeof(comando)) == ESP_OK;
@@ -462,6 +475,7 @@ void perguntarSinal(EstadoEstufa& e) {
   memcpy(mac, e.mac, 6);
   const bool temMac = (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]) != 0;
   const uint64_t chipId = e.chipId;
+  const bool longo = e.longoAlcance;
   const uint32_t id = ++proximoIdComando;
   e.idPing = id;
   e.pingOk[e.idxPing] = false;
@@ -477,6 +491,7 @@ void perguntarSinal(EstadoEstufa& e) {
   pergunta.mascara = 0;
   assinar(pergunta);
   garantirPeer(mac);
+  ajustarTaxa(mac, longo);
   esp_now_send(mac, reinterpret_cast<const uint8_t*>(&pergunta),
                sizeof(pergunta));
 }
@@ -693,12 +708,14 @@ void responderLeituras() {
   for (auto& e : estufas) {
     uint8_t mac[6];
     uint64_t chipId;
+    bool longo = false;
     portENTER_CRITICAL(&mux);
     const bool pendente = e.usado && e.respostaPendente;
     if (pendente) {
       e.respostaPendente = false;
       memcpy(mac, e.mac, 6);
       chipId = e.chipId;
+      longo = e.longoAlcance;
     }
     portEXIT_CRITICAL(&mux);
     if (!pendente) continue;
@@ -708,8 +725,10 @@ void responderLeituras() {
     resposta.cabecalho.chipId = chipId;
     resposta.idComando = 0;
     resposta.aplicado = 1;
+    resposta.codigo = CODIGO_HUB_LONGO_ALCANCE;
     assinar(resposta);
     garantirPeer(mac);
+    ajustarTaxa(mac, longo);
     esp_now_send(mac, reinterpret_cast<const uint8_t*>(&resposta),
                  sizeof(resposta));
   }
@@ -976,6 +995,7 @@ void desenharSinal(EstadoEstufa& e) {
                            : String(respondidas) + " de " + String(contadas);
   detalhe += "\nUltimo pacote: ";
   detalhe += ultimo == 0 ? String("nenhum") : "ha " + haQuanto(ultimo);
+  detalhe += e.longoAlcance ? "\nLongo alcance: ligado" : "\nLongo alcance: estufa antiga";
   detalhe += "\nBom acima de -78 dBm e 9 de 10.";
   lv_label_set_text(sinalDetalhe, detalhe.c_str());
 }
@@ -1383,6 +1403,9 @@ void iniciarRadio() {
     Serial.printf("[hub] canal ESP-NOW de reserva: %u (%s)\n",
                   CANAL_WIFI_RESERVA, esp_err_to_name(canal));
   }
+  // Recebe longo alcance (LR) alem de 11b/g/n: o roteador nao percebe.
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                         WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
   esp_now_register_recv_cb(aoReceber);
   esp_now_peer_info_t broadcast{};
   memset(broadcast.peer_addr, 0xFF, 6);
@@ -1403,6 +1426,9 @@ void anunciarHub() {
   aviso.cabecalho.sequencia = ++proximoIdComando;
   aviso.idComando = 0;
   aviso.aplicado = 1;
+  // O anuncio segue a 1 Mbps, que toda estufa ouve; o codigo diz que este
+  // hub recebe longo alcance.
+  aviso.codigo = CODIGO_HUB_LONGO_ALCANCE;
   assinar(aviso);
   static const uint8_t TODOS[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
   const esp_err_t r =
