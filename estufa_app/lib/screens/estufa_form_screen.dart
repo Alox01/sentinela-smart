@@ -535,7 +535,7 @@ class _EstufaFormScreenState extends State<EstufaFormScreen> {
         ),
         child: Row(
           children: [
-            Icon(Icons.hub_outlined, color: Colors.lightGreenAccent, size: 22),
+            Icon(Icons.hub_outlined, color: Cores.texto54, size: 22),
             SizedBox(width: 12),
             Expanded(
               child: Column(
