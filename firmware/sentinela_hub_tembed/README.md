@@ -38,8 +38,10 @@ O namespace NVS `sent-hub` é criado automaticamente no primeiro boot.
 
 ## Telas e botões (hub-0.3.0, 20/12/2026)
 
-Tema escuro. **Girar o botão de cima** troca de tela; **apertar** vai para a
-próxima. Para cada estufa ouvida há duas telas, depois da inicial:
+Tema escuro. **Girar o botão de cima** troca de tela. **Apertar** abre os
+comandos da estufa (nas telas de Sinal e Leituras): mudar o ajuste (gira o
+número, aperta para enviar), silenciar ou tirar o silêncio, voltar. O menu
+fecha sozinho em 20 s sem mexer. Na tela inicial, apertar vai para a próxima. Para cada estufa ouvida há duas telas, depois da inicial:
 
 | Tela | O que mostra |
 |---|---|

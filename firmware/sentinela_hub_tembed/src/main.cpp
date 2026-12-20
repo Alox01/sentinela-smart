@@ -121,6 +121,14 @@ lv_obj_t* leituraAjuste = nullptr;
 lv_obj_t* leituraLinhas = nullptr;
 lv_obj_t* leituraEventos = nullptr;
 lv_obj_t* avisoTela = nullptr;
+lv_obj_t* telaMenu = nullptr;
+// Menu de comandos do botao do meio.
+enum class Menu : uint8_t { fechado, lista, ajuste };
+Menu menu = Menu::fechado;
+int itemMenu = 0;
+int ajusteEditado = 0;
+uint64_t chipMenu = 0;
+unsigned long menuMexidoEm = 0;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
 String wifiSsid;
@@ -385,7 +393,8 @@ void descreverComando(const Comando& c, char* saida, size_t tamanho) {
     juntar(c.ventoinhaAtiva ? "ventoinha auto" : "ventoinha desligada");
 }
 
-bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
+bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada,
+                   const char* origem = "App:") {
   Comando comando{};
   comando.cabecalho.tipo = Tipo::comando;
   comando.cabecalho.sequencia = ++proximoIdComando;
@@ -439,7 +448,7 @@ bool enviarComando(EstadoEstufa& e, JsonObjectConst entrada) {
   e.idComandoPendente = enviado ? comando.idComando : 0;
   strlcpy(e.comandoPendente, texto, sizeof(e.comandoPendente));
   portEXIT_CRITICAL(&mux);
-  registrarEvento("%s %s", enviado ? "App:" : "Falhou:", texto);
+  registrarEvento("%s %s", enviado ? origem : "Falhou:", texto);
   return enviado;
 }
 
@@ -843,6 +852,16 @@ void montarTelas() {
   leituraEventos = criarRotulo(painelLeituras, &lv_font_montserrat_12, COR_APAGADA);
   lv_obj_align(leituraEventos, LV_ALIGN_TOP_LEFT, 10, 88);
 
+  telaMenu = lv_label_create(tela);
+  lv_obj_set_size(telaMenu, 320, 170);
+  lv_obj_align(telaMenu, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_set_style_bg_color(telaMenu, COR_FUNDO, 0);
+  lv_obj_set_style_bg_opa(telaMenu, LV_OPA_COVER, 0);
+  lv_obj_set_style_text_font(telaMenu, &lv_font_montserrat_18, 0);
+  lv_obj_set_style_pad_all(telaMenu, 10, 0);
+  lv_label_set_recolor(telaMenu, true);
+  lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+
   avisoTela = lv_label_create(tela);
   lv_obj_set_size(avisoTela, 320, 170);
   lv_obj_align(avisoTela, LV_ALIGN_CENTER, 0, 0);
@@ -1025,7 +1044,116 @@ void mostrarPagina() {
   lv_label_set_text_fmt(indicePagina, total > 1 ? "%d/%d" : "", paginaTela + 1, total);
 }
 
-// Botao giratorio (em cima): girar troca de tela, apertar vai para a proxima.
+// ------------------------------------------------------- comandos pelo Hub
+
+const char* ITENS_MENU[] = {"Mudar ajuste", "", "Voltar"};
+constexpr int N_ITENS_MENU = 3;
+
+long long agoraEpochMs() {
+  const time_t t = time(nullptr);
+  // Sem relogio (sem internet), 0: a estufa usa o horario dela.
+  return t > 1700000000 ? static_cast<long long>(t) * 1000LL : 0;
+}
+
+void desenharMenu() {
+  EstadoEstufa* e = localizar(chipMenu, false);
+  if (e == nullptr) {
+    menu = Menu::fechado;
+    lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_remove_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+  String t = "#9FE870 COMANDOS#  " + nomeCurto(e->chipId) + "\n\n";
+  if (menu == Menu::ajuste) {
+    t += "Ajuste atual: " + String(e->temperaturaAlvoF) + " F\n\n";
+    t += "        #F0B45A <  " + String(ajusteEditado) + " F  >#\n\n";
+    t += "#8A8F98 Gire para mudar, aperte para enviar.#";
+  } else {
+    const bool silenciado = e->flags & FlagsLeitura::buzzerSilenciado;
+    for (int i = 0; i < N_ITENS_MENU; ++i) {
+      String nome = i == 0 ? "Mudar ajuste (" + String(e->temperaturaAlvoF) + " F)"
+                  : i == 1 ? String(silenciado ? "Tirar silencio" : "Silenciar alarme")
+                           : String(ITENS_MENU[i]);
+      t += i == itemMenu ? "#F0B45A > " + nome + "#\n" : "   " + nome + "\n";
+    }
+    t += "\n#8A8F98 Gire para escolher, aperte para confirmar.#";
+  }
+  lv_label_set_text(telaMenu, t.c_str());
+}
+
+void fecharMenu() {
+  menu = Menu::fechado;
+  lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+}
+
+void abrirMenu(EstadoEstufa& e) {
+  chipMenu = e.chipId;
+  menu = Menu::lista;
+  itemMenu = 0;
+  menuMexidoEm = millis();
+  desenharMenu();
+}
+
+void enviarDoHub(EstadoEstufa& e, JsonDocument& pedido) {
+  if (!enviarComando(e, pedido.as<JsonObjectConst>(), "Hub:")) {
+    registrarEvento("Falhou: estufa sem MAC ainda");
+  }
+}
+
+void tratarMenu(int giro, int cliques) {
+  if (giro != 0 || cliques != 0) menuMexidoEm = millis();
+  // Esquecido aberto: fecha sozinho sem mandar nada.
+  if (millis() - menuMexidoEm > 20000) {
+    fecharMenu();
+    return;
+  }
+  EstadoEstufa* e = localizar(chipMenu, false);
+  if (e == nullptr) {
+    fecharMenu();
+    return;
+  }
+  if (menu == Menu::ajuste) {
+    ajusteEditado = constrain(ajusteEditado + giro, 50, 200);
+    if (cliques > 0) {
+      if (ajusteEditado != e->temperaturaAlvoF) {
+        JsonDocument pedido;
+        pedido["temperaturaMeta"] = ajusteEditado;
+        pedido["tempTimestamp"] = agoraEpochMs();
+        enviarDoHub(*e, pedido);
+      }
+      fecharMenu();
+      return;
+    }
+  } else {
+    itemMenu = ((itemMenu + giro) % N_ITENS_MENU + N_ITENS_MENU) % N_ITENS_MENU;
+    if (cliques > 0) {
+      if (itemMenu == 0) {
+        menu = Menu::ajuste;
+        ajusteEditado = e->temperaturaAlvoF;
+      } else if (itemMenu == 1) {
+        const bool silenciado = e->flags & FlagsLeitura::buzzerSilenciado;
+        JsonDocument pedido;
+        pedido["modoSilencioso"] = !silenciado;
+        pedido["modoSilenciosoTimestamp"] = agoraEpochMs();
+        enviarDoHub(*e, pedido);
+        fecharMenu();
+        return;
+      } else {
+        fecharMenu();
+        return;
+      }
+    }
+  }
+  // Chamado a cada volta do laco: so redesenha quando mexe ou a cada 1 s.
+  static unsigned long ultimoDesenho = 0;
+  if (giro != 0 || cliques != 0 || millis() - ultimoDesenho > 1000) {
+    ultimoDesenho = millis();
+    desenharMenu();
+  }
+}
+
+// Botao giratorio (em cima): girar troca de tela. Apertar abre os comandos
+// nas telas de uma estufa; na tela inicial vai para a proxima.
 // A LilyGoLib entrega o giro numa fila que so se le esperando ate 50 ms; uma
 // tarefa propria le, para nao travar o laco do servidor e do radio.
 void tarefaGiro(void*) {
@@ -1082,7 +1210,18 @@ void atualizarTela() {
   const int giro = passosGiro.exchange(0);
   const int cliques = cliquesGiro.exchange(0);
   const bool mudou = giro != 0 || cliques != 0;
-  paginaTela += giro + cliques;
+  if (menu != Menu::fechado) {
+    tratarMenu(giro, cliques);
+    if (menu != Menu::fechado) return;
+  } else {
+    paginaTela += giro;
+    EstadoEstufa* alvo = estufaDaPagina(paginaTela);
+    if (cliques > 0 && alvo != nullptr) {
+      abrirMenu(*alvo);
+      return;
+    }
+    paginaTela += cliques;
+  }
   static unsigned long ultima = 0;
   EstadoEstufa* e = estufaDaPagina(paginaTela);
   const bool naTelaDeSinal = e != nullptr && paginaTela % 2 == 1;
