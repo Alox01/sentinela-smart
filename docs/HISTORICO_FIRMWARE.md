@@ -29,6 +29,104 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 21/12/2026 — o modo de configuração parou de criar a rede
+
+Achado em campo: segurar verde + vermelho entrava no modo de configuração (visor
+e apito normais), mas a rede `Sentinela-Config` não aparecia no celular. Sem ela
+não há como trocar o Wi-Fi nem gravar firmware sem cabo.
+
+A causa era o longo alcance de 20/12. `esp_wifi_set_protocol(WIFI_IF_STA, … LR)`
+fica guardado na memória do Wi-Fi do núcleo Arduino e volta em todo boot — e
+passa a valer também para o ponto de acesso. O AP sobe em LR, `softAP()` devolve
+`true`, e nenhum celular ou PC enxerga a rede. Medido no próprio aparelho, com
+um firmware de teste que entrava no modo pelo cabo: protocolo do AP `0xf` (com
+LR) e rede invisível; fixando 11b/g/n antes do `softAP()`, `0x7` e a rede
+aparece em todas as buscas. Reiniciar direto no modo de configuração, sem
+ESP-NOW, **não** resolvia — a escolha volta da memória.
+
+Correção: o modo de configuração fixa o AP em 11b/g/n antes de abri-lo. O Hub
+(hub-0.3.2) ganhou a mesma linha antes da rede `Sentinela-Hub`. De quebra, o
+ESP-NOW passou a ser desligado antes de desmontar o Wi-Fi (`pararEspNow`): sem
+isso, o `esp_wifi_deinit()` o desfazia por baixo e cada envio seguinte falhava
+com `esp now not init`. Falha do `softAP()` agora fica no registro.
+
+O primeiro teste, num LilyGO de bancada, não reproduziu: o programa de teste
+usava `WiFi.persistent(false)`, que não guarda nada na memória — justamente o que
+causava a falha. Lição: diagnóstico de rádio se faz no aparelho que falhou, com
+o firmware dele.
+
+### 21/12/2026 — liga e desliga da ventoinha escolhidos pelo produtor
+
+Pedido do produtor: cada um cura de um jeito, e a histerese fixa não servia a
+todos. O aparelho passou a guardar `ventoinhaConfig` na memória (NVS):
+`ligaAbaixo` (0,5 a 5 °F abaixo do ajuste), `desligaAcima` (0 a 5 °F acima) e
+`recuperacao` (liga ou desliga o ciclo de recuperação). Passos de 0,5 °F porque
+o DS18B20 lê de 0,45 em 0,45 °F; ligar exige pelo menos 0,5 abaixo, então a
+folga nunca fica abaixo de 0,5 °F — menos que isso é o relé batendo. Valor fora
+da regra recusa o pacote inteiro.
+
+O termostato passou a comparar a **leitura com decimal**, sem arredondar. O
+padrão de fábrica (0,5 abaixo e 0,5 acima) liga e desliga nos mesmos pontos que
+a conta antiga em inteiro dava com o arredondamento, então nada muda até o
+produtor mexer. A versão pessoal tem padrão próprio: desliga no ajuste (0,0
+acima). O aparelho relata o padrão em `ventoinhaConfigPadrao`, e o botão Padrão
+do app usa esse valor — cada aparelho volta ao da sua versão. Custou 1,9 KB de
+flash (de 89% para 90%). Pelo Hub não vai: o pacote de rádio não tem o campo.
+
+### 20/12/2026 — longo alcance do ESP-NOW com o Hub
+
+Medido em campo: a um metro o Hub ouvia a estufa a −50 a −60 dBm; dentro de
+casa, a −90, e perdia a maior parte das leituras. As antenas estavam boas, as
+paredes comiam a margem. O modo de longo alcance da Espressif (LR, 250 kbps)
+aguenta uns 6 a 8 dB a mais. Os dois lados recebem LR junto com 11b/g/n, o que
+o roteador nem percebe, e só **enviam** em LR para quem anunciou que recebe:
+a estufa liga `FlagsLeitura::longoAlcance` nas leituras, o Hub responde com o
+código `CODIGO_HUB_LONGO_ALCANCE`. Aparelho antigo continua a 1 Mbps, e o
+anúncio do Hub em broadcast fica a 1 Mbps para todo mundo achar.
+
+Armadilha: ligar o LR com o Hub já na rede de casa derrubava o Hub do roteador
+de vez. O protocolo tem de ser definido **antes** de entrar na rede; a estufa
+faz isso no `iniciarEspNow` e fica uns 2 s fora do Wi-Fi no boot. Com os dois
+em LR, 7 de 7 leituras em 70 s chegaram a −88 a −91 dBm, onde antes passavam
+dois minutos sem nenhuma.
+
+### 20/12/2026 — leitura nova logo depois de um comando do Hub
+
+A estufa aplicava o comando do Hub na hora, mas só relatava no ritmo de 10 s, e
+no app o ajuste parecia voltar atrás até a leitura seguinte. Agora ela manda
+uma leitura assim que aplica. Do lado do app, uma leitura velha servida pelo
+Hub (cinza) passou a contar como estufa sem resposta — antes ela congelava a
+tela e calava o "sem comunicação".
+
+### 19/12/2026 — o rádio do Hub em todas as versões
+
+O ESP-NOW morava numa cópia inteira do sketch, e toda mudança era feita duas
+vezes. Foi para `espnow.ino`, dentro do sketch principal. Custa uns 12 KB e só
+escuta quando há Hub por perto, então passou a vir ligado em todas as versões;
+`-DSENTINELA_SEM_ESPNOW` compila sem ele.
+
+### 19/12/2026 — o visor apaga um instante ao entrar no ajuste
+
+O modo de ajuste começava com o ajuste aceso por 400 ms, e como ele costuma
+estar a um ou dois graus da leitura, por meio segundo nada parecia mudar e o
+toque parecia perdido. Começa agora com 120 ms apagado.
+
+### 17/12/2026 — recuperação após resfriamento forte
+
+Quando a estufa cai 20 °F abaixo do ajuste, a ventoinha entra num ciclo de 5
+min ligada e 2 min parada, e o modo fica memorizado até a temperatura voltar a
+1 °F do ajuste — sem a memória ele sairia ao recuperar um grau. Trava manual,
+chama, sensor mudo e o teto continuam mandando. Desde 21/12 o produtor pode
+desligá-la pelo app. No mesmo dia a histerese normal caiu de 2 °F para 1 °F
+abaixo do ajuste para religar.
+
+### 16/12/2026 — alarme e ventoinha desligados de vez, pelo app
+
+Segurar o botão por 3 s, no aparelho ou no app, desliga o alarme de
+temperatura (`buzzerAtivo`) ou a ventoinha (`ventoinhaAtiva`) até alguém
+religar, e o estado sobrevive ao reinício. O toque curto continua temporário
+(10 min de silêncio, 5 min de trava). O fogo nunca é calado.
+
 ### 07/12/2026 — versão de fogo alto, ajuste até 200 °F
 
 Pedido do produtor: há quem trabalhe com o ajuste até 200 °F. Para vender a

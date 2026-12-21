@@ -18,9 +18,16 @@ para separar o que **vale hoje** do que é **registro do que já foi**.
   referência de quem mexe em qualquer uma das três pontas.
 - **`CONFIGURACAO_ESP32.md`** — pinagem, modo de configuração, endereçamento na
   rede, chave por aparelho e PIN de emparelhamento. O maior e o mais consultado.
-- **`NOTIFICACOES_PUSH.md`** — quais avisos existem, quem acorda de madrugada e
-  a pegadinha dos canais do Android. Ao fim, preserva separadamente uma ideia
-  de produto **pós-TCC**, que não entra no APK nem na apresentação da banca.
+- **`NOTIFICACOES_PUSH.md`** — quais avisos existem, quem acorda de madrugada,
+  a repetição até o produtor ver, a chave geral Normal/Silencioso/Desligado e
+  a pegadinha dos canais do Android.
+- **`CONFIGURACOES_APP.md`** — a tela de Configurações (engrenagem): o que vale
+  para o app inteiro, a Ventoinha para todas as estufas, e o que fica no
+  celular e o que fica no aparelho.
+- **`HUB_TEMBED_ESP_NOW.md`** — o Sentinela Hub (LilyGO): telas, botões, longo
+  alcance e limitações.
+- **`VERSOES.md`** — Estável, Beta, Fogo alto e Pessoal, e o que está no ar no
+  servidor.
 - **`HISTORICO_FIRMWARE.md`** — o que cada versao do firmware mudou e por que.
   Morava no topo do `.ino`; o motivo medido em campo esta aqui, o *quando* esta
   no `git log`.

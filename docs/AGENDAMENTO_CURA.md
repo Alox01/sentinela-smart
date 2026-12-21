@@ -18,9 +18,19 @@ folha nem sempre respeita.
 
 ## O que foi implementado
 
-Menu da estufa → **AÇÕES RÁPIDAS → "Agendar ajuste"**. Escolhe-se em quanto
-tempo (atalhos de 30 min a 12 h — o produtor pensa em "daqui duas horas", não
-em "às 16h13") e o valor: temperatura, e umidade se quiser.
+Menu da estufa → **AÇÕES RÁPIDAS → "Agendar ajuste"**. Escolhe-se quando e o
+valor: temperatura, e umidade se quiser. O "quando" tem dois jeitos:
+
+- **atalhos** de 30 min a 12 h — o produtor costuma pensar em "daqui duas
+  horas";
+- **"Escolher horário"** (desde 21/12/2026), que abre o relógio do celular em
+  24 h, para "às 6 da manhã". Horário que já passou hoje (ou que falta menos de
+  um minuto) vai para amanhã, e a tela sempre diz "hoje às…", "amanhã às…" ou a
+  data, para a virada de dia nunca surpreender. A conta está em
+  `proximaOcorrencia()` e `descreverQuando()`, em `agendamentos_screen.dart`.
+
+Os dois viram a mesma coisa: um instante absoluto, guardado e enviado à nuvem
+como antes. O firmware e o servidor não mudaram por causa do horário escolhido.
 
 O trabalho é **dividido entre celular e nuvem**, porque nenhum dos dois resolve
 sozinho:
@@ -126,6 +136,10 @@ fonte da verdade e opera sem internet. Um agendamento que só funciona com
 internet contradiz o próprio argumento defendido no TCC.
 
 ## Tempo relativo, não relógio
+
+(Isto vale para a **curva de cura por fases**, ainda não feita. O agendamento
+de um ajuste avulso, acima, aceita horário de relógio desde 21/12/2026: ali
+quem guarda a hora é o celular e a nuvem, não o aparelho.)
 
 A forma proposta é contar **a partir do início da estufada**:
 

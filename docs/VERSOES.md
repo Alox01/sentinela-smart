@@ -10,10 +10,24 @@ pasta fica fora do git: o GitHub recebe os arquivos pela Release.
 | Estável | `versao/estavel` | A testada. Hoje é o código de 07/12/2026 (commit `324a836`), ajuste até 165 °F, sem Hub. |
 | Beta | `versao/beta` | Tudo o que é novo, ainda não provado numa estufa curando. Ajuste até 165 °F, com o rádio do Hub. |
 | Fogo alto | (sai da Beta) | O mesmo código da Beta, compilado para aceitar ajuste até 200 °F. Não tem branch própria: muda só a compilação. |
-| Pessoal | `versao/pessoal` | Ponto de partida para mudanças do dono do projeto. Começa igual à Beta. |
+| Pessoal | `versao/pessoal` | Versão do dono do projeto: a Beta mais as mudanças dele. Hoje a única diferença é o padrão da ventoinha, que desliga no ajuste (0,0 acima) em vez de 0,5 acima. Recebe a Beta por merge. |
 
 O rádio do Hub (ESP-NOW) vem ligado em todas as versões a partir da Beta de
 19/12/2026. Não há mais pasta nem branch separada para ele.
+
+## O servidor
+
+O servidor no Render é um só para todas as versões e sai da branch
+`test/http-local-device`: empurrar para ela publica (o Render reconstrói em
+poucos minutos). Só se publica com o OK do produtor. Para conferir o que está
+no ar: `GET https://estufa-server.onrender.com/versao` devolve o commit.
+
+| Data | Commit | O que entrou |
+|---|---|---|
+| 21/12/2026 | `41d8343` | Pasta `estufa_server` igual à da Beta (`6b03d53`): configuração da ventoinha, trava e ventoinha desligada pela nuvem, alarme baixo com 5 °F exatos, push de sensor mudo. Voltar atrás = reapontar a branch para `977e5f6`. |
+
+O servidor aceita apps e firmwares mais antigos: campo novo que eles não
+mandam simplesmente não aparece.
 
 ## Como uma versão sobe
 

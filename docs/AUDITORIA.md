@@ -1110,6 +1110,76 @@ funciona:
   preto só adiciona uma saída, nunca tira), e segurar **só** o preto por 3 s
   continua ligando e desligando a sirene de temperatura.
 
+### 2.19 Estado em 21/12/2026 — o que foi feito e o que falta
+
+Feito entre 16/12 e 21/12 (detalhes e motivos nos documentos indicados):
+
+- [x] Alarme e ventoinha desligados de vez pelo app; recuperação após
+  resfriamento forte (`HISTORICO_FIRMWARE.md`, 16 e 17/12).
+- [x] Monitor local de alarmes, aviso local de "sem comunicação", repetição de
+  todo alarme até o produtor ver, chave geral Normal/Silencioso/Desligado
+  (`NOTIFICACOES_PUSH.md`).
+- [x] Tela de Configurações com modo claro e Conexão local (direto, Hub
+  primeiro, sem Hub) (`CONFIGURACOES_APP.md`).
+- [x] Sentinela Hub no LilyGO: telas, menu pela roda, botão de cima, memória das
+  estufas, longo alcance (`HUB_TEMBED_ESP_NOW.md`).
+- [x] Canais de versão Estável/Beta/Fogo alto/Pessoal (`VERSOES.md`).
+- [x] 21/12: liga/desliga da ventoinha e recuperação escolhidos no app, em
+  Configurações, para todas as estufas; horário de relógio no agendamento
+  (`CONFIGURACOES_APP.md`, `AGENDAMENTO_CURA.md`).
+- [x] 21/12: servidor de produção atualizado para a pasta da Beta, commit
+  `41d8343` (`VERSOES.md`, "O servidor").
+- [x] 21/12: revisão de comentários desatualizados (histerese de 1 °F, botão
+  "do lado" do Hub, valor relativo do agendamento).
+- [x] 21/12: o modo de configuração voltou a criar a rede `Sentinela-Config` (o
+  longo alcance de 20/12 deixava o AP invisível); mesma correção no Hub,
+  hub-0.3.2 (`HISTORICO_FIRMWARE.md`, 21/12). Testado pelo cabo no aparelho;
+  **falta** testar pelos botões verde + vermelho e gravar o hub-0.3.2 no LilyGO.
+
+Falta testar (nada disto foi provado numa estufa de verdade):
+
+- [ ] **T1. Ventoinha configurável na estufa.** Gravar o firmware de 21/12,
+  abrir Configurações → Ventoinha, salvar uma folga diferente e conferir no
+  visor e no registro que liga e desliga onde prometeu; conferir que Padrão
+  devolve a Pessoal a "desliga no ajuste"; desligar a recuperação; repetir com
+  o celular fora do Wi-Fi da estufa (pela nuvem).
+- [ ] **T2. Comandos pela nuvem que antes eram recusados.** Com o servidor
+  `41d8343`: travar a ventoinha e desligá-la de vez fora de casa.
+- [ ] **T3. Agendamento com horário.** Marcar para daqui a alguns minutos pelo
+  relógio e conferir aviso e troca de ajuste com o app fechado.
+- [ ] **T4. Alarme baixo com 5 °F exatos e push de sensor mudo** vindos da
+  nuvem, agora que o servidor tem a mesma regra do aparelho.
+
+Falta publicar:
+
+- [ ] **P1. Releases do GitHub de 21/12** (Beta e Fogo alto). Os arquivos estão
+  em `versoes/`; as Releases ainda são as de 20/12. Depois de T1.
+- [ ] **P2. Beta → Estável** depois de uma estufada inteira sem defeito.
+
+Abertos no Hub:
+
+- [ ] **D25. `/sincronizar` do Hub não pede chave.** Qualquer aparelho na rede
+  de casa manda comando para as estufas pelo Hub. O aparelho direto e a nuvem
+  pedem a chave; o Hub deveria repassar a chave do app ou exigir a sua.
+- [ ] **D26. Senha do ponto de acesso do Hub está no repositório público**, e o
+  pareamento ESP-NOW ainda não usa chave LMK (`HUB_TEMBED_ESP_NOW.md`,
+  Limitações). Trocar por senha por aparelho antes de uso real.
+- [ ] **D27. O Hub não leva a configuração da ventoinha.** O pacote de rádio não
+  tem o campo; decidir se vale mudar o protocolo ou se basta o caminho direto e
+  a nuvem.
+- [ ] **D28. Ajustes do Hub que o produtor adiou** ("tem coisas, mas outra hora
+  arruma", 20/12). Esperando a lista dele.
+
+Hardware e próximos aparelhos (`PCB.md`, "Próximos aparelhos"):
+
+- [ ] **H1.** Comprar ESP32 DevKit V1 de 30 pinos e jumpers; testar o CC1101 de
+  433 MHz em bancada (firmware de teste e uma tela de sinal no Hub).
+- [ ] **H2.** Duas placas ESP32-S3 + SX1262 de 915 MHz e a caminhada de alcance
+  (`HUB_LORA.md`, Etapa 2).
+- [ ] **H3.** Desenhar a placa nova (S3 + LoRa), estufa e Hub na mesma família.
+- [ ] **H4.** Ideia: o firmware contar os acionamentos do relé e mostrar no app,
+  para medir o desgaste real.
+
 ### 2.3 Baixa — higiene
 
 - [x] **C1. Ruído de log** (no servidor). *Feito: `estufa_server/log.js` com
