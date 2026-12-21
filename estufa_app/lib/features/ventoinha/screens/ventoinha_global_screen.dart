@@ -74,10 +74,10 @@ class _VentoinhaGlobalScreenState extends State<VentoinhaGlobalScreen> {
         .isNotEmpty;
 
     final linhas = <String>[
-      if (estados.isEmpty)
-        'Nenhuma estufa cadastrada neste celular.'
-      else
-        'Vale para as ${estados.length} estufas cadastradas neste celular.',
+      // "Vale para as N estufas..." saiu em 21/12/2026, a pedido do produtor:
+      // a tela abre pelas Configuracoes gerais, que ja dizem isso. Ficam so
+      // as linhas que avisam de excecao.
+      if (estados.isEmpty) 'Nenhuma estufa cadastrada neste celular.',
       if (semOpcao > 0)
         '$semOpcao com firmware antigo, sem essa opção (ficam de fora).',
       if (semResposta > 0)
