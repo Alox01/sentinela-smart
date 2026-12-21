@@ -69,9 +69,7 @@ class ConfiguracoesScreen extends StatelessWidget {
             _Item(
               icone: Icons.air,
               titulo: 'Ventoinha',
-              subtitulo:
-                  'Quando liga e desliga, e a recuperação, em todas '
-                  'as estufas',
+              subtitulo: 'Quando liga e desliga',
               aoTocar: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const VentoinhaGlobalScreen(),
