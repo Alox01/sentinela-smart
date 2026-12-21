@@ -208,6 +208,22 @@ void enviarLeituraEspNow() {
                sizeof(pacote));
 }
 
+// Desliga o ESP-NOW ANTES de desmontar o Wi-Fi. WiFi.disconnect(true) leva o
+// radio a WIFI_OFF e o nucleo chama esp_wifi_deinit(), que desfaz o ESP-NOW por
+// baixo - mas espNowIniciado continuava true quando o modo seguinte subia na
+// mesma volta do laco, e cada envio dali em diante falhava com "esp now not
+// init" (visto no aparelho em 21/12/2026). manterEspNow() liga de novo sozinho
+// quando o radio voltar.
+void pararEspNow() {
+  if (!espNowIniciado) return;
+  esp_now_unregister_recv_cb();
+  esp_now_deinit();
+  espNowIniciado = false;
+  hubConhecido = false;
+  hubLongoAlcance = false;
+  memset(macHub, 0xFF, sizeof(macHub));
+}
+
 void manterEspNow() {
   // A remontagem do radio (rede.ino) passa por WIFI_OFF, que desfaz o
   // ESP-NOW. Antes ele nao voltava mais ate reiniciar - justamente quando o
