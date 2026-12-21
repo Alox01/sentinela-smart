@@ -405,12 +405,16 @@ Correções de 18/12/2026 (noite), com as regras em
 
 Ainda não testado num celular real com a tela apagada por horas.
 
-### Aviso local de aparelho sem comunicação (ainda não implementado)
+### Aviso local de aparelho sem comunicação (implementado em 19/12/2026)
 
-> **FORA DO ESCOPO DO TCC.** Esta seção registra uma possibilidade de produto
-> para depois da apresentação. Ela não é requisito, entrega, pendência nem parte
-> da demonstração do TCC. O APK de TCC deve permanecer sem o serviço persistente
-> descrito abaixo; uma implementação futura entra apenas na edição completa.
+> **Implementado na edição completa em 19/12/2026** (commit `e6f804c`). O texto
+> abaixo é o plano original e continua valendo como descrição. O que mudou na
+> implementação: o monitor local toca depois de **5 minutos** sem resposta de
+> uma estufa que ele já tinha alcançado, repete **a cada minuto**, no mesmo canal
+> e com a mesma etiqueta do push da nuvem (os dois não tocam um em cima do
+> outro), e para quando o produtor abre a estufa no app. Do celular, falta de
+> luz e o produtor saindo da propriedade parecem iguais (o Wi-Fi some nos dois);
+> se o celular tiver internet por outro caminho, a nuvem desempata.
 
 O watchdog da nuvem cobre o produtor à distância, mas o FCM precisa de internet
 no celular. Há um segundo caminho útil para propriedades com internet instável:
@@ -631,9 +635,32 @@ registrou o token (abrir o app com internet e a estufa cadastrada).
 **A arquitetura push original está implementada** (24/07/2026), incluindo a
 tela de preferências, o som e a vibração e a camada FCM com o app fechado — esta
 última **confirmada em campo**. O monitor local dos alarmes de fogo e temperatura
-foi implementado em 18/12/2026 na edição completa. O plano posterior de watchdog
-de ausência de comunicação, acrescentado em 21/10/2026, continua não
-implementado e explicitamente fora do escopo do TCC.
+foi implementado em 18/12/2026 na edição completa, e o aviso local de "sem
+comunicação" em 19/12/2026 (ver acima).
+
+### Repetição até o produtor ver (19/12/2026)
+
+Pedido do produtor: todo alarme insiste até ele dar sinal de que viu — abrir a
+estufa no app ou apertar o buzzer no aparelho. Fogo, sem comunicação e sensor
+mudo repetem **a cada minuto**. Temperatura fora da faixa é a exceção: repete a
+cada 90 s com um toque de 1 minuto (som `alarme_estufa_1min`, canal
+`sentinela_temperatura_v2`) e, depois que o produtor reage, pausa e só volta se
+a temperatura sair da faixa de novo. Vale para o push da nuvem e para o monitor
+local, que conta uma notificação recente do Firebase com a mesma etiqueta como
+toque, para os dois não tocarem juntos.
+
+### Chave geral dos avisos: Normal, Silencioso, Desligado (19/12/2026)
+
+No topo da tela de Notificações, por cima das escolhas por evento, sem
+desfazê-las. Para quando o celular não pode tocar (reunião, igreja, médico):
+
+- **Normal**: como sempre.
+- **Silencioso**: só a mensagem chega, sem alarme e sem som de notificação;
+  vibra se o celular estiver no vibrar. A nuvem manda por um canal silencioso.
+- **Desligado**: não chega nada, nem fogo. Pede confirmação antes.
+
+Vale em todo lugar onde um aviso é desenhado: push da nuvem, monitor local e
+avisos dentro do app.
 
 Além do proposto, foram acrescentados: som em **volume de alarme** com opção de
 furar o "Não perturbe" (canal `sentinela_critico_v3`), o **watchdog de silêncio**

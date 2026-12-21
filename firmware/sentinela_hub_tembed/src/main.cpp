@@ -20,7 +20,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.3.1";
+constexpr char VERSAO_HUB[] = "hub-0.3.2";
 // Leituras da estufa chegam a cada 10 s; na tela de sinal o Hub pergunta a
 // cada 1,5 s para a medida andar junto com quem esta procurando o lugar.
 constexpr uint32_t PING_SINAL_MS = 1500;
@@ -1250,9 +1250,10 @@ void desligar() {
   instance.sleep(WAKEUP_SRC_BUTTON);
 }
 
-// Botao de cima (o unico alem da roda): segurar 2 s desliga (ao soltar). Ao ligar por ele, ele ainda
-// esta apertado: so vale depois de soltar uma vez.
-void verificarBotaoLado() {
+// Botao de cima (GPIO6, o unico alem da roda e do reset): clique curto volta
+// (fecha o menu ou volta a pagina), segurar 2 s desliga. Ao ligar por ele, ele
+// ainda esta apertado: so vale depois de soltar uma vez.
+void verificarBotaoCima() {
   static bool liberado = false;
   static unsigned long apertadoDesde = 0;
   static bool armado = false;
@@ -1382,6 +1383,12 @@ void iniciarWifi() {
   // nao voltou (20/12/2026). A estufa liga no boot e reconecta em 2 s.
   esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
                                          WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
+  // O AP fica em 11b/g/n. O LR ligado acima fica guardado na memoria do Wi-Fi
+  // e passa a valer tambem para o AP: a rede some para celular e PC, mesmo
+  // com softAP devolvendo true. Visto na estufa em 21/12/2026 (protocolo do AP
+  // 0xf); la sumiu a rede do modo de configuracao.
+  esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                        WIFI_PROTOCOL_11N);
   WiFi.softAP("Sentinela-Hub", "sentinela123", CANAL_WIFI_RESERVA);
   if (!wifiSsid.isEmpty()) {
     WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
@@ -1519,7 +1526,7 @@ void loop() {
   processarEventosRadio();
   gravarEstufasSeMudou();
   anunciarHub();
-  verificarBotaoLado();
+  verificarBotaoCima();
   atualizarTela();
   lv_timer_handler();
   delay(2);

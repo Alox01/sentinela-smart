@@ -1,5 +1,10 @@
 # Handoff / estado do projeto
 
+> **Estado atual (21/12/2026): `AUDITORIA.md` §2.19** — o que foi feito de
+> 16/12 a 21/12, o que falta testar e publicar, o que está aberto no Hub e os
+> próximos aparelhos. As versões e o que está no ar no servidor ficam em
+> `VERSOES.md`. O TCC já foi defendido; o restante deste arquivo é histórico.
+>
 > **Desatualizado desde 04/08/2026. Comece por `RETOMADA_TCC.md`**, de 11/09 —
 > ele cobre a montagem do aparelho, a troca do sensor de temperatura e as
 > mudanças de firmware de setembro, e foi escrito para ser colado num chat sem

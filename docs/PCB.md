@@ -113,3 +113,92 @@ a `U` dão 15 pinos por fileira, linhas 12 e 22 dão 25,4 mm entre elas.
 
 Falta o posicionamento e o roteamento, que são trabalho de tela. O
 `pcb/sentinela/README.md` explica os três passos sem jargão.
+
+## Próximos aparelhos — placa própria com ESP32-S3 e LoRa (dez/2026)
+
+Decisão do produtor (20/12/2026): os **próximos** aparelhos — estufa e Hub —
+saem do zero, numa placa própria. A placa acima continua sendo a do aparelho
+de hoje (ESP32 DevKit V1 de 30 pinos encaixado). Nada disto está desenhado
+ainda; é a direção combinada, para não ser redescoberta.
+
+### Por que mudar o rádio
+
+Medido em 20/12/2026: dentro de casa o Hub ouve a estufa a −88 a −94 dBm pelo
+ESP-NOW. Só funciona com o modo de longo alcance, e com pouca margem — e a
+umidade da cura come 2,4 GHz. LoRa em 915 MHz tem dezenas de dB a mais de
+orçamento. O projeto de rádio (frequência, quadro de 16 bytes, segurança,
+etapas) já está em `HUB_LORA.md` e continua valendo.
+
+### O que vai na placa
+
+- **ESP32-S3-WROOM-1U-N16R8** soldado, não DevKit: "1U" tem conector de antena
+  externa (u.FL → SMA na caixa); 16 MB de flash e 8 MB de PSRAM dão folga por
+  anos (o firmware de hoje já ocupa 90% de 1,3 MB); USB-C direto no S3 para
+  gravar e ver o registro, sem conversor.
+- **Módulo LoRa SX1262 de 915 MHz** avulso (ex.: Ebyte E22-900M22S), também com
+  SMA. **Separado** do ESP32, e não um módulo único ESP32+LoRa: os módulos
+  únicos usam quase sempre ESP32-C3, com ~10 a 13 pinos livres — não cabem
+  visor, três botões, relés, sensores, buzzer, LEDs e os 6 pinos do LoRa. Peças
+  separadas são padrão de mercado, com vários fornecedores, e trocam sozinhas.
+- Nunca o chip SX1262 solto: o casamento de antena pede equipamento de RF.
+- **Wi-Fi do próprio S3** para nuvem e app; ESP-NOW continua de graça como
+  reserva de perto.
+- **O Hub novo é a mesma placa**, montada sem relés e sensores e com tela: um
+  projeto só para manter.
+
+### Cuidados que mais derrubam placa nova
+
+1. **Área livre nas antenas**: sem cobre, trilha ou plano de terra embaixo ou
+   em volta da antena dos módulos. Com 1U e antena externa fica mais fácil.
+2. **Alimentação com folga**: LoRa puxa ~120 mA transmitindo e o Wi-Fi tem picos
+   de 300 a 500 mA. Regulador de 3,3 V de **pelo menos 600 mA** e capacitores
+   junto de cada módulo. O AMS1117 é dor de cabeça aqui.
+3. **Proteção**: fusível e TVS na entrada; relé com transistor e diodo, ou
+   optoacoplador.
+4. **Umidade e calor da estufa**: verniz de proteção (conformal coating), borne
+   plugável, caixa vedada fora da câmara quente, prensa-cabos; caixa de metal só
+   com a antena para fora.
+5. **Gravação e teste**: USB-C, botões de boot e reset acessíveis, pontos de
+   teste.
+6. **Firmware**: a lógica (`logica_controle.h`), os alarmes, a nuvem e o app
+   passam sem mudar; muda o mapa de pinos. O protocolo estufa↔Hub já é próprio
+   (`sentinela_radio_protocol.h`) e pode viajar por LoRa sem mudar de formato.
+
+### Durabilidade esperada (uso de ~90 dias por ano, ~2.200 h)
+
+Estimativas de catálogo, não medição:
+
+| Peça | Vida estimada | Observação |
+|---|---|---|
+| ESP32, visor, botões, buzzer | 10 anos ou mais | Muito abaixo do limite de 85 °C. |
+| Flash do ESP32 | 10 anos ou mais | Grava só quando o produtor muda algo. |
+| Fonte | 5 a 10 anos | Os capacitores envelhecem com calor. |
+| DS18B20 (sonda inox) | muitos anos | Aguenta 125 °C; a cura chega a ~77 °C. |
+| **DHT22** | **1 a 3 safras** | Ponto fraco: limite de 80 °C, trabalha quente e úmido e descalibra. Ter reserva e ligar por borne. |
+| **Relé da ventoinha** | depende dos acionamentos | 30 a 50 mil com motor. A 10 partidas por hora, ~21.600 por safra (≈2 safras); a 2 por hora, passa de 7 safras. |
+| Bateria do Hub | 2 a 3 anos | Envelhece mais rápido sempre em 100% no USB. |
+
+Para o relé durar: folga de corrente, supressor nos contatos, **relé de estado
+sólido (SSR)** ou contator acionado pelo relé. Ideia em aberto: o firmware contar
+os acionamentos e mostrar no app, para medir o desgaste real. A folga de
+liga/desliga escolhida no app (`CONFIGURACOES_APP.md`) é o que mais pesa nessa
+conta.
+
+### Ordem combinada
+
+1. **Agora**: comprar um **ESP32 DevKit V1 de 30 pinos** (WROOM-32; serve de
+   reserva do aparelho de hoje) e jumpers fêmea-fêmea, e testar o **CC1101 de
+   433 MHz** que o produtor já tem (TENSTAR, com SMA). Ligação proposta no
+   DevKit, fora dos pinos em uso (4, 13, 16, 18, 19, 23, 25, 26, 27, 32, 33,
+   35): SCK 14, MOSI 21, MISO 34, CSN 22, GDO0 39, VCC **só em 3V3**; evitar
+   GPIO12. Antena rosqueada **antes** de ligar. É teste de bancada: em 433 MHz
+   a lei limita a 10 mW, e a faixa é a mais poluída (`HUB_LORA.md` §1), então
+   não é o rádio do produto.
+2. **Depois**: duas placas prontas **ESP32-S3 + SX1262 de 915 MHz** (Heltec WiFi
+   LoRa 32 V3 ou LilyGO T3-S3) para a caminhada de alcance
+   (`HUB_LORA.md`, Etapa 2). É o mesmo chip da placa própria; depois viram Hub
+   reserva ou bancada.
+3. **Só então** desenhar a placa nova, já sabendo que o rádio resolve.
+
+Ao comprar: anúncio **e** antena dizendo **915 MHz**. Muitas lojas vendem 433 e
+868 com o mesmo nome.

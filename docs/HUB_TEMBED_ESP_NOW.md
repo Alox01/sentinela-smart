@@ -29,8 +29,20 @@ ela substitui o Launcher e é gravada diretamente pela USB, conforme decisão de
 - página de configuração do Wi-Fi da casa em `/` (lista de redes e senha);
 - armazenamento de leituras em JSONL no microSD;
 - ponto de acesso de emergência do Hub;
-- tela no LilyGO com rede, SD, bateria, quantidade de estufas e contador de
-  pacotes recebidos pelo rádio;
+- tela escura (hub-0.3.x, 20/12/2026) em três páginas: início (rede, SD,
+  bateria, versão), **Sinal** (RSSI ao vivo de cada estufa, para achar onde
+  posicionar o Hub) e **Leituras** (valores, últimos comandos e eventos);
+- roda: girar troca de página (horário avança); apertar abre o menu de
+  comandos — mudar temperatura, mudar umidade, silenciar/tirar silêncio,
+  desligar/ligar a ventoinha, voltar. Botão de cima: clique volta, segurar 2 s
+  desliga (sono profundo); apertar de novo liga. Detalhes em
+  `firmware/sentinela_hub_tembed/README.md`, seção "Telas e botões";
+- bateria em ícone e %, ou símbolo de USB e carga quando ligado;
+- o Hub lembra as estufas que já ouviu (chipId e MAC) depois de reiniciar;
+- **longo alcance** (LR da Espressif, 250 kbps) com estufas que também o têm
+  (firmware desde 20/12/2026): uns 6 a 8 dB a mais de margem. O LR é definido
+  antes de entrar no roteador, e o Hub tenta a rede de casa de novo a cada 30 s
+  se cair;
 - fluxo “Adicionar pelo Sentinela Hub” no aplicativo;
 - o aplicativo usa o Hub sozinho como reserva da rede local (ver abaixo);
 - várias estufas podem usar o mesmo endereço do Hub, diferenciadas pelo
@@ -109,8 +121,16 @@ Com o Hub desligado, tudo funciona como antes. Testes em
 - estufa cadastrada pelo “Adicionar pelo Sentinela Hub” fica sem a chave de
   acesso, e por isso sem nuvem. Prefira manter o cadastro direto da estufa;
 - o IP que o roteador entrega ao Hub pode mudar. Use `sentinela-hub.local`;
-- o sinal medido na bancada, dentro de casa, ficou entre -88 e -94 dBm:
-  funciona, mas perto do limite. Instalar o Hub mais perto das estufas;
+- o sinal medido na bancada, dentro de casa, ficou entre -88 e -94 dBm. Sem
+  longo alcance perdia a maior parte das leituras; com ele (20/12/2026),
+  chegaram 7 de 7 em 70 s a −88 a −91 dBm. Ainda é perto do limite: instalar o
+  Hub mais perto das estufas, ou partir para LoRa no próximo hardware
+  (`docs/PCB.md`, "Próximos aparelhos");
+- o Hub não leva a configuração da ventoinha (`ventoinhaConfig`): o pacote de
+  rádio não tem o campo. Ajuste, umidade, silêncio, trava e ventoinha
+  ligada/desligada passam;
+- `/sincronizar` do Hub não pede chave: qualquer um na rede de casa pode mandar
+  comando. Ver `docs/AUDITORIA.md` §2.19;
 - não instalar esta variante em uma estufa de produção sem testar antes os
   comandos de ajuste e ventoinha pelo Hub.
 

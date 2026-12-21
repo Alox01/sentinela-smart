@@ -91,6 +91,25 @@ Regras:
 - `modoSilencioso` deve seguir a mesma regra usando `modoSilenciosoTimestamp`.
 - Timestamps iguais não devem alterar o estado.
 
+Campos da ventoinha e do alarme (todos com o mesmo LWW, cada um com seu
+carimbo):
+
+| Campo | Carimbo | O que é |
+|---|---|---|
+| `buzzerAtivo` | `buzzerTimestamp` | Alarme de temperatura ligado. O fogo toca sempre. |
+| `ventoinhaBloqueada` | `ventoinhaBloqueadaTimestamp` | Trava do toque curto; o aparelho solta sozinho em 5 min. |
+| `ventoinhaAtiva` | `ventoinhaAtivaTimestamp` | `false` = ventoinha desligada até alguém religar. |
+| `ventoinhaConfig` | `ventoinhaConfigTimestamp` | Objeto `{ligaAbaixo, desligaAcima, recuperacao}` (21/12/2026). |
+
+`ventoinhaConfig` vai inteiro, com um carimbo só, para as três opções mudarem
+juntas. Regras (iguais no firmware, `logica_controle.h`, e no servidor,
+`sync.js`): passos de 0,5 °F; `ligaAbaixo` de 0,5 a 5; `desligaAcima` de 0 a 5;
+`recuperacao` boolean. Campo ausente no objeto fica como está; valor fora da
+regra recusa o objeto inteiro. O aparelho relata também
+`ventoinhaConfigPadrao`, o padrão de fábrica da versão dele (a pessoal desliga
+no ajuste, 0,0), que o app usa no botão Padrão. O servidor guarda só em
+memória: o aparelho reenvia a cada leitura, então não há coluna no banco.
+
 ## Formato simples compatível com ESP32
 
 O protótipo ESP32 testado respondeu um JSON simples na raiz do endereço, por exemplo `http://192.168.1.21/`. O servidor/simulador também expõe esse formato em `GET /` e `GET /dados` para facilitar testes sem o aparelho físico.
@@ -209,6 +228,18 @@ milissegundos). O aparelho aplica o par mais recente, persiste o estado e manté
 o relé desligado enquanto o valor for `false`.
 
 Recebe alterações de ajuste feitas pelo app ou por outro cliente autorizado.
+
+#### Body para a configuração da ventoinha
+
+```json
+{
+  "ventoinhaConfig": { "ligaAbaixo": 1.0, "desligaAcima": 0.5, "recuperacao": true },
+  "ventoinhaConfigTimestamp": 1710000005000
+}
+```
+
+Pelo Hub este campo não passa: o pacote de rádio não o tem, e o Hub responde
+503 a um comando que só traga ele.
 
 #### Body para alterar temperatura
 

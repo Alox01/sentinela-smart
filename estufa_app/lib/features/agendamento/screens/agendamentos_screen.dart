@@ -14,14 +14,15 @@ import '../../../widgets/aviso_topo.dart';
 /// Agenda um ajuste para mais tarde e lista o que ja esta marcado.
 ///
 /// O caso que originou a tela: o produtor quer o ajuste em 120 °F daqui duas
-/// horas, e nessa hora nao vai estar por perto.
+/// horas, e nessa hora nao vai estar por perto. Desde 21/12/2026 da tambem
+/// para marcar o horario no relogio ("as 6 da manha"), alem dos atalhos.
 class AgendamentosScreen extends StatefulWidget {
   final int idEstufa;
   final String nomeEstufa;
   final String? idHardware;
   final String? tokenAcesso;
 
-  /// Ajustes vigentes, so para mostrar de onde o valor relativo vai partir.
+  /// Ajustes vigentes: a tela abre com eles, e o produtor so anda a diferenca.
   final double temperaturaAtual;
   final double umidadeAtual;
 

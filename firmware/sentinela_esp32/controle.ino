@@ -408,9 +408,11 @@ unsigned long segundosAteAlternarRecuperacao() {
 }
 
 // Leva ao rele a mesma decisao que acende o LED de controle: quem manda e
-// `ledControleLigado`, calculado em atualizarEstadoTemperatura() com 1 F de
-// histerese e ja zerado quando o DS18B20 falha. Aqui entram as regras que vem
-// depois do termostato: a trava do botao, os cortes de seguranca (fogo, 165 F),
+// `ledControleLigado`, calculado em atualizarEstadoTemperatura() com a
+// histerese escolhida no app (padrao 0,5 abaixo e 0,5 acima) e ja zerado quando
+// o DS18B20 falha. Aqui entram as regras que vem depois do termostato: a trava
+// do botao, a ventoinha desligada pelo app, a recuperacao, os cortes de
+// seguranca (fogo, teto de 165 F ou 200 F na de fogo alto),
 // as esperas para ligar (5 s entre partidas, 5 min depois da chama) e a pressa
 // para desligar.
 void aplicarVentoinha() {
