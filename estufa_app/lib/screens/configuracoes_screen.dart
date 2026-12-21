@@ -25,26 +25,8 @@ class ConfiguracoesScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _Item(
-              icone: Icons.notifications_active_outlined,
-              titulo: 'Notificações',
-              subtitulo: 'Quais alarmes chegam e como tocam',
-              aoTocar: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NotificacoesScreen()),
-              ),
-            ),
-            _Item(
-              icone: Icons.air,
-              titulo: 'Ventoinha',
-              subtitulo:
-                  'Quando liga e desliga, e a recuperação, em todas '
-                  'as estufas',
-              aoTocar: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const VentoinhaGlobalScreen(),
-                ),
-              ),
-            ),
+            // Em ordem alfabetica pelo titulo (pedido de 21/12/2026): o
+            // produtor acha a opcao pelo nome, sem decorar a posicao.
             _Item(
               icone: Icons.router_outlined,
               titulo: 'Conexão local',
@@ -74,6 +56,26 @@ class ConfiguracoesScreen extends StatelessWidget {
                 ),
                 value: tema.escuro,
                 onChanged: (valor) => tema.definir(valor),
+              ),
+            ),
+            _Item(
+              icone: Icons.notifications_active_outlined,
+              titulo: 'Notificações',
+              subtitulo: 'Quais alarmes chegam e como tocam',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NotificacoesScreen()),
+              ),
+            ),
+            _Item(
+              icone: Icons.air,
+              titulo: 'Ventoinha',
+              subtitulo:
+                  'Quando liga e desliga, e a recuperação, em todas '
+                  'as estufas',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const VentoinhaGlobalScreen(),
+                ),
               ),
             ),
           ],
