@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/hub/screens/conexao_local_screen.dart';
 import '../features/notificacoes/screens/notificacoes_screen.dart';
+import '../features/ventoinha/screens/ventoinha_global_screen.dart';
 import '../tema/cores.dart';
 
 /// Ajustes que valem para o app inteiro, e nao para uma estufa so: por isso
@@ -30,6 +31,18 @@ class ConfiguracoesScreen extends StatelessWidget {
               subtitulo: 'Quais alarmes chegam e como tocam',
               aoTocar: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const NotificacoesScreen()),
+              ),
+            ),
+            _Item(
+              icone: Icons.air,
+              titulo: 'Ventoinha',
+              subtitulo:
+                  'Quando liga e desliga, e a recuperação, em todas '
+                  'as estufas',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const VentoinhaGlobalScreen(),
+                ),
               ),
             ),
             _Item(

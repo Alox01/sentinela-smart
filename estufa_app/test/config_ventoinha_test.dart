@@ -44,19 +44,18 @@ void main() {
   });
 
   group('ConfigVentoinhaScreen', () {
-    Future<List<ConfigVentoinha>> montar(
+    Future<List<ConfigVentoinha?>> montar(
       WidgetTester tester, {
       ConfigVentoinha atual = ConfigVentoinha.fabrica,
       bool resposta = true,
     }) async {
-      final enviados = <ConfigVentoinha>[];
+      final enviados = <ConfigVentoinha?>[];
       await tester.pumpWidget(
         MaterialApp(
           home: ConfigVentoinhaScreen(
-            nomeEstufa: 'Estufa 1',
+            descricao: 'Vale para as 2 estufas cadastradas neste celular.',
             atual: atual,
             padrao: ConfigVentoinha.fabrica,
-            temperaturaAjuste: 110,
             aoSalvar: (nova) async {
               enviados.add(nova);
               return resposta;
@@ -76,7 +75,7 @@ void main() {
       await montar(tester);
       expect(
         texto(tester, 'exemplo-ventoinha'),
-        'Com o ajuste em 110 °F, liga em 109,5 °F e desliga em 110,5 °F.',
+        'Exemplo: com o ajuste em 110 °F, liga em 109,5 °F e desliga em 110,5 °F.',
       );
       // 0,5 + 0,5 = 1,0: confortavel, sem aviso.
       expect(find.byKey(const Key('aviso-folga')), findsNothing);
@@ -126,7 +125,9 @@ void main() {
       ]);
     });
 
-    testWidgets('botao padrao restaura os valores de fabrica', (tester) async {
+    testWidgets('padrao manda null: cada aparelho volta ao dele', (
+      tester,
+    ) async {
       final enviados = await montar(
         tester,
         atual: const ConfigVentoinha(
@@ -141,7 +142,7 @@ void main() {
       expect(texto(tester, 'valor-desliga'), '0,5 °F');
       await tester.tap(find.byKey(const Key('botao-salvar')));
       await tester.pumpAndSettle();
-      expect(enviados.single, ConfigVentoinha.fabrica);
+      expect(enviados, [null]);
     });
   });
 }
