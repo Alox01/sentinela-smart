@@ -5,6 +5,16 @@
 // Vigia a combinacao de botoes e o tempo ocioso do modo aberto.
 void verificarModoConfig() {
   if (modoConfig) {
+    // Volta do laco lenta no modo de configuracao vai para o /log (abre em
+    // 192.168.4.1/log). O visor, os botoes e a pagina dependem dela; se o PIN
+    // ou a saida pelo botao demorarem de novo, e aqui que aparece o porque.
+    static unsigned long voltaAnteriorMs = 0;
+    const unsigned long agoraMs = millis();
+    if (voltaAnteriorMs != 0 && agoraMs - voltaAnteriorMs > 500) {
+      registrar(String("Modo de configuracao: laco parado ") +
+                (agoraMs - voltaAnteriorMs) + " ms");
+    }
+    voltaAnteriorMs = agoraMs;
     // PIN queimado: o modo nao serve mais para NADA - as duas rotas que fazem
     // alguma coisa exigem o PIN, e ele morreu. Ficar aberto ate o prazo vencer e
     // so um ponto de acesso sem senha no ar sem utilidade nenhuma. Sai na hora.
@@ -164,6 +174,7 @@ void entrarModoConfig() {
   // digitos, que e fraco. Sorteado por entrada, ele so vale para esta sessao.
   pinConfig = (int)(esp_random() % 10000);
   tentativasPin = 0;
+  const unsigned long entrouEmMs = millis();
 
   digitalWrite(LED_ALERTA, HIGH);
   digitalWrite(LED_UMIDADE, HIGH);
@@ -175,6 +186,16 @@ void entrarModoConfig() {
 
   configSuja = false;
   descartarAjusteAcidental();
+
+  // Depois do descarte, que fecha o modo de ajuste e limpa o visor.
+  // O PIN vai para o visor JA, junto com o apito, e nao na proxima volta do
+  // laco. Antes ele so aparecia depois de desmontar o Wi-Fi da casa e subir o
+  // AP, e em campo (21/12/2026) o produtor ouviu o apito, viu a rede
+  // Sentinela-Config e o visor seguia mostrando a temperatura - sem PIN nao da
+  // para salvar nada. Daqui em diante so atualizarDisplay() escreve, e no modo
+  // de configuracao ela so escreve o PIN.
+  forcarReescritaVisor();
+  escreverNumero(pinConfig, 0, true);
 
   if (mdnsAtivo) {
     MDNS.end();
@@ -218,6 +239,8 @@ void entrarModoConfig() {
 
   dnsServer.start(PORTA_DNS, "*", WiFi.softAPIP());
 
+  registrar(String("Modo de configuracao: rede no ar em ") +
+            (millis() - entrouEmMs) + " ms");
   Serial.print("Modo de configuracao. Rede: ");
   Serial.print(NOME_AP_CONFIG);
   Serial.print(" -> http://");

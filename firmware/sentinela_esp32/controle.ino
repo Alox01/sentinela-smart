@@ -217,7 +217,9 @@ void entrarModoAjuste() {
 void sairModoAjuste() {
   modoAjuste = false;
   mostrandoUmidade = false;
-  display.clear();
+  // Pelo cache do visor, nunca display.clear() direto: limpar por fora deixava
+  // o cache achando que o numero antigo seguia na tela.
+  limparVisor();
   Serial.println("Modo ajuste encerrado");
 }
 
