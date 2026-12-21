@@ -169,9 +169,22 @@ const bool SENSOR_LUZ_ATIVO_LOW = true;
 #define RELE_VENTOINHA 16
 
 // Quanto a temperatura precisa afastar do ajuste para a ventoinha entrar e para
-// ela sair. Ver atualizarEstadoTemperatura() para o porque de serem diferentes.
-const int VENTOINHA_LIGA_ABAIXO_F = 1;
-const int VENTOINHA_DESLIGA_ACIMA_F = 1;
+// ela sair, em decimal e com a leitura sem arredondar. O produtor muda os dois
+// pelo app (Ventoinha, no menu da estufa); estes sao o padrao de fabrica, que
+// o botao "Padrao" do app devolve. Com ajuste 110: liga em 109,5 e desliga em
+// 110,5 - o mesmo que a conta antiga em inteiro (1 abaixo, 1 acima) dava com o
+// arredondamento da leitura.
+const float VENTOINHA_LIGA_ABAIXO_PADRAO_F = 0.5f;
+const float VENTOINHA_DESLIGA_ACIMA_PADRAO_F = 0.5f;
+float ventoinhaLigaAbaixoF = VENTOINHA_LIGA_ABAIXO_PADRAO_F;
+float ventoinhaDesligaAcimaF = VENTOINHA_DESLIGA_ACIMA_PADRAO_F;
+// Desligada, a ventoinha fica so no termostato mesmo com a estufa muito fria.
+bool recuperacaoAtiva = true;
+// Um carimbo para as tres: vao juntas do app, num campo so (ventoinhaConfig).
+long long ventoinhaConfigTimestamp = 0;
+// A leitura sem arredondar, so para o termostato. Visor, app e alarmes
+// continuam com o inteiro.
+float temperaturaFDecimal = 0;
 
 // Teto do que se pode PEDIR. Vale para os botoes do aparelho e para o que
 // chega da nuvem, porque os dois passam por definirTemperaturaAlvo().

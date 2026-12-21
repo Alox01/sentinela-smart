@@ -48,6 +48,35 @@ inline bool termostato(bool ligadoAntes, int temperatura, int alvo,
   return ligado;
 }
 
+// O mesmo termostato com a leitura em decimal, sem arredondar. Liga com
+// `temperatura <= alvo - ligaAbaixo`, desliga com `temperatura >= alvo +
+// desligaAcima`. E o que o aparelho usa: os dois numeros vem do app.
+inline bool termostatoDecimal(bool ligadoAntes, float temperatura, int alvo,
+                              float ligaAbaixo, float desligaAcima) {
+  bool ligado = ligadoAntes;
+  if (temperatura <= alvo - ligaAbaixo) ligado = true;
+  if (temperatura >= alvo + desligaAcima) ligado = false;
+  return ligado;
+}
+
+// Histerese escolhida pelo produtor no app, em passos de 0,5 F. O sensor le de
+// 0,45 em 0,45 F (10 bits), entao passo menor seria precisao de enfeite.
+// Ligar exige pelo menos 0,5 abaixo do ajuste: com isso a folga entre ligar e
+// desligar nunca fica menor que 0,5 F - menos que isso e o rele batendo.
+const float HISTERESE_LIGA_MIN_F = 0.5f;
+const float HISTERESE_MAX_F = 5.0f;
+
+// Leva ao meio grau mais proximo. Negativo volta negativo e e recusado depois.
+inline float arredondarMeioGrau(float valor) {
+  if (valor < 0) return -1.0f;
+  return (float)(long)(valor * 2.0f + 0.5f) / 2.0f;
+}
+
+inline bool histereseValida(float ligaAbaixo, float desligaAcima) {
+  return ligaAbaixo >= HISTERESE_LIGA_MIN_F && ligaAbaixo <= HISTERESE_MAX_F &&
+         desligaAcima >= 0.0f && desligaAcima <= HISTERESE_MAX_F;
+}
+
 // A recuperacao entra com uma queda grande e fica memorizada ate quase o alvo.
 // Os limites separados evitam sair depois de recuperar apenas um grau.
 inline bool modoRecuperacao(bool ativoAntes, int temperatura, int alvo,

@@ -350,6 +350,7 @@ void colherTemperaturaSePronta() {
   leituraOk = true;
   temperaturaJaLida = true;
   temperaturaF = (int)round(leituraTemperaturaF);
+  temperaturaFDecimal = leituraTemperaturaF;
   atualizarEstadoTemperatura();
   Serial.print("Temperatura: ");
   Serial.print(temperaturaF);
@@ -368,16 +369,16 @@ void atualizarEstadoTemperatura() {
   alertaTemperatura = logica::temperaturaForaDaFaixa(
       temperaturaF, temperaturaAlvoF, margemVigente(), margemVigenteAbaixo());
 
-  // Histerese da ventoinha, assimetrica de proposito: ela so entra quando a
-  // estufa perdeu 1 F, e sai assim que passa 1 F do ajuste. Esfriar e lento
-  // (depende do fogo pegar), esquentar demais e rapido - entao o lado de cima
-  // corta mais cedo. A faixa morta de 2 F e quem evita o liga-desliga seguido;
-  // a espera de 5 s entre partidas (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida
-  // de dois toques rapidos no botao.
-  ledControleLigado = logica::termostato(ledControleLigado, temperaturaF,
-                                         temperaturaAlvoF,
-                                         VENTOINHA_LIGA_ABAIXO_F,
-                                         VENTOINHA_DESLIGA_ACIMA_F);
+  // Histerese da ventoinha, em decimal: liga com ventoinhaLigaAbaixoF abaixo
+  // do ajuste e desliga ao passar ventoinhaDesligaAcimaF acima dele. Os dois
+  // vem do app (padrao 0,5 e 0,5). A faixa morta entre eles e quem evita o
+  // liga-desliga seguido; a espera de 5 s entre partidas
+  // (ESPERA_ENTRE_PARTIDAS_MS) so corta a batida de dois toques no botao.
+  ledControleLigado = logica::termostatoDecimal(ledControleLigado,
+                                                temperaturaFDecimal,
+                                                temperaturaAlvoF,
+                                                ventoinhaLigaAbaixoF,
+                                                ventoinhaDesligaAcimaF);
 }
 
 // Quanto falta para a trava do botao se soltar sozinha, em segundos. Zero
@@ -448,7 +449,10 @@ void aplicarVentoinha() {
   // a recuperacao permanece ate quase o ajuste. Sem esta memoria ela sairia ao
   // ganhar apenas 1 F (de -20 para -19), derrotando o objetivo do ciclo.
   bool recuperacaoAntes = modoRecuperacaoVentoinha;
-  if (leituraOk) {
+  if (!recuperacaoAtiva) {
+    // Desligada pelo app: sai na hora, mesmo no meio de um ciclo.
+    modoRecuperacaoVentoinha = false;
+  } else if (leituraOk) {
     modoRecuperacaoVentoinha = logica::modoRecuperacao(
         modoRecuperacaoVentoinha, temperaturaF, temperaturaAlvoF,
         RECUPERACAO_ENTRA_ABAIXO_F, RECUPERACAO_SAI_ABAIXO_F);

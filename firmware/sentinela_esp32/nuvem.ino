@@ -109,6 +109,7 @@ void empurrarLeituraNuvem() {
   config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
   config["ventoinhaAtiva"] = ventoinhaAtiva;
   config["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
+  escreverConfigVentoinha(config);
 
   String corpo;
   serializeJson(doc, corpo);

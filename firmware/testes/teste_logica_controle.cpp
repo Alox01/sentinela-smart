@@ -93,6 +93,35 @@ static void histereseDoTermostato() {
   CONFERE(termostato(true, 99, 100, LIGA, DESLIGA));
 }
 
+static void histereseEmDecimal() {
+  // Padrao de fabrica: ajuste 110, liga em 109,5 e desliga em 110,5.
+  CONFERE(termostatoDecimal(false, 109.5f, 110, 0.5f, 0.5f));
+  CONFERE(!termostatoDecimal(false, 109.9f, 110, 0.5f, 0.5f));
+  CONFERE(termostatoDecimal(true, 110.4f, 110, 0.5f, 0.5f));
+  CONFERE(!termostatoDecimal(true, 110.5f, 110, 0.5f, 0.5f));
+  // Escolha do produtor: liga 2 abaixo, desliga no ajuste.
+  CONFERE(!termostatoDecimal(false, 108.5f, 110, 2.0f, 0.0f));
+  CONFERE(termostatoDecimal(false, 108.0f, 110, 2.0f, 0.0f));
+  CONFERE(termostatoDecimal(true, 109.9f, 110, 2.0f, 0.0f));
+  CONFERE(!termostatoDecimal(true, 110.0f, 110, 2.0f, 0.0f));
+}
+
+static void limitesDaHistereseDoApp() {
+  // Passos de 0,5: o que vier no meio e levado ao mais proximo.
+  CONFERE(arredondarMeioGrau(0.5f) == 0.5f);
+  CONFERE(arredondarMeioGrau(1.2f) == 1.0f);
+  CONFERE(arredondarMeioGrau(1.3f) == 1.5f);
+  CONFERE(arredondarMeioGrau(0.0f) == 0.0f);
+  CONFERE(arredondarMeioGrau(-0.5f) < 0);
+  // Ligar precisa de pelo menos 0,5 abaixo; desligar pode ser no ajuste.
+  CONFERE(histereseValida(0.5f, 0.0f));
+  CONFERE(histereseValida(5.0f, 5.0f));
+  CONFERE(!histereseValida(0.0f, 1.0f));
+  CONFERE(!histereseValida(5.5f, 0.5f));
+  CONFERE(!histereseValida(1.0f, 5.5f));
+  CONFERE(!histereseValida(1.0f, -1.0f));
+}
+
 static void recuperacaoTermicaMemorizada() {
   const int ENTRA = 20, SAI = 1;
   CONFERE(!modoRecuperacao(false, 81, 100, ENTRA, SAI));
@@ -187,6 +216,8 @@ int main() {
   folgaDaAcomodacao();
   limiteDeIncendio();
   histereseDoTermostato();
+  histereseEmDecimal();
+  limitesDaHistereseDoApp();
   recuperacaoTermicaMemorizada();
   decisaoDaVentoinha();
   prazosEVoltaDoRelogio();
