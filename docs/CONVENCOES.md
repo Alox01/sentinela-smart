@@ -194,13 +194,22 @@ vez.
 - As instruções de toque curto e pressão de 3 segundos ficam sempre abaixo dos
   dois controles. O retorno dos comandos aparece no topo da tela para continuar
   visível mesmo quando o produtor está com a página rolada para baixo.
-- No controle automático, a ventoinha religa em `ajuste - 1 °F` e desliga em
-  `ajuste + 1 °F`. A trava de 5 minutos é somente do toque curto manual; a
-  espera de 5 minutos após chama é uma proteção separada.
+- No controle automático, a ventoinha liga em `ajuste - 0,5 °F` e desliga em
+  `ajuste + 0,5 °F` por padrão, comparando a leitura com decimal (o mesmo que a
+  conta antiga em inteiro, 1 abaixo e 1 acima, dava com o arredondamento). O
+  produtor muda os dois no app (menu da estufa → Ventoinha), em passos de
+  0,5 °F: ligar de 0,5 a 5 abaixo, desligar de 0 a 5 acima. O botão `Padrão`
+  volta ao que o firmware relata em `ventoinhaConfigPadrao`. A trava de 5
+  minutos é somente do toque curto manual; a espera de 5 minutos após chama é
+  uma proteção separada.
+- `ventoinhaConfig` (`ligaAbaixo`, `desligaAcima`, `recuperacao`) viaja num
+  campo só, com um `ventoinhaConfigTimestamp` para as três, e fica gravado no
+  aparelho. Pelo Hub não é enviado (o pacote de rádio não tem o campo).
 - Recuperação após resfriamento forte: ao chegar a `ajuste - 20 °F`, entra em
   ciclo de 5 minutos ligada e 2 minutos desligada. O modo fica memorizado mesmo
   depois que recupera parte da temperatura e só termina em `ajuste - 1 °F`;
-  então volta ao controle automático normal. Trava manual, chama, sensor mudo e
+  então volta ao controle automático normal. O produtor pode desligar a
+  recuperação no app; desligada, ela sai na hora, mesmo no meio de um ciclo. Trava manual, chama, sensor mudo e
   limite máximo continuam tendo prioridade. O app mostra `Recuperação` e
   `Pausa recuperação` com o tempo restante.
 

@@ -57,6 +57,10 @@ class ConfiguracaoAlvo {
         this.ventoinhaBloqueadaTimestamp = 0;
         this.ventoinhaAtiva = true;
         this.ventoinhaAtivaTimestamp = 0;
+        // Histerese e recuperacao do app. null = nunca mandado: vale o que o
+        // aparelho tem gravado.
+        this.ventoinhaConfig = null;
+        this.ventoinhaConfigTimestamp = 0;
     }
 
     // Metodo utilitario para verificar quem ganha (App ou Hardware)
@@ -69,6 +73,7 @@ class ConfiguracaoAlvo {
             'buzzerAtivo': 'buzzerTimestamp',
             'ventoinhaBloqueada': 'ventoinhaBloqueadaTimestamp'
             ,'ventoinhaAtiva': 'ventoinhaAtivaTimestamp'
+            ,'ventoinhaConfig': 'ventoinhaConfigTimestamp'
         };
 
         const chaveTime = mapTime[chave];

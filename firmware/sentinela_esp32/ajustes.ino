@@ -106,6 +106,15 @@ void carregarConfigPersistida() {
   buzzerTemperaturaAtivo = prefs.getBool("buzzerAtivo", true);
   ventoinhaAtiva = prefs.getBool("ventAtiva", true);
   ventoinhaAtivaTimestamp = prefs.getLong64("ventAtivaTs", 0);
+  ventoinhaLigaAbaixoF = prefs.getFloat("ventLiga", ventoinhaLigaAbaixoF);
+  ventoinhaDesligaAcimaF = prefs.getFloat("ventDesliga", ventoinhaDesligaAcimaF);
+  recuperacaoAtiva = prefs.getBool("recupAtiva", true);
+  ventoinhaConfigTimestamp = prefs.getLong64("ventCfgTs", 0);
+  // Gravado por uma versao com outra regra, ou corrompido: volta ao padrao.
+  if (!logica::histereseValida(ventoinhaLigaAbaixoF, ventoinhaDesligaAcimaF)) {
+    ventoinhaLigaAbaixoF = VENTOINHA_LIGA_ABAIXO_PADRAO_F;
+    ventoinhaDesligaAcimaF = VENTOINHA_DESLIGA_ACIMA_PADRAO_F;
+  }
   esperaChamaGravada = prefs.getBool("esperaChama", false);
   buzzerTimestamp = prefs.getLong64("buzzerTs", 0);
   // Quantas vezes o radio ja precisou ser remontado. Volta do NVS porque a
@@ -188,6 +197,10 @@ void salvarConfigSeNecessario() {
   const long long buzzerTsParaSalvar = buzzerTimestamp;
   const bool ventoinhaAtivaParaSalvar = ventoinhaAtiva;
   const long long ventoinhaAtivaTsParaSalvar = ventoinhaAtivaTimestamp;
+  const float ventLigaParaSalvar = ventoinhaLigaAbaixoF;
+  const float ventDesligaParaSalvar = ventoinhaDesligaAcimaF;
+  const bool recuperacaoParaSalvar = recuperacaoAtiva;
+  const long long ventCfgTsParaSalvar = ventoinhaConfigTimestamp;
   const uint32_t revisaoSalva = configRevisao;
   soltarEstado();
 
@@ -200,6 +213,10 @@ void salvarConfigSeNecessario() {
   prefs.putLong64("buzzerTs", buzzerTsParaSalvar);
   prefs.putBool("ventAtiva", ventoinhaAtivaParaSalvar);
   prefs.putLong64("ventAtivaTs", ventoinhaAtivaTsParaSalvar);
+  prefs.putFloat("ventLiga", ventLigaParaSalvar);
+  prefs.putFloat("ventDesliga", ventDesligaParaSalvar);
+  prefs.putBool("recupAtiva", recuperacaoParaSalvar);
+  prefs.putLong64("ventCfgTs", ventCfgTsParaSalvar);
   prefs.end();
 
   travarEstado();

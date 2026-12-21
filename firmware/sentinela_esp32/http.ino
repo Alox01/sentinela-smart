@@ -59,6 +59,7 @@ void handleStatus() {
   config["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
   config["ventoinhaAtiva"] = ventoinhaAtiva;
   config["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
+  escreverConfigVentoinha(config);
 
   String saida;
   serializeJson(doc, saida);
@@ -277,6 +278,50 @@ void aplicarAjustes(JsonObjectConst entrada, JsonArray aplicadas,
       ignoradas.add("ventoinhaAtiva");
     }
   }
+
+  // Histerese e recuperacao escolhidas no app. Vao juntas, com um carimbo so,
+  // para o "mais novo vence" decidir as tres de uma vez. Campo que faltar fica
+  // como esta; valor fora da regra (passos de 0,5, liga 0,5..5, desliga 0..5)
+  // recusa o pacote inteiro em vez de aplicar metade.
+  JsonObjectConst ventCfg = entrada["ventoinhaConfig"];
+  if (!ventCfg.isNull()) {
+    long long ts = entrada["ventoinhaConfigTimestamp"].isNull()
+                       ? nowMs()
+                       : entrada["ventoinhaConfigTimestamp"].as<long long>();
+    float liga = logica::arredondarMeioGrau(
+        ventCfg["ligaAbaixo"] | ventoinhaLigaAbaixoF);
+    float desliga = logica::arredondarMeioGrau(
+        ventCfg["desligaAcima"] | ventoinhaDesligaAcimaF);
+    bool recuperacao = ventCfg["recuperacao"] | recuperacaoAtiva;
+    if (ts > ventoinhaConfigTimestamp &&
+        logica::histereseValida(liga, desliga)) {
+      ventoinhaLigaAbaixoF = liga;
+      ventoinhaDesligaAcimaF = desliga;
+      recuperacaoAtiva = recuperacao;
+      ventoinhaConfigTimestamp = ts;
+      configSuja = true;
+      configRevisao++;
+      aplicadas.add("ventoinhaConfig");
+      registrar(F("Ventoinha: liga/desliga ou recuperacao mudados pelo app"));
+    } else {
+      ignoradas.add("ventoinhaConfig");
+    }
+  }
+}
+
+// O que o app precisa para mostrar e restaurar a configuracao da ventoinha. O
+// padrao vai junto porque muda de versao para versao do firmware, e o botao
+// "Padrao" do app nao tem como saber sozinho.
+void escreverConfigVentoinha(JsonObject config) {
+  JsonObject atual = config["ventoinhaConfig"].to<JsonObject>();
+  atual["ligaAbaixo"] = ventoinhaLigaAbaixoF;
+  atual["desligaAcima"] = ventoinhaDesligaAcimaF;
+  atual["recuperacao"] = recuperacaoAtiva;
+  config["ventoinhaConfigTimestamp"] = ventoinhaConfigTimestamp;
+  JsonObject padrao = config["ventoinhaConfigPadrao"].to<JsonObject>();
+  padrao["ligaAbaixo"] = VENTOINHA_LIGA_ABAIXO_PADRAO_F;
+  padrao["desligaAcima"] = VENTOINHA_DESLIGA_ACIMA_PADRAO_F;
+  padrao["recuperacao"] = true;
 }
 
 void handleSincronizar() {
@@ -323,6 +368,7 @@ void handleSincronizar() {
   cfg["ventoinhaBloqueadaTimestamp"] = ventoinhaBloqueadaTimestamp;
   cfg["ventoinhaAtiva"] = ventoinhaAtiva;
   cfg["ventoinhaAtivaTimestamp"] = ventoinhaAtivaTimestamp;
+  escreverConfigVentoinha(cfg);
 
   String saida;
   serializeJson(resp, saida);
