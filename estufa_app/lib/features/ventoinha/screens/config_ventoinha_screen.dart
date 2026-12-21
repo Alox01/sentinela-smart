@@ -71,12 +71,15 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            widget.descricao,
-            key: const Key('descricao-ventoinha'),
-            style: TextStyle(color: Cores.texto54, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
+          // Vazia no caso comum: so aparece quando ha excecao a avisar.
+          if (widget.descricao.isNotEmpty) ...[
+            Text(
+              widget.descricao,
+              key: const Key('descricao-ventoinha'),
+              style: TextStyle(color: Cores.texto54, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+          ],
           Card(
             color: Cores.cartao,
             margin: const EdgeInsets.only(bottom: 12),
