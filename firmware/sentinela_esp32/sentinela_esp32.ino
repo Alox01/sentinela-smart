@@ -60,9 +60,11 @@
 #endif
 // Os includes ficam aqui porque os prototipos que o Arduino gera para as abas
 // usam estes tipos e vem antes da primeira funcao.
+// esp_wifi.h fora do #ifdef: o modo de configuracao fixa o protocolo do AP
+// mesmo sem o radio do Hub.
+#include <esp_wifi.h>
 #ifdef SENTINELA_ESPNOW
 #include <esp_now.h>
-#include <esp_wifi.h>
 #include "../sentinela_radio_protocol.h"
 #endif
 #include <esp_system.h>

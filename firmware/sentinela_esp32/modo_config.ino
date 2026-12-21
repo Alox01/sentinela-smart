@@ -169,9 +169,23 @@ void entrarModoConfig() {
     mdnsAtivo = false;
   }
 
+#ifdef SENTINELA_ESPNOW
+  pararEspNow();  // antes de desmontar o Wi-Fi; ver espnow.ino
+#endif
   WiFi.disconnect(true);
   WiFi.mode(WIFI_AP);
-  WiFi.softAP(NOME_AP_CONFIG);
+  // O ponto de acesso SEMPRE em 11b/g/n. O ESP-NOW liga o longo alcance (LR)
+  // no radio para falar com o Hub, e o nucleo Arduino guarda essa escolha na
+  // memoria do Wi-Fi - ela volta em todo boot e vale tambem para o AP. Com LR,
+  // o AP diz que subiu (softAP devolve true), mas celular e PC nao enxergam a
+  // rede. Achado em 21/12/2026: o modo de configuracao parou de aparecer
+  // depois do longo alcance de 20/12. Medido no aparelho: protocolo do AP
+  // 0xf (com LR) sem esta linha, 0x7 com ela, e so com ela a rede aparece.
+  esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                        WIFI_PROTOCOL_11N);
+  if (!WiFi.softAP(NOME_AP_CONFIG)) {
+    registrar(F("Modo de configuracao: a rede Sentinela-Config nao subiu"));
+  }
 
   // Anuncia o proprio aparelho como servidor DNS na entrega do endereco. Sem
   // isto alguns Android consultam o DNS que ja tinham e nunca percebem o

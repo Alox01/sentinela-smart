@@ -304,6 +304,9 @@ void manterWifi() {
     registrar(String("Radio travado ha ") + ((millis() - wifiCaiuEmMs) / 1000) +
               "s: desmontando e montando de novo (" + remontagensDoRadio +
               "a vez desde a gravacao).");
+#ifdef SENTINELA_ESPNOW
+    pararEspNow();  // antes de desmontar o Wi-Fi; ver espnow.ino
+#endif
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     radioDesligadoParaRemontar = true;
