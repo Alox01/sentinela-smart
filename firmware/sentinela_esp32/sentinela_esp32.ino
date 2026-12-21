@@ -667,7 +667,12 @@ const unsigned long TEMPO_SEGURAR_CONFIG_MS = 3000;
 // Quanto tempo os dois podem parecer soltos sem que a contagem recomece. Um
 // unico digitalRead solto zerava tudo, e sem nada na tela dizendo - a pessoa
 // continuava segurando achando que estava em 2,5 s quando estava em 0,3.
-const unsigned long TOLERANCIA_SOLTURA_MS = 150;
+//
+// Era 150 ms ate 21/12/2026. Em campo, segurando verde + vermelho, o apito
+// demorava a sair e os LEDs nao ficavam acesos direito: falha de contato ou mao
+// escorregando por mais de 150 ms recomecava a contagem. 400 ms ainda exige
+// segurar de proposito. Cada tentativa vai para o /log (ver modo_config.ino).
+const unsigned long TOLERANCIA_SOLTURA_MS = 400;
 // Quanto tempo segurar QUALQUER botao para sair do modo de configuracao. Nao e
 // toque: o aparelho fica na estufa, e um esbarrao no meio do preenchimento
 // custaria refazer os 3 s da combinacao e reconectar o celular na rede dele.
@@ -696,6 +701,10 @@ unsigned long comboConfigDesdeMs = 0;
 // Ultima vez que os dois estavam mesmo apertados. Serve para nao desistir da
 // contagem por causa de um chacoalho do contato ou de um dedo que escorrega.
 unsigned long ultimoComboPressionadoMs = 0;
+// Quantas vezes o contato falhou dentro da tolerancia nesta tentativa, e se a
+// leitura anterior estava solta. So para o registro.
+unsigned int falhasContatoCombo = 0;
+bool comboSoltoNaVoltaAnterior = false;
 unsigned long ultimaAtividadeConfig = 0;
 
 // --- Liga/desliga a sirene de temperatura no proprio aparelho ---
