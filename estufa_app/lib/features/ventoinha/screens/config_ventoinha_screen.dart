@@ -5,26 +5,30 @@ import '../models/config_ventoinha.dart';
 
 /// Quando a ventoinha liga e desliga, e a recuperação após resfriamento forte.
 ///
-/// Abre a partir do menu da estufa. Não fala com o aparelho sozinha: quem manda
-/// é a tela de monitoramento (`aoSalvar`), pelo mesmo caminho dos outros
-/// comandos (direto, Hub não, nuvem), com a mesma mensagem no topo.
+/// Vale para todas as estufas do celular (abre pelas Configurações). Não fala
+/// com os aparelhos sozinha: quem manda é `aoSalvar`.
 class ConfigVentoinhaScreen extends StatefulWidget {
-  final String nomeEstufa;
+  /// Abaixo do título: para quem vai, e o que fica de fora.
+  final String descricao;
   final ConfigVentoinha atual;
+
+  /// Só para mostrar ao lado do botão Padrão. Quem decide o padrão de verdade
+  /// é cada aparelho (ver [aoSalvar]).
   final ConfigVentoinha padrao;
 
   /// Só para o exemplo "liga em 109,5 e desliga em 110,5".
   final double temperaturaAjuste;
 
-  /// Devolve `true` quando o comando saiu; aí a tela fecha.
-  final Future<bool> Function(ConfigVentoinha nova) aoSalvar;
+  /// `null` = o produtor tocou em Padrão e não mexeu mais: cada aparelho volta
+  /// ao padrão da versão dele. Devolve `true` para a tela fechar.
+  final Future<bool> Function(ConfigVentoinha? escolha) aoSalvar;
 
   const ConfigVentoinhaScreen({
     super.key,
-    required this.nomeEstufa,
+    required this.descricao,
     required this.atual,
     required this.padrao,
-    required this.temperaturaAjuste,
+    this.temperaturaAjuste = 110,
     required this.aoSalvar,
   });
 
@@ -34,14 +38,19 @@ class ConfigVentoinhaScreen extends StatefulWidget {
 
 class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
   late ConfigVentoinha _escolha = widget.atual;
+  bool _usarPadrao = false;
   bool _enviando = false;
 
-  bool get _mudou => _escolha != widget.atual;
-  bool get _ehPadrao => _escolha == widget.padrao;
+  bool get _mudou => _usarPadrao || _escolha != widget.atual;
+
+  void _mudar(ConfigVentoinha nova) => setState(() {
+    _escolha = nova;
+    _usarPadrao = false;
+  });
 
   Future<void> _salvar() async {
     setState(() => _enviando = true);
-    final ok = await widget.aoSalvar(_escolha);
+    final ok = await widget.aoSalvar(_usarPadrao ? null : _escolha);
     if (!mounted) return;
     setState(() => _enviando = false);
     if (ok) Navigator.of(context).pop();
@@ -63,7 +72,8 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            widget.nomeEstufa,
+            widget.descricao,
+            key: const Key('descricao-ventoinha'),
             style: TextStyle(color: Cores.texto54, fontSize: 13),
           ),
           const SizedBox(height: 12),
@@ -85,7 +95,7 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Com o ajuste em ${formatarGraus(ajuste)} °F, liga em '
+                    'Exemplo: com o ajuste em ${formatarGraus(ajuste)} °F, liga em '
                     '${formatarGraus(ligaEm)} °F e desliga em '
                     '${formatarGraus(desligaEm)} °F.',
                     key: const Key('exemplo-ventoinha'),
@@ -99,9 +109,7 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
                     minimo: ConfigVentoinha.ligaMinimo,
                     maximo: ConfigVentoinha.maximo,
                     chave: 'liga',
-                    aoMudar: (v) => setState(
-                      () => _escolha = _escolha.copiar(ligaAbaixo: v),
-                    ),
+                    aoMudar: (v) => _mudar(_escolha.copiar(ligaAbaixo: v)),
                   ),
                   const SizedBox(height: 8),
                   _SeletorGraus(
@@ -111,9 +119,7 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
                     minimo: 0,
                     maximo: ConfigVentoinha.maximo,
                     chave: 'desliga',
-                    aoMudar: (v) => setState(
-                      () => _escolha = _escolha.copiar(desligaAcima: v),
-                    ),
+                    aoMudar: (v) => _mudar(_escolha.copiar(desligaAcima: v)),
                   ),
                   if (_escolha.folga < ConfigVentoinha.folgaConfortavel) ...[
                     const SizedBox(height: 10),
@@ -151,8 +157,7 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
               key: const Key('chave-recuperacao'),
               isThreeLine: true,
               value: _escolha.recuperacao,
-              onChanged: (v) =>
-                  setState(() => _escolha = _escolha.copiar(recuperacao: v)),
+              onChanged: (v) => _mudar(_escolha.copiar(recuperacao: v)),
               title: Text(
                 'Recuperação após resfriamento forte',
                 style: TextStyle(
@@ -171,8 +176,10 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
             ),
           ),
           Text(
-            'Fica gravado no aparelho e vale também sem internet. Pelo Hub '
-            'essa opção não é enviada: use o Wi-Fi da estufa ou a nuvem.',
+            'Fica gravado em cada aparelho e vale também sem internet. Quem '
+            'tiver acesso compartilhado a uma dessas estufas vê a mesma '
+            'configuração. Pelo Hub essa opção não é enviada: use o Wi-Fi da '
+            'estufa ou a nuvem.',
             style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
           const SizedBox(height: 20),
@@ -181,9 +188,12 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('botao-padrao'),
-                  onPressed: _ehPadrao || _enviando
+                  onPressed: _usarPadrao || _enviando
                       ? null
-                      : () => setState(() => _escolha = widget.padrao),
+                      : () => setState(() {
+                          _escolha = widget.padrao;
+                          _usarPadrao = true;
+                        }),
                   icon: const Icon(Icons.restart_alt),
                   label: const Text('Padrão'),
                 ),
@@ -207,9 +217,9 @@ class _ConfigVentoinhaScreenState extends State<ConfigVentoinhaScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Padrão: liga ${formatarGraus(widget.padrao.ligaAbaixo)} °F abaixo, '
-            'desliga ${formatarGraus(widget.padrao.desligaAcima)} °F acima, '
-            'recuperação ${widget.padrao.recuperacao ? 'ligada' : 'desligada'}.',
+            'Padrão: cada aparelho volta ao de fábrica da versão dele '
+            '(normalmente liga 0,5 °F abaixo e desliga 0,5 °F acima, com '
+            'recuperação ligada).',
             style: TextStyle(color: Cores.texto38, fontSize: 12),
           ),
         ],

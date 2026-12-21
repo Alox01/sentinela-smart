@@ -20,8 +20,6 @@ import '../features/aparelho/screens/configurar_aparelho_screen.dart';
 import '../features/notificacoes/services/monitor_local_service.dart';
 import '../features/notificacoes/services/push_notification_service.dart';
 import '../features/notificacoes/services/silenciamento_estufas.dart';
-import '../features/ventoinha/models/config_ventoinha.dart';
-import '../features/ventoinha/screens/config_ventoinha_screen.dart';
 import '../models/ciclo_secagem_entity.dart';
 import '../features/relatorio_estufada/services/relatorio_estufada_repository.dart';
 import '../services/api_service.dart';
@@ -127,10 +125,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
   // Ventoinha como o aparelho reporta. Nulo quando o firmware nao informa a
   // trava: o card esconde a coluna em vez de oferecer um botao sem efeito.
   EstadoVentoinha? _ventoinha;
-  // Liga/desliga e recuperacao, como o aparelho relata. `null` = firmware sem a
-  // opcao (ou ainda sem leitura).
-  ConfigVentoinha? _configVentoinha;
-  ConfigVentoinha _padraoVentoinha = ConfigVentoinha.fabrica;
   int? _ultimaLeituraMs;
   // Comando aceito pela nuvem mas ainda nao obedecido pelo aparelho. O valor na
   // tela ja e o novo, entao sem este aviso o produtor acha que a estufa mudou.
@@ -445,13 +439,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
       _corStatusAparelho = (status['corStatus'] ?? 'green').toString();
       _sensorTemperaturaMudo = status['sensorTemperaturaMudo'] == true;
       _ventoinha = _lerVentoinha(status, config);
-      final configVentoinha = ConfigVentoinha.daConfig(
-        config['ventoinhaConfig'],
-      );
-      if (configVentoinha != null) _configVentoinha = configVentoinha;
-      _padraoVentoinha =
-          ConfigVentoinha.daConfig(config['ventoinhaConfigPadrao']) ??
-          _padraoVentoinha;
       // Guarda a ultima versao vista em vez de zerar quando a leitura nao a
       // traz: firmware nao muda sozinho, e "-" no lugar do numero conhecido
       // seria uma piora.
@@ -928,7 +915,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         vigiada: PushNotificationService.instance.vigiada(idHw?.trim()),
         temperaturaNovaEstufada: _tempNovaEstufada,
         umidadeNovaEstufada: _umidNovaEstufada,
-        ventoinhaConfiguravel: _configVentoinha != null,
       ),
       acoes: AcoesMenuEstufa(
         aoAbrirDetalhesConexao: () => unawaited(_mostrarDetalhesConexao()),
@@ -936,36 +922,6 @@ class _MonitoramentoScreenState extends State<MonitoramentoScreen> {
         aoTirarAcessoDosOutros: () =>
             unawaited(_reconfigurarAparelho(uso: UsoDaConfiguracao.revogacao)),
         aoReiniciarAjustes: () => unawaited(_prepararNovaEstufada()),
-        aoConfigurarVentoinha: _abrirConfigVentoinha,
-      ),
-    );
-  }
-
-  void _abrirConfigVentoinha() {
-    final atual = _configVentoinha;
-    if (atual == null) {
-      _mostrarMensagemTopo(
-        'Este aparelho ainda não tem essa opção. Grave o firmware novo nele '
-        'para mudar a ventoinha pelo app.',
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ConfigVentoinhaScreen(
-          nomeEstufa: _nome,
-          atual: atual,
-          padrao: _padraoVentoinha,
-          temperaturaAjuste: tempAjuste,
-          aoSalvar: (nova) async {
-            final enviado = await _enviarComandoComFeedback(
-              nova.comoComando(DateTime.now().millisecondsSinceEpoch),
-              mensagemSucesso: 'Configuração da ventoinha enviada.',
-            );
-            if (enviado && mounted) setState(() => _configVentoinha = nova);
-            return enviado;
-          },
-        ),
       ),
     );
   }
