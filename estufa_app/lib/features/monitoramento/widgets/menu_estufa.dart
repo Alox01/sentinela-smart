@@ -218,6 +218,25 @@ class MenuEstufa extends StatelessWidget {
             // "Apagar estufadas" saiu daqui de vez: apagar uma estufada já se faz
             // na lixeira do histórico, com ela aberta na frente, e o atalho só
             // repetia isso sem mostrar o que se ia apagar.
+            if (acoes.aoConfigurarVentoinha != null) ...[
+              Divider(color: Cores.texto12, height: 1),
+              const TituloMenu('APARELHO'),
+              ListTile(
+                key: const Key('item-config-ventoinha'),
+                leading: Icon(Icons.air, color: Cores.texto70),
+                title: Text('Ventoinha', style: TextStyle(color: Cores.texto)),
+                subtitle: Text(
+                  dados.ventoinhaConfiguravel
+                      ? 'Quando liga e desliga, e a recuperação'
+                      : 'Precisa do firmware novo no aparelho',
+                  style: TextStyle(color: Cores.texto38, fontSize: 12),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  acoes.aoConfigurarVentoinha!();
+                },
+              ),
+            ],
             if (!dados.escopoReduzido) ...[
               Divider(color: Cores.texto12, height: 1),
               const TituloMenu('AÇÕES RÁPIDAS'),
@@ -308,8 +327,13 @@ class DadosMenuEstufa {
   /// compilação, e um teste não tem como mudá-lo.
   final bool escopoReduzido;
 
+  /// O aparelho relata a configuração da ventoinha (firmware com a opção). Sem
+  /// isso o item aparece, mas avisa que precisa atualizar.
+  final bool ventoinhaConfiguravel;
+
   const DadosMenuEstufa({
     this.escopoReduzido = escopoTcc,
+    this.ventoinhaConfiguravel = false,
     required this.idEstufa,
     required this.nomeEstufa,
     required this.ipEstufa,
@@ -338,11 +362,16 @@ class AcoesMenuEstufa {
   /// Confirma e devolve temperatura e umidade aos valores de nova estufada.
   final VoidCallback aoReiniciarAjustes;
 
+  /// Abre a tela da ventoinha (liga/desliga e recuperação). `null` esconde o
+  /// item.
+  final VoidCallback? aoConfigurarVentoinha;
+
   const AcoesMenuEstufa({
     required this.aoAbrirDetalhesConexao,
     required this.aoConfigurarAparelho,
     required this.aoTirarAcessoDosOutros,
     required this.aoReiniciarAjustes,
+    this.aoConfigurarVentoinha,
   });
 }
 
