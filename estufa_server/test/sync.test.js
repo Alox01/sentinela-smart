@@ -173,3 +173,85 @@ test('comando ainda exige timestamp real (LWW nao aceita zero)', () => {
   const r = validarPayloadSincronizacao({ temperaturaMeta: 117, tempTimestamp: 0 });
   assert.equal(r.valido, false);
 });
+
+test('ventoinhaBloqueada exige timestamp, boolean e segue o LWW', () => {
+  const config = new ConfiguracaoAlvo('ESP32_TESTE');
+
+  const valido = validarPayloadSincronizacao({
+    ventoinhaBloqueada: true,
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  const semTimestamp = validarPayloadSincronizacao({ ventoinhaBloqueada: true });
+  const tipoErrado = validarPayloadSincronizacao({
+    ventoinhaBloqueada: 'sim',
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  assert.equal(valido.valido, true, JSON.stringify(valido.erros));
+  assert.equal(semTimestamp.valido, false);
+  assert.equal(tipoErrado.valido, false);
+
+  const novo = aplicarSincronizacao(config, {
+    ventoinhaBloqueada: true,
+    ventoinhaBloqueadaTimestamp: 5000,
+  });
+  const antigo = aplicarSincronizacao(config, {
+    ventoinhaBloqueada: false,
+    ventoinhaBloqueadaTimestamp: 4000,
+  });
+  assert.deepEqual(novo.alteracoesAplicadas, ['ventoinhaBloqueada']);
+  assert.deepEqual(antigo.alteracoesIgnoradas, ['ventoinhaBloqueada']);
+  assert.equal(config.ventoinhaBloqueada, true);
+});
+
+test('ventoinhaConfig segue as regras do aparelho e o LWW', () => {
+  const config = new ConfiguracaoAlvo('ESP32_TESTE');
+  const pedido = (ventoinhaConfig, ts = 5000) =>
+    validarPayloadSincronizacao({ ventoinhaConfig, ventoinhaConfigTimestamp: ts });
+
+  assert.equal(pedido({ ligaAbaixo: 0.5, desligaAcima: 0, recuperacao: false }).valido, true);
+  assert.equal(pedido({ ligaAbaixo: 2.5, desligaAcima: 5 }).valido, true);
+  assert.equal(pedido({ ligaAbaixo: 0, desligaAcima: 1 }).valido, false);
+  assert.equal(pedido({ ligaAbaixo: 1.2 }).valido, false);
+  assert.equal(pedido({ desligaAcima: 5.5 }).valido, false);
+  assert.equal(pedido({ recuperacao: 'nao' }).valido, false);
+  assert.equal(pedido({ outro: 1 }).valido, false);
+  assert.equal(pedido([1]).valido, false);
+  assert.equal(
+    validarPayloadSincronizacao({ ventoinhaConfig: { ligaAbaixo: 1 } }).valido,
+    false,
+  );
+
+  const novo = aplicarSincronizacao(config, {
+    ventoinhaConfig: { ligaAbaixo: 1, desligaAcima: 0, recuperacao: false },
+    ventoinhaConfigTimestamp: 5000,
+  });
+  const antigo = aplicarSincronizacao(config, {
+    ventoinhaConfig: { ligaAbaixo: 3, desligaAcima: 3, recuperacao: true },
+    ventoinhaConfigTimestamp: 4000,
+  });
+  assert.deepEqual(novo.alteracoesAplicadas, ['ventoinhaConfig']);
+  assert.deepEqual(antigo.alteracoesIgnoradas, ['ventoinhaConfig']);
+  assert.deepEqual(config.ventoinhaConfig, {
+    ligaAbaixo: 1, desligaAcima: 0, recuperacao: false,
+  });
+});
+
+test('leitura com a config da ventoinha relatada e aceita', () => {
+  const validacao = validarPayloadLeitura(
+    { idHardware: 'ESP32_TESTE', temperaturaAtual: 90, umidadeAtual: 50 },
+    {
+      ventoinhaConfig: { ligaAbaixo: 0.5, desligaAcima: 0.5, recuperacao: true },
+      ventoinhaConfigTimestamp: 0,
+      ventoinhaConfigPadrao: { ligaAbaixo: 0.5, desligaAcima: 0.5, recuperacao: true },
+    },
+  );
+  assert.equal(validacao.valido, true, JSON.stringify(validacao.erros));
+});
+
+test('leitura com a trava da ventoinha na config e aceita', () => {
+  const validacao = validarPayloadLeitura(
+    { idHardware: 'ESP32_TESTE', temperaturaAtual: 90, umidadeAtual: 50 },
+    { ventoinhaBloqueada: false, ventoinhaBloqueadaTimestamp: 0 },
+  );
+  assert.equal(validacao.valido, true, JSON.stringify(validacao.erros));
+});

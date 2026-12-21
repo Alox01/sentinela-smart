@@ -271,6 +271,39 @@ test('"voltou a se comunicar" nao apaga o estado', async () => {
   assert.equal(alarmes.length, 1);
 });
 
+// Sem leitura, o aparelho zera `alertaTemperatura` - entao o aviso de faixa
+// nao sai, e a estufa esfriava sem ninguem saber. O campo proprio cobre isso.
+test('sensor de temperatura mudo avisa uma vez, pelo canal de faixa', async () => {
+  const { alertas, enviados } = montar();
+  const mudo = { alertaTemperatura: false, sensorTemperaturaMudo: true };
+
+  await alertas.avaliarAlertas('ESP32_SMU', mudo);
+  await alertas.avaliarAlertas('ESP32_SMU', mudo);
+
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].evento, 'alarmeProcesso');
+  assert.match(enviados[0].titulo, /Sensor de temperatura sem resposta/);
+});
+
+test('sensor que volta e cai de novo avisa de novo', async () => {
+  const { alertas, enviados } = montar();
+  const mudo = { alertaTemperatura: false, sensorTemperaturaMudo: true };
+
+  await alertas.avaliarAlertas('ESP32_SMV', mudo);
+  await alertas.avaliarAlertas('ESP32_SMV', naFaixa);
+  await alertas.avaliarAlertas('ESP32_SMV', mudo);
+
+  assert.equal(enviados.length, 2);
+});
+
+test('firmware sem o campo nao avisa sensor mudo', async () => {
+  const { alertas, enviados } = montar();
+
+  await alertas.avaliarAlertas('ESP32_SMW', naFaixa);
+
+  assert.equal(enviados.length, 0);
+});
+
 test('o push leva a marca da estufa e do evento', async () => {
   // A mesma marca que o monitor local do app usa no aviso que gera sem
   // internet (RegrasAlarmeLocal.marca). Com marca igual o Android mostra um

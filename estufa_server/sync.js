@@ -7,6 +7,15 @@ const CAMPOS_PERMITIDOS = new Set([
   'modoSilenciosoTimestamp',
   'buzzerAtivo',
   'buzzerTimestamp',
+  // Trava da ventoinha pelo app. Temporaria no aparelho (solta em 5 min).
+  'ventoinhaBloqueada',
+  'ventoinhaBloqueadaTimestamp',
+  'ventoinhaAtiva',
+  'ventoinhaAtivaTimestamp',
+  // Histerese e recuperacao escolhidas no app. Um objeto com um carimbo so: as
+  // tres mudam juntas, e o LWW por campo deste arquivo decide o conjunto.
+  'ventoinhaConfig',
+  'ventoinhaConfigTimestamp',
   'comando',
   // Destino do comando. So roteia: nao e um ajuste em si, por isso nao conta
   // como conteudo ao verificar se o payload tem algo a aplicar.
@@ -35,6 +44,42 @@ function isObjetoPlano(valor) {
 
 function isNumeroFinito(valor) {
   return typeof valor === 'number' && Number.isFinite(valor);
+}
+
+// Mesmas regras do aparelho (logica_controle.h): passos de 0,5 F, ligar de
+// 0,5 a 5 abaixo do ajuste, desligar de 0 a 5 acima. O aparelho confere de novo;
+// aqui e para o app saber na hora que mandou algo que ia ser recusado.
+const HISTERESE_LIGA_MIN = 0.5;
+const HISTERESE_MAX = 5;
+
+function isMeioGrau(valor) {
+  return isNumeroFinito(valor) && Number.isInteger(valor * 2);
+}
+
+function validarVentoinhaConfig(valor) {
+  const erros = [];
+  if (!isObjetoPlano(valor)) return ['ventoinhaConfig deve ser um objeto.'];
+  for (const chave of Object.keys(valor)) {
+    if (!['ligaAbaixo', 'desligaAcima', 'recuperacao'].includes(chave)) {
+      erros.push(`ventoinhaConfig: campo desconhecido ${chave}.`);
+    }
+  }
+  if (Object.hasOwn(valor, 'ligaAbaixo')) {
+    const v = valor.ligaAbaixo;
+    if (!isMeioGrau(v) || v < HISTERESE_LIGA_MIN || v > HISTERESE_MAX) {
+      erros.push('ventoinhaConfig.ligaAbaixo deve ser de 0.5 a 5, em passos de 0.5.');
+    }
+  }
+  if (Object.hasOwn(valor, 'desligaAcima')) {
+    const v = valor.desligaAcima;
+    if (!isMeioGrau(v) || v < 0 || v > HISTERESE_MAX) {
+      erros.push('ventoinhaConfig.desligaAcima deve ser de 0 a 5, em passos de 0.5.');
+    }
+  }
+  if (Object.hasOwn(valor, 'recuperacao') && typeof valor.recuperacao !== 'boolean') {
+    erros.push('ventoinhaConfig.recuperacao deve ser boolean.');
+  }
+  return erros;
 }
 
 function isTimestampValido(valor) {
@@ -79,6 +124,12 @@ function validarPayloadSincronizacao(payload) {
   const temModoTimestamp = Object.hasOwn(payload, 'modoSilenciosoTimestamp');
   const temBuzzer = Object.hasOwn(payload, 'buzzerAtivo');
   const temBuzzerTimestamp = Object.hasOwn(payload, 'buzzerTimestamp');
+  const temTrava = Object.hasOwn(payload, 'ventoinhaBloqueada');
+  const temTravaTimestamp = Object.hasOwn(payload, 'ventoinhaBloqueadaTimestamp');
+  const temVentoinhaAtiva = Object.hasOwn(payload, 'ventoinhaAtiva');
+  const temVentoinhaAtivaTimestamp = Object.hasOwn(payload, 'ventoinhaAtivaTimestamp');
+  const temVentoinhaConfig = Object.hasOwn(payload, 'ventoinhaConfig');
+  const temVentoinhaConfigTimestamp = Object.hasOwn(payload, 'ventoinhaConfigTimestamp');
   const ehComandoLegadoSilenciar = payload.comando === 'silenciar';
 
   if (Object.hasOwn(payload, 'comando') && !ehComandoLegadoSilenciar) {
@@ -147,11 +198,42 @@ function validarPayloadSincronizacao(payload) {
     }
   }
 
+  if (temTrava !== temTravaTimestamp) {
+    erros.push('ventoinhaBloqueada e ventoinhaBloqueadaTimestamp devem ser enviados juntos.');
+  }
+  if (temTrava) {
+    if (typeof payload.ventoinhaBloqueada !== 'boolean') {
+      erros.push('ventoinhaBloqueada deve ser boolean.');
+    }
+    if (!isTimestampValido(payload.ventoinhaBloqueadaTimestamp)) {
+      erros.push('ventoinhaBloqueadaTimestamp deve ser inteiro positivo.');
+    }
+  }
+  if (temVentoinhaAtiva !== temVentoinhaAtivaTimestamp) {
+    erros.push('ventoinhaAtiva e ventoinhaAtivaTimestamp devem ser enviados juntos.');
+  }
+  if (temVentoinhaAtiva) {
+    if (typeof payload.ventoinhaAtiva !== 'boolean') erros.push('ventoinhaAtiva deve ser boolean.');
+    if (!isTimestampValido(payload.ventoinhaAtivaTimestamp)) erros.push('ventoinhaAtivaTimestamp deve ser inteiro positivo.');
+  }
+  if (temVentoinhaConfig !== temVentoinhaConfigTimestamp) {
+    erros.push('ventoinhaConfig e ventoinhaConfigTimestamp devem ser enviados juntos.');
+  }
+  if (temVentoinhaConfig) {
+    erros.push(...validarVentoinhaConfig(payload.ventoinhaConfig));
+    if (!isTimestampValido(payload.ventoinhaConfigTimestamp)) {
+      erros.push('ventoinhaConfigTimestamp deve ser inteiro positivo.');
+    }
+  }
+
   const temAlteracao =
     temTemperatura ||
     temUmidade ||
     temModoSilencioso ||
     temBuzzer ||
+    temTrava ||
+    temVentoinhaAtiva ||
+    temVentoinhaConfig ||
     ehComandoLegadoSilenciar;
   if (!temAlteracao && chaves.length > 0) {
     erros.push('Payload nao contem uma alteracao reconhecida.');
@@ -244,6 +326,32 @@ function validarConfigLeitura(config) {
   if (Object.hasOwn(config, 'buzzerTimestamp')
       && !isTimestampRelatado(config.buzzerTimestamp)) {
     erros.push('buzzerTimestamp deve ser inteiro nao negativo.');
+  }
+
+  if (Object.hasOwn(config, 'ventoinhaBloqueada')
+      && typeof config.ventoinhaBloqueada !== 'boolean') {
+    erros.push('ventoinhaBloqueada deve ser boolean.');
+  }
+  if (Object.hasOwn(config, 'ventoinhaBloqueadaTimestamp')
+      && !isTimestampRelatado(config.ventoinhaBloqueadaTimestamp)) {
+    erros.push('ventoinhaBloqueadaTimestamp deve ser inteiro nao negativo.');
+  }
+  if (Object.hasOwn(config, 'ventoinhaAtiva') && typeof config.ventoinhaAtiva !== 'boolean') {
+    erros.push('ventoinhaAtiva deve ser boolean.');
+  }
+  if (Object.hasOwn(config, 'ventoinhaAtivaTimestamp') && !isTimestampRelatado(config.ventoinhaAtivaTimestamp)) {
+    erros.push('ventoinhaAtivaTimestamp deve ser inteiro nao negativo.');
+  }
+  // O aparelho relata o que tem gravado; so o formato e conferido, para uma
+  // versao futura com outros limites nao ter a leitura recusada.
+  for (const campo of ['ventoinhaConfig', 'ventoinhaConfigPadrao']) {
+    if (Object.hasOwn(config, campo) && !isObjetoPlano(config[campo])) {
+      erros.push(campo + ' deve ser um objeto.');
+    }
+  }
+  if (Object.hasOwn(config, 'ventoinhaConfigTimestamp')
+      && !isTimestampRelatado(config.ventoinhaConfigTimestamp)) {
+    erros.push('ventoinhaConfigTimestamp deve ser inteiro nao negativo.');
   }
 
   return erros;
@@ -340,6 +448,9 @@ function aplicarSincronizacao(configLocal, payload, options = {}) {
   aplicarCampo('umidadeMeta', 'umidTimestamp');
   aplicarCampo('modoSilencioso', 'modoSilenciosoTimestamp');
   aplicarCampo('buzzerAtivo', 'buzzerTimestamp');
+  aplicarCampo('ventoinhaBloqueada', 'ventoinhaBloqueadaTimestamp');
+  aplicarCampo('ventoinhaAtiva', 'ventoinhaAtivaTimestamp');
+  aplicarCampo('ventoinhaConfig', 'ventoinhaConfigTimestamp');
 
   return {
     sucesso: true,

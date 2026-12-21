@@ -27,6 +27,7 @@ test('converte leitura do simulador para formato simples do ESP32', () => {
     temperaturaAlvoF: 96,
     umidadeAlvo: 65,
     margemF: 8,
+    margemAbaixoF: 5,
     alertaTemperatura: true,
     alertaLuz: false,
     mostrandoUmidade: false,

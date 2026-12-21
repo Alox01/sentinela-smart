@@ -29,6 +29,11 @@ const REPETICAO_MS = {
   // Fora da faixa: a cada 1 min 30 s, com toque de 1 min no app - fica 30 s
   // quieto entre um e outro. Tem pausa propria (ver `deveAvisarForaDaFaixa`).
   alarmeProcesso: 90 * 1000,
+  // Todo alarme insiste a cada minuto ate o produtor dar sinal de que viu
+  // (abrir a estufa no app ou apertar o buzzer no aparelho). Antes o sensor
+  // mudo repetia a cada 30 min, e um toque perdido de madrugada custava meia
+  // hora.
+  sensorTemperaturaMudo: 60 * 1000,
 };
 
 // Depois da pausa do "fora da faixa" (botao preto, ou silenciar / travar a
@@ -385,12 +390,17 @@ function criarAlertasPush({ db, push, estado }) {
       ? status.alertaTemperatura === true
       : status.alarmeAtivo === true;
 
+    // O aparelho so liga isto depois de 30 s de falha seguida. Firmware
+    // anterior nao manda o campo, e ausente conta como falso.
+    const sensorMudo = status.sensorTemperaturaMudo === true;
+
     const anterior = ultimoEstadoNotificado.get(idHardware) || {};
     ultimoEstadoNotificado.set(idHardware, {
       fogo,
       alarme,
       fogoSensor,
       tempMuitoAlta,
+      sensorMudo,
       silenciado,
     });
 
@@ -469,6 +479,30 @@ function criarAlertasPush({ db, push, estado }) {
         evento: 'alarmeProcesso',
         titulo: 'Temperatura fora da faixa',
         corpo: status.aviso || 'A temperatura saiu da faixa do ajuste.',
+        critico: false,
+      });
+    }
+    // Sem leitura, o aparelho para a ventoinha e zera o alarme de temperatura -
+    // entao `alarme` fica falso e o aviso acima nao sai. Este cobre o buraco.
+    //
+    // Sai pelo evento `alarmeProcesso` (preferencia e canal de "temperatura
+    // fora da faixa"), com chave de repeticao propria: e falha do controle de
+    // temperatura, e um evento novo pediria preferencia e canal novos no app
+    // para o produtor descobrir que precisa ligar.
+    if (
+      avisar(
+        'sensorTemperaturaMudo',
+        sensorMudo,
+        sensorMudo && !anterior.sensorMudo,
+      )
+    ) {
+      await notificarEvento({
+        idHardware,
+        evento: 'alarmeProcesso',
+        titulo: 'Sensor de temperatura sem resposta',
+        corpo:
+          'A estufa está sem leitura de temperatura e a ventoinha parou. ' +
+          'Verifique o sensor.',
         critico: false,
       });
     }
