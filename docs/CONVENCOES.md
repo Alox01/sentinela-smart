@@ -298,6 +298,46 @@ vez.
   confirmação tocam mesmo com ela desligada, e a notificação do celular é canal
   separado, com preferências próprias.
 
+## Rádio: Wi-Fi, ESP-NOW e longo alcance
+
+Regra nascida de 21/12/2026, quando o modo de configuração parou de criar a rede
+`Sentinela-Config` e ninguém percebeu por um dia (história em
+`HISTORICO_FIRMWARE.md`, 21/12). Vale para a estufa e para o Hub.
+
+- **O que se muda no rádio fica guardado.** O núcleo Arduino deixa o Wi-Fi em
+  modo persistente: `esp_wifi_set_protocol`, canal e outras escolhas vão para a
+  memória do driver e voltam em todo boot — inclusive depois de gravar outro
+  firmware, porque a NVS não é apagada na atualização. Desfazer a linha no
+  código não desfaz o que já está gravado no aparelho.
+- **Uma interface contamina a outra.** O longo alcance (`WIFI_PROTOCOL_LR`)
+  ligado no STA acabou valendo também no AP. AP em LR **sobe sem erro**
+  (`softAP()` devolve `true`) e é invisível para celular e PC.
+- **Todo `softAP()` vem logo depois de fixar o AP em 11b/g/n:**
+
+  ```cpp
+  esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G |
+                                        WIFI_PROTOCOL_11N);
+  WiFi.softAP(...);
+  ```
+
+  O CI confere isso (`firmware/testes/conferir_radio.sh`): firmware que usa
+  `WIFI_PROTOCOL_LR` e chama `softAP` sem essa linha no mesmo arquivo não passa.
+- **`softAP()` devolver `true` não prova nada.** A prova é a rede aparecer numa
+  busca de verdade (celular ou `netsh wlan show networks` com busca forçada).
+- **Mexeu no rádio, testa os três caminhos no aparelho, com o firmware dele:**
+  1. conecta no Wi-Fi da casa e fala com a nuvem;
+  2. o Hub recebe leituras (e o comando de volta chega);
+  3. o modo de configuração (verde + vermelho) cria a rede e a página abre.
+
+  O terceiro é o que se esquece, porque ninguém o usa no dia a dia.
+- **Teste de bancada não substitui o aparelho.** O primeiro teste de 21/12, num
+  LilyGO, passou porque o programa de teste usava `WiFi.persistent(false)` —
+  desligando justamente o que causava a falha. Programa de teste de rádio usa a
+  mesma configuração de Wi-Fi do firmware, ou testa o próprio firmware.
+- **Desligar o ESP-NOW antes de desmontar o Wi-Fi** (`pararEspNow()`):
+  `WiFi.disconnect(true)` desfaz o ESP-NOW por baixo, e a flag
+  `espNowIniciado` ficaria mentindo.
+
 ## Onde vai um arquivo novo
 
 Convivem duas organizações no app, porque uma migração começou e parou:
