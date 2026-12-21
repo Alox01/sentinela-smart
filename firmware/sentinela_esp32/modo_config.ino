@@ -73,9 +73,17 @@ void verificarModoConfig() {
     // depois de TOLERANCIA_SOLTURA_MS realmente sem os dois.
     if (comboConfigDesdeMs != 0
         && millis() - ultimoComboPressionadoMs < TOLERANCIA_SOLTURA_MS) {
+      if (!comboSoltoNaVoltaAnterior) falhasContatoCombo++;
+      comboSoltoNaVoltaAnterior = true;
       return;
     }
     if (comboConfigDesdeMs != 0) {
+      // No /log: quem diz "nao entrou" ou "demorou" mostra aqui se soltou cedo
+      // ou se o contato falhou no meio.
+      registrar(String("Combinacao verde+vermelho solta com ") +
+                (ultimoComboPressionadoMs - comboConfigDesdeMs) + " ms de " +
+                TEMPO_SEGURAR_CONFIG_MS + " (" + falhasContatoCombo +
+                " falhas de contato)");
       // Desistiu no meio dos 3 s. Quem descarta o ajuste acidental e
       // entrarModoConfig(), e aqui ele nunca vai ser chamado - sem este
       // descarte o alvo ficaria com o toque que abriu a combinacao.
@@ -87,12 +95,16 @@ void verificarModoConfig() {
     return;
   }
   ultimoComboPressionadoMs = millis();
+  comboSoltoNaVoltaAnterior = false;
 
   if (comboConfigDesdeMs == 0) {
     comboConfigDesdeMs = millis();
+    falhasContatoCombo = 0;
     return;
   }
   if (millis() - comboConfigDesdeMs >= TEMPO_SEGURAR_CONFIG_MS) {
+    registrar(String("Modo de configuracao pela combinacao (") +
+              falhasContatoCombo + " falhas de contato no caminho)");
     entrarModoConfig();
   }
 }
