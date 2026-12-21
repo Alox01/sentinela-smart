@@ -77,6 +77,9 @@ jobs:
           -I firmware/sentinela_esp32
           firmware/testes/teste_logica_controle.cpp -o teste_logica
       - run: ./teste_logica
+      # Todo AP fixado em 11b/g/n quando o firmware usa longo alcance. Ver
+      # docs/CONVENCOES.md, "Radio".
+      - run: sh firmware/testes/conferir_radio.sh
 
   firmware:
     name: Firmware (ESP32)
