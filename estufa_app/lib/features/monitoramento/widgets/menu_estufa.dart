@@ -94,7 +94,24 @@ class MenuEstufa extends StatelessWidget {
               ),
             ),
             Divider(color: Cores.texto12, height: 1),
+            // Dentro de cada secao os itens vao em ordem alfabetica, pelo
+            // titulo (pedido do produtor em 21/12/2026): quem procura uma
+            // funcao acha pelo nome, sem decorar a posicao.
             const TituloMenu('CONEXÃO'),
+            // Quem alcanca este aparelho, e como. Compartilhar e tirar acesso
+            // moravam em AVISOS — posicao herdada da tela antiga, preservada
+            // sem discussao quando a gaveta foi extraida. Nao e assunto de
+            // aviso: os dois decidem QUEM COMANDA a estufa, que e do que esta
+            // secao trata. So o compartilhamento sai no escopo do TCC; a
+            // revogacao FICA.
+            //
+            // O que contradiz "so comanda quem esteve na frente do aparelho" e o
+            // QR Code, que faz o acesso atravessar a cidade. A revogacao exige os
+            // tres botoes e o PIN: ela e a outra metade da mesma regra, presenca
+            // fisica para dar e presenca fisica para tirar. E e a resposta para
+            // "e se o senhor vender o aparelho?" — sem ela, a pergunta fica sem
+            // resposta na versao apresentada.
+            if (!dados.escopoReduzido) _ItemCompartilharAcesso(dados: dados),
             ListTile(
               leading: Icon(Icons.info_outline_rounded, color: Cores.texto70),
               title: Text(
@@ -128,25 +145,12 @@ class MenuEstufa extends StatelessWidget {
                 acoes.aoConfigurarAparelho();
               },
             ),
-            // Quem alcanca este aparelho, e como. Compartilhar e tirar acesso
-            // moravam em AVISOS — posicao herdada da tela antiga, preservada
-            // sem discussao quando a gaveta foi extraida. Nao e assunto de
-            // aviso: os dois decidem QUEM COMANDA a estufa, que e do que esta
-            // secao trata. E ficam juntos porque um desfaz o outro.
-            // So o compartilhamento sai no escopo do TCC; a revogacao FICA.
-            //
-            // O que contradiz "so comanda quem esteve na frente do aparelho" e o
-            // QR Code, que faz o acesso atravessar a cidade. A revogacao exige os
-            // tres botoes e o PIN: ela e a outra metade da mesma regra, presenca
-            // fisica para dar e presenca fisica para tirar. E e a resposta para
-            // "e se o senhor vender o aparelho?" — sem ela, a pergunta fica sem
-            // resposta na versao apresentada.
-            if (!dados.escopoReduzido) _ItemCompartilharAcesso(dados: dados),
-            // Ao lado de "Compartilhar acesso" de proposito: e o contrario dele,
-            // e e ali que alguem vai procurar depois de ter compartilhado com
-            // quem nao devia. Ate agora a revogacao existia so no formulario do
-            // navegador do aparelho, atras de "avancado" — o caminho existia e
-            // era invisivel.
+            // Tirar acesso: o contrario de "Compartilhar acesso", na mesma
+            // secao, que e onde alguem vai procurar depois de ter compartilhado
+            // com quem nao devia. Ate ele entrar aqui, a revogacao existia so
+            // no formulario do navegador do aparelho, atras de "avancado" — o
+            // caminho existia e era invisivel. Ficava colado no compartilhar;
+            // desde 21/12/2026 a ordem e alfabetica (ver o topo da secao).
             ListTile(
               leading: Icon(Icons.person_remove_outlined, color: Cores.texto70),
               title: Text(
