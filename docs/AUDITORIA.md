@@ -1137,8 +1137,9 @@ Feito entre 16/12 e 21/12 (detalhes e motivos nos documentos indicados):
   o hub-0.3.2 foi gravado no LilyGO em 21/12. **Falta** confirmar os botões
   verde + vermelho com o firmware `pin-visor`.
 - Hub 0.3.3 (22/12): opção de desligar o rádio para carregar, testada na placa.
-  **Falta** medir o tempo de carga com a bateria baixa e corrigir a porcentagem,
-  que marca 60% com a bateria cheia.
+  **Falta** medir o tempo de carga com a bateria baixa. A porcentagem, que
+  marcava 60% com a bateria cheia, foi corrigida no hub-0.3.4; falta ver se
+  ela desce certo numa descarga completa.
 
 Falta testar (nada disto foi provado numa estufa de verdade):
 

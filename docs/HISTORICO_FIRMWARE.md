@@ -29,6 +29,12 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 22/12/2026 — Hub marcava 60% com a bateria cheia (hub-0.3.4)
+
+O medidor da bateria estava configurado para 3000 mAh (padrão de fábrica) e a
+bateria tem 1300: 1792 de 3000 dava 60%. A biblioteca da placa só tenta ajustar
+uma vez. O Hub passou a conferir a capacidade a cada boot; na placa foi a 100%.
+
 ### 22/12/2026 — Hub: desligar o rádio para carregar (hub-0.3.3)
 
 Pedido: desligar o ESP-NOW para carregar mais rápido. Medido antes de fazer, só

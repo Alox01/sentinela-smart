@@ -20,7 +20,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.3.3";
+constexpr char VERSAO_HUB[] = "hub-0.3.4";
 // Leituras da estufa chegam a cada 10 s; na tela de sinal o Hub pergunta a
 // cada 1,5 s para a medida andar junto com quem esta procurando o lugar.
 constexpr uint32_t PING_SINAL_MS = 1500;
@@ -738,6 +738,26 @@ void responderLeituras() {
   }
 }
 
+// O BQ27220 sai de fabrica para uma bateria de 3000 mAh e perde o ajuste se
+// ficar sem bateria. A LilyGoLib acerta uma vez, anota na memoria que acertou
+// e nao tenta mais: a placa ficou em 3000 e marcava 60% com a carga completa
+// (1792 de 3000 mAh, visto em 22/12/2026). Confere a cada boot.
+constexpr uint16_t CAPACIDADE_BATERIA_MAH = 1300;
+
+void conferirMedidorBateria() {
+  if (!(instance.getDeviceProbe() & HW_GAUGE_ONLINE)) return;
+  if (!instance.gauge.refresh()) return;
+  const uint16_t antes = instance.gauge.getDesignCapacity();
+  if (antes == CAPACIDADE_BATERIA_MAH) return;
+  const bool ok = instance.gauge.setNewCapacity(CAPACIDADE_BATERIA_MAH,
+                                                CAPACIDADE_BATERIA_MAH);
+  delay(100);
+  instance.gauge.refresh();
+  Serial.printf("[hub] medidor da bateria: %u -> %u mAh (%s)\n",
+                (unsigned)antes, (unsigned)instance.gauge.getDesignCapacity(),
+                ok ? "ok" : "falhou");
+}
+
 // Canto de cima, a direita. Na bateria: icone e porcentagem (vermelho abaixo
 // de 15%). No USB: o simbolo do USB e, com bateria, a carga com um raio. Le o
 // medidor BQ27220 e o carregador BQ25896 a cada 5 s, por I2C.
@@ -752,6 +772,8 @@ void atualizarBateria() {
   const bool temBateria =
       snapshotOk && (!energia.batteryPresentValid || energia.batteryPresent);
   const bool noUsb = snapshotOk && energia.vbusPresent;
+  // A biblioteca segue dizendo "charging" depois de a carga terminar.
+  const bool carregando = energia.charging && !energia.chargeDone;
   if (temBateria && energia.batteryPercent.valid &&
       energia.batteryPercent.value >= 0 && energia.batteryPercent.value <= 100) {
     ultimoPctValido = (int)(energia.batteryPercent.value + 0.5f);
@@ -776,12 +798,12 @@ void atualizarBateria() {
                                   : LV_SYMBOL_BATTERY_EMPTY;
   if (noUsb) {
     lv_label_set_text_fmt(bateria, "%s %s %d%%", LV_SYMBOL_USB,
-                          energia.charging ? LV_SYMBOL_CHARGE : icone, pct);
+                          carregando ? LV_SYMBOL_CHARGE : icone, pct);
   } else {
     lv_label_set_text_fmt(bateria, "%s %d%%", icone, pct);
   }
   textoBateria = String(pct) + "% " +
-                 (noUsb ? (energia.charging ? "(carregando no USB)" : "(no USB)")
+                 (noUsb ? (carregando ? "(carregando no USB)" : "(no USB)")
                         : "(na bateria)");
 
   static int pctAnterior = -1;
@@ -1548,6 +1570,7 @@ void setup() {
   Serial.printf("[hub] boot %s\n", VERSAO_HUB);
   instance.begin();
   Serial.println("[hub] placa inicializada");
+  conferirMedidorBateria();
   beginLvglHelper(instance);
   instance.setBrightness(DEVICE_MAX_BRIGHTNESS_LEVEL);
 

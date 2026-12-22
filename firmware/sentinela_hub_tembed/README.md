@@ -87,8 +87,12 @@ com a bateria baixa; perto de cheia a corrente não muda.
 Enquanto está desligado o Hub não ouve as estufas, não atende o aplicativo e
 não envia nada.
 
-**Porcentagem errada:** com o carregador dizendo "Full" (4,21 V), o medidor
-BQ27220 marcava 60%. Ainda sem correção.
+**Porcentagem da bateria (corrigida no hub-0.3.4, 22/12/2026):** com a carga
+completa o visor marcava 60%. O medidor BQ27220 estava na capacidade de fábrica,
+3000 mAh, e a bateria tem 1300. A LilyGoLib ajusta uma vez, anota na NVS e não
+confere de novo. `conferirMedidorBateria()` confere a cada boot e corrige; no
+log, `medidor da bateria: 3000 -> 1300 mAh (ok)`. O raio agora some quando a
+carga termina.
 
 ## Compilar
 
