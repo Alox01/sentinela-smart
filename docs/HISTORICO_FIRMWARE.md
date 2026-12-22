@@ -29,6 +29,14 @@ número: cada uma foi uma estufa real se comportando diferente do esperado.
 
 ## Depois do 1.0, por motivo
 
+### 22/12/2026 — Hub: desligar o rádio para carregar (hub-0.3.3)
+
+Pedido: desligar o ESP-NOW para carregar mais rápido. Medido antes de fazer, só
+o ESP-NOW economizava 1 mA de 243; quem gasta é o receptor do Wi-Fi e a tela. A
+opção desliga o Wi-Fi inteiro, baixa o brilho e a CPU: 84 mA. Religar reinicia o
+Hub, e a escolha não é gravada, para ele não ficar surdo por esquecimento.
+Tabela e limites em `firmware/sentinela_hub_tembed/README.md`.
+
 ### 21/12/2026 — o modo de configuração parou de criar a rede
 
 Achado em campo: segurar verde + vermelho entrava no modo de configuração (visor

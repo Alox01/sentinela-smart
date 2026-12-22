@@ -38,6 +38,8 @@ ela substitui o Launcher e é gravada diretamente pela USB, conforme decisão de
   desliga (sono profundo); apertar de novo liga. Detalhes em
   `firmware/sentinela_hub_tembed/README.md`, seção "Telas e botões";
 - bateria em ícone e %, ou símbolo de USB e carga quando ligado;
+- opção de desligar o ESP-NOW (com o Wi-Fi inteiro) para carregar mais rápido,
+  apertando a roda na tela inicial (hub-0.3.3, 22/12/2026); reiniciar religa;
 - o Hub lembra as estufas que já ouviu (chipId e MAC) depois de reiniciar;
 - **longo alcance** (LR da Espressif, 250 kbps) com estufas que também o têm
   (firmware desde 20/12/2026): uns 6 a 8 dB a mais de margem. O LR é definido

@@ -44,7 +44,7 @@ comandos da estufa (nas telas de Sinal e Leituras): mudar a temperatura (ajuste)
 umidade (gira o número, aperta para enviar), silenciar ou tirar o silêncio,
 desligar ou ligar a ventoinha, voltar. Clique curto no botão de cima volta
 um nível (número → menu → tela → início). O menu
-fecha sozinho em 20 s sem mexer. Na tela inicial, apertar vai para a próxima. Para cada estufa ouvida há duas telas, depois da inicial:
+fecha sozinho em 20 s sem mexer. Na tela inicial, apertar abre as opções do Hub (ver abaixo). Para cada estufa ouvida há duas telas, depois da inicial:
 
 | Tela | O que mostra |
 |---|---|
@@ -60,6 +60,35 @@ Bom é acima de −78 dBm com 9 de 10 respostas.
 **Botão de cima** (GPIO6, o único além da roda): clique curto volta; segurar 2 s e soltar desliga (sono profundo, tela
 e rádio desligados); apertar de novo liga. **Reset** reinicia. Bateria no
 canto: só ícone e porcentagem na bateria; no USB, o símbolo do USB e a carga.
+
+### Desligar o ESP-NOW para carregar (hub-0.3.3, 22/12/2026)
+
+Na tela inicial: apertar a roda, girar até "Desligar ESP-NOW", apertar. O menu
+abre no "Voltar" para dois apertos seguidos não desligarem o Hub sem querer.
+Para religar, apertar a roda duas vezes: o Hub reinicia. A escolha não é
+gravada, então qualquer reinício volta com o rádio ligado.
+
+Desliga o Wi-Fi inteiro, baixa o brilho e põe a CPU em 80 MHz, porque só o
+ESP-NOW não economiza nada. Consumo medido na placa, rodando só na bateria:
+
+| Situação | mA |
+|---|---|
+| Tudo ligado | 243 |
+| Sem ESP-NOW | 242 |
+| Sem Wi-Fi | 162 |
+| Sem Wi-Fi, brilho 3 de 16 | 96 |
+| Idem, CPU a 80 MHz | 84 |
+
+O carregador informa limite de entrada de 550 mA (o pino ILIM da placa está
+ativo) e carga de 640 mA: Hub e bateria dividem a mesma entrada, e o que o Hub
+deixa de gastar sobra para a carga. O ganho de tempo ainda **não foi medido**
+com a bateria baixa; perto de cheia a corrente não muda.
+
+Enquanto está desligado o Hub não ouve as estufas, não atende o aplicativo e
+não envia nada.
+
+**Porcentagem errada:** com o carregador dizendo "Full" (4,21 V), o medidor
+BQ27220 marcava 60%. Ainda sem correção.
 
 ## Compilar
 
