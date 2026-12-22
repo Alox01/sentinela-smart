@@ -20,7 +20,7 @@ namespace {
 constexpr size_t MAX_ESTUFAS = 8;
 constexpr uint32_t SEM_SINAL_MS = 45000;
 constexpr uint32_t PUSH_NUVEM_MS = 60000;
-constexpr char VERSAO_HUB[] = "hub-0.3.2";
+constexpr char VERSAO_HUB[] = "hub-0.3.3";
 // Leituras da estufa chegam a cada 10 s; na tela de sinal o Hub pergunta a
 // cada 1,5 s para a medida andar junto com quem esta procurando o lugar.
 constexpr uint32_t PING_SINAL_MS = 1500;
@@ -125,8 +125,12 @@ lv_obj_t* leituraEventos = nullptr;
 lv_obj_t* avisoTela = nullptr;
 lv_obj_t* telaMenu = nullptr;
 // Menu de comandos do botao do meio.
-enum class Menu : uint8_t { fechado, lista, ajuste, umidade };
+enum class Menu : uint8_t { fechado, lista, ajuste, umidade, inicio };
 Menu menu = Menu::fechado;
+// Desligado pelo menu da tela inicial, para carregar mais rapido. Nao e
+// gravado: reiniciar sempre volta com o radio ligado, para ninguem esquecer o
+// Hub surdo.
+bool radioLigado = true;
 int itemMenu = 0;
 int valorEditado = 0;
 std::atomic<int> voltasPedidas{0};
@@ -931,6 +935,15 @@ void desenharInicio() {
   int online = 0;
   String lista;
   int mostradas = 0;
+  if (!radioLigado) {
+    lv_label_set_text(inicioResumo, "ESP-NOW desligado");
+    lv_label_set_text(inicioLista,
+                      "#F0B45A O Hub nao ouve as estufas#\n"
+                      "#F0B45A nem atende o aplicativo.#\n"
+                      "Economizando para carregar.");
+    lv_label_set_text(inicioRodape, "Aperte a roda para ligar de novo");
+    return;
+  }
   for (const auto& e : estufas) {
     if (!e.usado) continue;
     const bool on = jaOuvida(e) && millis() - e.recebidoEmMs <= SEM_SINAL_MS;
@@ -952,7 +965,7 @@ void desenharInicio() {
   lv_label_set_text(inicioLista, lista.c_str());
   const bool casa = WiFi.status() == WL_CONNECTED;
   const String ip = casa ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
-  lv_label_set_text_fmt(inicioRodape, "%s  %s   SD %s\nGire o botao: sinal e leituras",
+  lv_label_set_text_fmt(inicioRodape, "%s  %s   SD %s\nGire: estufas   Aperte: opcoes",
                         casa ? "Wi-Fi da casa" : "Rede propria", ip.c_str(),
                         sdOk ? "ok" : "ausente");
 }
@@ -1129,6 +1142,80 @@ void fecharMenu() {
   lv_obj_add_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
 }
 
+// ------------------------------------------------- radio, na tela inicial
+
+constexpr uint8_t BRILHO_ECONOMIA = 3;
+
+// Medido na placa em 22/12/2026, rodando so na bateria: 243 mA com tudo
+// ligado; 242 sem o ESP-NOW; 162 sem o Wi-Fi; 96 com a tela no brilho 3; 84
+// com a CPU a 80 MHz. So o ESP-NOW nao economiza nada, porque quem gasta e o
+// receptor do Wi-Fi, que ele usa. Por isso desliga o radio inteiro.
+void desligarRadio() {
+  registrarEvento("ESP-NOW desligado");
+  Serial.println("[hub] radio desligado pelo menu");
+  radioLigado = false;
+  paginaTela = 0;
+  MDNS.end();
+  esp_now_deinit();
+  WiFi.mode(WIFI_OFF);
+  instance.setBrightness(BRILHO_ECONOMIA);
+  setCpuFrequencyMhz(80);
+}
+
+// Reinicia em vez de remontar Wi-Fi, ESP-NOW, servidor e mDNS um a um: e o
+// caminho do boot, o mesmo ja usado ao trocar o Wi-Fi.
+void ligarRadio() {
+  lv_obj_remove_flag(avisoTela, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text(avisoTela, "Ligando o ESP-NOW...");
+  lv_timer_handler();
+  Serial.println("[hub] radio ligado pelo menu; reiniciando");
+  Serial.flush();
+  delay(400);
+  ESP.restart();
+}
+
+void desenharMenuInicio() {
+  const char* itens[] = {radioLigado ? "Desligar ESP-NOW" : "Ligar ESP-NOW",
+                         "Voltar"};
+  String t = "#9FE870 OPCOES DO HUB#\n";
+  for (int i = 0; i < 2; ++i) {
+    t += i == itemMenu ? "#F0B45A > " + String(itens[i]) + "#\n"
+                       : "   " + String(itens[i]) + "\n";
+  }
+  t += radioLigado ? "\n#8A8F98 Desligado carrega mais rapido,#\n"
+                     "#8A8F98 mas o Hub para de funcionar.#"
+                   : "\n#8A8F98 O Hub reinicia ao ligar.#";
+  lv_obj_remove_flag(telaMenu, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text(telaMenu, t.c_str());
+}
+
+void abrirMenuInicio() {
+  menu = Menu::inicio;
+  // Ligado, comeca no "Voltar": dois apertos seguidos na roda nao podem
+  // desligar o Hub sem querer.
+  itemMenu = radioLigado ? 1 : 0;
+  menuMexidoEm = millis();
+  desenharMenuInicio();
+}
+
+void tratarMenuInicio(int giro, int cliques, int voltas) {
+  if (giro != 0) {
+    menuMexidoEm = millis();
+    itemMenu = constrain(itemMenu + giro, 0, 1);
+    desenharMenuInicio();
+  }
+  if (voltas > 0 || millis() - menuMexidoEm > 20000) {
+    fecharMenu();
+    return;
+  }
+  if (cliques == 0) return;
+  const bool trocar = itemMenu == 0;
+  fecharMenu();
+  if (!trocar) return;
+  if (radioLigado) desligarRadio();
+  else ligarRadio();
+}
+
 void abrirMenu(EstadoEstufa& e) {
   chipMenu = e.chipId;
   menu = Menu::lista;
@@ -1220,7 +1307,7 @@ void tratarMenu(int giro, int cliques, int voltas) {
 }
 
 // Botao giratorio (em cima): girar troca de tela. Apertar abre os comandos
-// nas telas de uma estufa; na tela inicial vai para a proxima.
+// nas telas de uma estufa; na tela inicial, as opcoes do Hub.
 // A LilyGoLib entrega o giro numa fila que so se le esperando ate 50 ms; uma
 // tarefa propria le, para nao travar o laco do servidor e do radio.
 void tarefaGiro(void*) {
@@ -1284,18 +1371,23 @@ void atualizarTela() {
   const int voltas = voltasPedidas.exchange(0);
   const bool mudou = giro != 0 || cliques != 0 || voltas != 0;
   if (menu != Menu::fechado) {
-    tratarMenu(giro, cliques, voltas);
+    if (menu == Menu::inicio) tratarMenuInicio(giro, cliques, voltas);
+    else tratarMenu(giro, cliques, voltas);
     if (menu != Menu::fechado) return;
   } else {
     // Voltar fora do menu: para a tela inicial.
     if (voltas > 0) paginaTela = 0;
-    paginaTela += giro;
+    // Sem radio so existe a tela inicial: sinal e comandos nao funcionariam.
+    if (radioLigado) paginaTela += giro;
     EstadoEstufa* alvo = estufaDaPagina(paginaTela);
     if (cliques > 0 && alvo != nullptr) {
       abrirMenu(*alvo);
       return;
     }
-    paginaTela += cliques;
+    if (cliques > 0) {
+      abrirMenuInicio();
+      return;
+    }
   }
   static unsigned long ultima = 0;
   EstadoEstufa* e = estufaDaPagina(paginaTela);
@@ -1520,12 +1612,16 @@ void vigiarWifiCasa() {
 }
 
 void loop() {
-  servidor.handleClient();
-  vigiarWifiCasa();
-  responderLeituras();
-  processarEventosRadio();
-  gravarEstufasSeMudou();
-  anunciarHub();
+  // Com o radio desligado nada disto pode rodar: vigiarWifiCasa ligaria o
+  // Wi-Fi de volta sozinho.
+  if (radioLigado) {
+    servidor.handleClient();
+    vigiarWifiCasa();
+    responderLeituras();
+    processarEventosRadio();
+    gravarEstufasSeMudou();
+    anunciarHub();
+  }
   verificarBotaoCima();
   atualizarTela();
   lv_timer_handler();

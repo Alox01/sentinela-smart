@@ -1134,7 +1134,11 @@ Feito entre 16/12 e 21/12 (detalhes e motivos nos documentos indicados):
 - [x] 21/12: o modo de configuração voltou a criar a rede `Sentinela-Config` (o
   longo alcance de 20/12 deixava o AP invisível); mesma correção no Hub,
   hub-0.3.2 (`HISTORICO_FIRMWARE.md`, 21/12). Testado pelo cabo no aparelho;
-  **falta** testar pelos botões verde + vermelho e gravar o hub-0.3.2 no LilyGO.
+  o hub-0.3.2 foi gravado no LilyGO em 21/12. **Falta** confirmar os botões
+  verde + vermelho com o firmware `pin-visor`.
+- Hub 0.3.3 (22/12): opção de desligar o rádio para carregar, testada na placa.
+  **Falta** medir o tempo de carga com a bateria baixa e corrigir a porcentagem,
+  que marca 60% com a bateria cheia.
 
 Falta testar (nada disto foi provado numa estufa de verdade):
 
